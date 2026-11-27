@@ -2,7 +2,7 @@
 
 Examiner AI is a Sinhala and English exam-prep project. The planned student workflow covers timed past papers, marking-scheme feedback, and textbook page references for missed points.
 
-The current scaffold provides a FastAPI health endpoint, a bilingual Next.js preview, and a PostgreSQL schema for content, exams, grading, and usage. See the [schema](docs/schema.md), [feature roadmap](AGENTS.md), and [data policy](docs/data-policy.md).
+The current scaffold provides a FastAPI health endpoint, a bilingual Next.js preview, a PostgreSQL schema, and an inventory command for local study material. See the [schema](docs/schema.md), [feature roadmap](AGENTS.md), and [data policy](docs/data-policy.md).
 
 ## Local setup
 
@@ -31,6 +31,16 @@ npm.cmd --prefix apps/web run dev
 ```
 
 Open the web preview at `http://127.0.0.1:3000`. The API liveness endpoint is `http://127.0.0.1:8000/health`.
+
+## Inventory local PDFs
+
+With Compose running and Alembic at head, run this command from the repository root.
+
+```powershell
+.\.venv\Scripts\python.exe -X utf8 -m app.ingest.inventory
+```
+
+The command matches source folders to subject slugs case-insensitively, reads their files and a limited PDF sample, and upserts document metadata using the relative path and SHA-256. It writes the ignored `data/manifest.json` and a [metadata-only review report](docs/data-inventory.md). A rerun preserves existing database state for an unchanged path and checksum.
 
 ## Checks
 

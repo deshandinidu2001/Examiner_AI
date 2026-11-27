@@ -25,14 +25,15 @@ Step 0 used file names, sizes, and extensions. Classification below follows name
 
 - Year folders contain `YYYY_paper.pdf` and `YYYY_answer.pdf`. Textbook files follow `Grade <10 or 11> <subject> Sinhala Medium.pdf`.
 - At Step 0, Git tracked all 22 local documents. The working tree was clean, the repository contained a 149.79 MiB object pack, and no tracked file exceeded 50 MB.
-- The ingestion design supports any subject represented in the database and configured with a source folder. Confirm actual document type and language during ingestion.
+- Inventory matches a local source folder to each registered subject slug case-insensitively. The first run found 9 papers, 9 schemes, and 4 textbooks. Five files were classified as Sinhala, and 17 have unconfirmed language. Two checksum groups cross the Science 2022 and 2023 labels. See the [inventory review](docs/data-inventory.md).
 
 ## Architecture
 
 - `apps/api/app/main.py` serves the typed `GET /health` liveness route. `apps/api/tests/` holds API and repository-guard tests. `apps/web/` is the Next.js App Router web application and currently serves a bilingual preview.
 - `docker-compose.yml` runs PostgreSQL with pgvector available and Redis. Both services bind to loopback in local development. The API and web processes run on the host.
 - `apps/api/app/db/` contains database configuration and the SQLAlchemy base. `apps/api/app/models/` contains content, exam, and usage models. Alembic in `apps/api/migrations/` is the schema entry point. See the [schema ERD](docs/schema.md).
-- Planned ingestion reads local PDFs and writes document and page records to PostgreSQL and derived artifacts to `data/`. Retrieval will query the textbook index and return cited pages. The API will manage exam deadlines, grading, attempts, and progress. ARQ will use Redis for expiry jobs.
+- `apps/api/app/ingest/` inventories local files and samples PDF text for metadata. It upserts `documents` in PostgreSQL, writes the local manifest to `data/`, and produces a filename and metadata review report in `docs/`.
+- Planned extraction writes page records and private text artifacts. Retrieval will query the textbook index and return cited pages. The API will manage exam deadlines, grading, attempts, and progress. ARQ will use Redis for expiry jobs.
 - Planned API packages under `apps/api/app/` are `core`, `db`, `models`, `schemas`, `routers`, `services`, `ingest`, `retrieval`, `grading`, `exam`, `agent`, `guardrails`, `voice`, and `llm`.
 - `scripts/` holds tooling. `evals/datasets/`, `evals/reports/`, `experiments/finetune/`, and `sample_data/` reserve space for evaluation, experiments, and original demo materials. `docs/` holds repository and design documentation. `.github/workflows/` holds CI.
 
@@ -44,8 +45,9 @@ Step 0 used file names, sizes, and extensions. Classification below follows name
 | Checks | Ruff, pytest 8–9, pytest-socket 0.8, ESLint 9, Node test runner via tsx 4 |
 | Web | Node.js 20.19+ (CI on 22), Next.js 16, React 19, TypeScript 5.9, Tailwind CSS 4, local Noto Sans Sinhala |
 | Data services | PostgreSQL 16 via `pgvector/pgvector:pg16`, SQLAlchemy 2.0, Alembic 1.x, Psycopg 3, pgvector Python 0.x, Redis 7.4, Docker Compose |
+| Inventory | PyMuPDF 1.28 for bounded PDF sampling, Python SHA-256 for content identity |
 | Planned backend | ARQ, provider-agnostic LLM adapter, LangGraph |
-| Planned indexing | PyMuPDF, Tesseract `sin+eng` or PaddleOCR, BAAI/bge-m3, Postgres `simple` full-text search, reciprocal rank fusion, bge-reranker-v2-m3 |
+| Planned indexing | Tesseract `sin+eng` or PaddleOCR, BAAI/bge-m3, Postgres `simple` full-text search, reciprocal rank fusion, bge-reranker-v2-m3 |
 | Planned web and operations | react-pdf, Ragas, scikit-learn, pandas, Langfuse or OpenTelemetry, Silero VAD, faster-whisper, pluggable TTS, Locust, MLflow |
 
 ## Commands
@@ -69,7 +71,8 @@ Run from the repository root in PowerShell. Start the API and web app in separat
 | Build the web app | `$env:NEXT_TELEMETRY_DISABLED = '1'`, then `npm.cmd --prefix apps/web run build` |
 | Run the worker | Planned for step 10 |
 | Run evaluation | Smoke eval planned for step 8. Full harness planned for step 16 |
-| Run ingestion | Inventory entry point planned for step 3 |
+| Inventory and register documents | `.\.venv\Scripts\python.exe -X utf8 -m app.ingest.inventory` |
+| Run extraction and OCR | Planned for step 4 |
 
 ## Conventions
 
@@ -97,6 +100,7 @@ Run from the repository root in PowerShell. Start the API and web app in separat
 | J | Scaffold, hygiene and CI checks, language-split evaluation and regression gate, tracing, gateway/costs, fine-tuning, deployment and load tests | partial | 1, 2, 16, 17, 19, 20 |
 | K | JWT accounts and roles, usage limits, responsive bilingual web UI and streaming | partial | 1, 2, 9, 11 |
 | DB | PostgreSQL models, pgvector and keyword indexes, migration, bilingual seeds, and schema ERD | done | 2 |
+| A1 | Read-only file discovery, content sampling, SHA-256 manifest, document registration, and inventory review report | done | 3 |
 
 ## Decisions
 
@@ -110,12 +114,15 @@ Run from the repository root in PowerShell. Start the API and web app in separat
 | 2026-11-28 | Use repository-relative document paths as record keys and index SHA-256 by subject | Keeps separate records for paths that may reuse the same bytes. |
 | 2026-11-28 | Store 1,024-dimensional embeddings with a cosine HNSW index and generated `simple` tsvectors with a GIN index | Matches BGE-M3 and supports hybrid search when retrieval is added. |
 | 2026-11-28 | Run PostgreSQL integration tests on disposable databases when explicitly selected | Verifies production DDL and UTF-8 storage while the default CI suite uses offline migration SQL and synthetic fixtures. |
+| 2026-11-28 | Sample at most the first three PDF pages and the middle page. Prefer explicit filename and folder labels, with sampled headings as fallback evidence. | Confirms available metadata before full extraction. Scanned or ambiguous samples can leave language, year, or paper numbers unconfirmed. |
+| 2026-11-28 | Keep each relative path in the manifest and document registry and report repeated checksums as linked filenames | Preserves all source paths while surfacing the need to verify conflicting year labels. Stable path and hash pairs keep their current database state. |
 
 ## Known issues and limits
 
 - The web page is a scaffold. The API exposes process liveness. Use Alembic and the database integration suite to check schema readiness.
 - npm reports ESLint 9 as unsupported. The Next.js lint config's React, import, and accessibility plugins currently declare ESLint 9 peer compatibility.
 - Sinhala legacy-font extraction, OCR accuracy, and Sinhala speech recognition/synthesis quality await evaluation with suitable inputs.
+- The inventory sample leaves the paper number unconfirmed for all 18 papers and schemes. Seventeen PDFs need more text to verify language. The Science 2022 and 2023 duplicate year labels require review before treating those sources as separate papers or schemes.
 - Project quality, latency, and grading metrics await the corresponding evaluation scripts and real runs.
 - The original commit retains raw PDFs. See the [data policy](docs/data-policy.md) before making the repository public.
 
@@ -125,3 +132,4 @@ Run from the repository root in PowerShell. Start the API and web app in separat
 | --- | --- | --- | --- |
 | 1 | chore: scaffold monorepo, AGENTS.md, repo policy, Docker Compose, CI skeleton | 2026-11-28 | Added the health API, bilingual web scaffold, local data services, and offline checks. Removed 22 PDFs from tracking and documented the data policy. |
 | 2 | feat(db): schema, models, migrations | 2026-11-28 | Added 14 PostgreSQL models, revision 0001, bilingual subjects, vector and full-text indexes, migration tests, and the schema ERD. |
+| 3 | feat(ingest): data inventory and manifest | 2026-11-28 | Classified and registered 22 local PDFs. Added the metadata manifest, review report, and synthetic fixture tests. Confirmed a rerun made zero database updates. |
