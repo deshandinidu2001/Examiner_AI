@@ -2,7 +2,7 @@
 
 Examiner AI is a Sinhala and English exam-prep project. The planned student workflow covers timed past papers, marking-scheme feedback, and textbook page references for missed points.
 
-The current scaffold provides a FastAPI health endpoint, a bilingual Next.js preview, and local PostgreSQL and Redis services. See [AGENTS.md](AGENTS.md) for the feature roadmap and [data policy](docs/data-policy.md) for how to supply local material.
+The current scaffold provides a FastAPI health endpoint, a bilingual Next.js preview, and a PostgreSQL schema for content, exams, grading, and usage. See the [schema](docs/schema.md), [feature roadmap](AGENTS.md), and [data policy](docs/data-policy.md).
 
 ## Local setup
 
@@ -15,6 +15,7 @@ if (-not (Test-Path -LiteralPath '.env')) {
 py -3 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -e '.[dev]'
 docker compose up -d --wait
+.\.venv\Scripts\python.exe -m alembic upgrade head
 npm.cmd --prefix apps/web ci --no-audit
 ```
 
@@ -43,4 +44,4 @@ npm.cmd --prefix apps/web test
 npm.cmd --prefix apps/web run build
 ```
 
-CI installs dependencies and runs the same checks on synthetic inputs. Tests and builds use local dependencies and font files. They need neither service credentials nor the raw PDFs.
+CI installs dependencies and runs the offline checks on synthetic inputs. To also test migrations and model round trips against the local Compose PostgreSQL service, run `.\.venv\Scripts\python.exe -m pytest --run-postgres` from the repository root. The integration tests create and remove temporary databases.

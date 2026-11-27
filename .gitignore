@@ -2,6 +2,7 @@
 /Science/
 /data/
 models/
+!/apps/api/app/models/
 .env
 .env.*
 !.env.example
