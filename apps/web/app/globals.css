@@ -1,0 +1,11 @@
+@import "tailwindcss";
+@import "@fontsource-variable/noto-sans-sinhala";
+
+body {
+  background: #edf3f8;
+  color: #142942;
+}
+
+:lang(si) {
+  font-family: "Noto Sans Sinhala Variable", sans-serif;
+}

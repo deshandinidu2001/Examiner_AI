@@ -1,0 +1,40 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "examiner-ai"
+version = "0.1.0"
+description = "Sinhala and English exam preparation"
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "fastapi>=0.165,<0.166",
+    "pydantic>=2,<3",
+    "uvicorn>=0.34,<1",
+]
+
+[project.optional-dependencies]
+dev = [
+    "httpx2>=2.16,<3",
+    "pytest>=8,<10",
+    "pytest-socket>=0.8,<0.9",
+    "ruff>=0.11,<1",
+]
+
+[tool.setuptools.packages.find]
+where = ["apps/api"]
+namespaces = false
+
+[tool.pytest.ini_options]
+testpaths = ["apps/api/tests"]
+pythonpath = ["."]
+
+[tool.ruff]
+target-version = "py311"
+line-length = 100
+src = ["apps/api", "."]
+extend-exclude = ["History", "Science", "data", "models"]
+
+[tool.ruff.lint]
+select = ["E", "F", "I", "UP", "B"]
