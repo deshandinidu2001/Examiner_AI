@@ -81,6 +81,8 @@ class Paper(Base):
         CheckConstraint("type IN ('mcq', 'essay')", name="type"),
         CheckConstraint("duration_minutes > 0", name="duration"),
         CheckConstraint("total_marks > 0", name="marks"),
+        CheckConstraint("parse_status IN ('ready', 'partial')", name="parse_status"),
+        CheckConstraint("expected_question_count > 0", name="expected_question_count"),
         Index("ix_papers_subject_year_type", "subject_id", "year", "type"),
     )
 
@@ -92,6 +94,8 @@ class Paper(Base):
     type: Mapped[str] = mapped_column(String(5))
     duration_minutes: Mapped[int]
     total_marks: Mapped[Decimal] = mapped_column(Numeric(7, 2))
+    parse_status: Mapped[str | None] = mapped_column(String(7))
+    expected_question_count: Mapped[int | None]
 
 
 class Question(Base):
@@ -104,6 +108,8 @@ class Question(Base):
         CheckConstraint(TEXT_LANGUAGE, name="language"),
         CheckConstraint("source IN ('past_paper', 'generated')", name="source"),
         CheckConstraint("source <> 'past_paper' OR paper_id IS NOT NULL", name="paper_source"),
+        CheckConstraint("parse_confidence BETWEEN 0 AND 1", name="parse_confidence"),
+        CheckConstraint("source_pdf_page > 0", name="source_pdf_page"),
         Index("ix_questions_subject_topic", "subject_id", "topic_id"),
     )
 
@@ -118,6 +124,9 @@ class Question(Base):
     language: Mapped[str] = mapped_column(String(5))
     text: Mapped[str] = mapped_column(Text)
     source: Mapped[str] = mapped_column(String(10), server_default="past_paper")
+    raw_text: Mapped[str | None] = mapped_column(Text)
+    parse_confidence: Mapped[float | None] = mapped_column(Float)
+    source_pdf_page: Mapped[int | None]
 
 
 class McqOption(Base):

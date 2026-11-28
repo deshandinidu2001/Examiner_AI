@@ -3,6 +3,7 @@
 Revision `0001` initializes the 14 application tables, installs pgvector in the database, and seeds History (`history`) and Science (`science`) with Sinhala and English names.
 Revision `0002` adds `document_pages` for page text, extraction provenance, and resumable processing.
 Revision `0003` adds token counts and source, extraction, and embedding provenance to `textbook_chunks`.
+Revision `0004` adds MCQ import status, the expected paper length, and question parse provenance.
 
 ## Entity relationships
 
@@ -66,6 +67,8 @@ erDiagram
         string type
         integer duration_minutes
         numeric total_marks
+        string parse_status
+        integer expected_question_count
     }
     TOPICS {
         integer id PK
@@ -86,6 +89,9 @@ erDiagram
         string language
         text text
         string source
+        text raw_text
+        float parse_confidence
+        integer source_pdf_page
     }
     MCQ_OPTIONS {
         integer id PK
@@ -188,7 +194,7 @@ erDiagram
 - **Extracted pages.** The primary key uses document ID and 1-based PDF page number. Match `source_sha256` to the document checksum when reading current text. Extraction uses the recorded profile to decide whether to reuse a page. Method is `embedded` or `ocr`. The heuristic score ranges from 0 to 1.
 - **Textbook retrieval.** Pin the dense embedding width to 1,024 for BGE-M3 and use a cosine HNSW index. Embeddings can be filled in batches. A stored `tsvector` generated with the `simple` configuration has a GIN index. PDF pages and per-page chunk positions start at 1. Printed page labels can contain text such as `iv`.
 - **Index checkpoints.** Each chunk records its tokenizer count, document checksum, page extraction profile, and embedding model revision. A pending chunk has an empty embedding. The indexer preserves a completed vector when the passage text and embedding profile match.
-- **Questions.** Past-paper questions identify a paper, question number, and subpart. Generated questions can belong directly to a subject. A partial unique index allows at most one correct MCQ option. The parser will verify that a parsed question has a correct option.
+- **Questions.** Past-paper questions identify a paper, question number, and subpart. Generated questions can belong directly to a subject. A partial unique index allows at most one correct MCQ option. The importer saves only MCQs with a single keyed option and records the source PDF page, raw block, and parse confidence. A paper is `ready` when all expected questions were imported, and `partial` while any are held for review.
 - **Exams.** All deadlines use time zone-aware timestamps. Per-question mode stores a time limit and expiry rule. Ordered session answers identify the chosen questions for a paper or mixed practice. A composite foreign key ties a selected option to its own question. Marks use two decimal places, and score checks bound awarded marks by possible marks.
 - **Languages.** Content uses `si`, `en`, or `mixed`. Account preferences use `si` or `en`. Ingestion and user-input code will apply NFC and preserve Sinhala zero-width joiners. The schema stores UTF-8 text and JSONB feedback.
 

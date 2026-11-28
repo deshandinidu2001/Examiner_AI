@@ -2,7 +2,7 @@
 
 Examiner AI is a Sinhala and English exam-prep project. The planned student workflow covers timed past papers, marking-scheme feedback, and textbook page references for missed points.
 
-The current scaffold provides a FastAPI health endpoint, a bilingual Next.js preview, and local PDF inventory, page extraction, and textbook indexing. See the [schema](docs/schema.md), [feature roadmap](AGENTS.md), and [data policy](docs/data-policy.md).
+The current scaffold provides a FastAPI health endpoint, a bilingual Next.js preview, local PDF ingestion and indexing, and an MCQ importer with marking-scheme keys. [Schema](docs/schema.md) · [Feature roadmap](AGENTS.md) · [Data policy](docs/data-policy.md)
 
 ## Local setup
 
@@ -76,6 +76,37 @@ The checkpoint is about 2.27 GB. Its directory is ignored by Git. Once it is dow
 ```
 
 The indexer prefers CUDA when available. `--batch-size` sets the number of pending chunks per checkpoint. The index preserves 1-based PDF page references, uses observed chapter and section headings when available, and splits longer text into overlapping token windows. Printed labels require corroborating OCR evidence. Add `--seed 42` to reproduce a spot check. To inspect the sampled text locally, add `--show-text` and redirect the output to `data/textbook-spot-check.txt`.
+
+## Parse MCQ papers and answer keys
+
+Run the importer after inventory, page extraction, and installation of the API dependencies. It processes up to three matched paper and scheme pairs per subject.
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -e '.[dev]'
+.\.venv\Scripts\python.exe -m alembic upgrade head
+.\.venv\Scripts\python.exe -X utf8 -m app.ingest.parse_mcq
+```
+
+The importer recognizes numeric, Latin, and Sinhala option sequences. It joins each question to one marking-key choice by question number. The optional local Ollama fallback handles unusual option delimiters after regex parsing, with a source check for every returned stem and option. [Ollama structured outputs](https://docs.ollama.com/capabilities/structured-outputs)
+
+```powershell
+ollama pull qwen3:4b
+.\.venv\Scripts\python.exe -X utf8 -m app.ingest.parse_mcq --llm-model qwen3:4b
+```
+
+The importer creates the ignored `data/corrections.yaml` on its first run. Key `papers` by paper document ID and use 1-based option positions. For scanned marking grids, verify the page and each answer against the scheme before entering a key. This example uses synthetic IDs and answers.
+
+```yaml
+papers:
+  101:
+    scheme_document_id: 102
+    scheme_pdf_page: 5
+    question_pages: [1, 2, 3, 4]
+    answers: {1: 2, 2: 4}
+    withhold: [3]
+```
+
+Use `page_transcripts` to replace OCR text for selected PDF pages. For an individual correction, `questions` maps the question number to `source_pdf_page`, `stem`, and the ordered list of `options` with `label` and `text`. Rerun the importer to apply changes. The local O/L defaults are 40 questions, four choices, one mark per question, and a 60-minute duration. The paper stays partial while any expected item lacks a usable parse or a single keyed answer. [History review](docs/parse-review-mcq-history.md) · [Science review](docs/parse-review-mcq-science.md)
 
 ## Checks
 
