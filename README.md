@@ -2,7 +2,7 @@
 
 Examiner AI is a Sinhala and English exam-prep project. The planned student workflow covers timed past papers, marking-scheme feedback, and textbook page references for missed points.
 
-The current scaffold provides a FastAPI health endpoint, a bilingual Next.js preview, a PostgreSQL schema, and an inventory command for local study material. See the [schema](docs/schema.md), [feature roadmap](AGENTS.md), and [data policy](docs/data-policy.md).
+The current scaffold provides a FastAPI health endpoint, a bilingual Next.js preview, and a read-only pipeline that inventories local PDFs and extracts Sinhala and English page text. See the [schema](docs/schema.md), [feature roadmap](AGENTS.md), and [data policy](docs/data-policy.md).
 
 ## Local setup
 
@@ -41,6 +41,17 @@ With Compose running and Alembic at head, run this command from the repository r
 ```
 
 The command matches source folders to subject slugs case-insensitively, reads their files and a limited PDF sample, and upserts document metadata using the relative path and SHA-256. It writes the ignored `data/manifest.json` and a [metadata-only review report](docs/data-inventory.md). A rerun preserves existing database state for an unchanged path and checksum.
+
+## Extract and review page text
+
+Install Tesseract 5 for Windows and its Sinhala (`sin`) and English (`eng`) language files. Verify both with `tesseract --list-langs`. The extractor accepts `--tesseract` with the installation path if needed. [Tesseract installation](https://tesseract-ocr.github.io/tessdoc/Installation.html)
+
+```powershell
+.\.venv\Scripts\python.exe -m alembic upgrade head
+.\.venv\Scripts\python.exe -X utf8 -m app.ingest.extract
+```
+
+Extraction uses PyMuPDF for embedded text and Tesseract for scans or suspect text. A weak OCR result triggers a second pass with adaptive thresholding. Extraction commits each page to PostgreSQL, and a rerun reuses pages for the same PDF checksum and extraction profile. For each complete document it exports a private JSON file under `data/extracted/`. The [quality report](docs/extraction-quality.md) lists document paths, aggregate scores, and PDF page numbers for review.
 
 ## Checks
 

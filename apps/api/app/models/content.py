@@ -7,6 +7,7 @@ from sqlalchemy import (
     Boolean,
     CheckConstraint,
     Computed,
+    Float,
     ForeignKey,
     Index,
     Numeric,
@@ -187,3 +188,24 @@ class TextbookChunk(Base):
     tsv: Mapped[str] = mapped_column(
         TSVECTOR, Computed("to_tsvector('simple'::regconfig, text)", persisted=True)
     )
+
+
+class DocumentPage(Base):
+    __tablename__ = "document_pages"
+    __table_args__ = (
+        CheckConstraint("page_number > 0", name="page_number"),
+        CheckConstraint("method IN ('embedded', 'ocr')", name="method"),
+        CheckConstraint(TEXT_LANGUAGE, name="language"),
+        CheckConstraint("quality_score BETWEEN 0 AND 1", name="quality_score"),
+    )
+
+    document_id: Mapped[int] = mapped_column(
+        ForeignKey("documents.id", ondelete="CASCADE"), primary_key=True
+    )
+    page_number: Mapped[int] = mapped_column(primary_key=True)
+    source_sha256: Mapped[str] = mapped_column(String(64))
+    extraction_profile: Mapped[str] = mapped_column(String(120))
+    text: Mapped[str] = mapped_column(Text)
+    method: Mapped[str] = mapped_column(String(8))
+    language: Mapped[str | None] = mapped_column(String(5))
+    quality_score: Mapped[float] = mapped_column(Float)

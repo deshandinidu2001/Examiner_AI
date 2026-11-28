@@ -3,6 +3,7 @@
 from app.db.base import Base
 from app.models.content import (
     Document,
+    DocumentPage,
     McqOption,
     Paper,
     Question,
@@ -18,6 +19,7 @@ __all__ = [
     "Attempt",
     "Base",
     "Document",
+    "DocumentPage",
     "ExamSession",
     "Grade",
     "LlmUsage",

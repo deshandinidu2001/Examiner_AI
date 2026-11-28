@@ -43,6 +43,7 @@ def test_offline_migration_defines_models_indexes_and_bilingual_seed(
     required_tables = {
         "subjects",
         "documents",
+        "document_pages",
         "papers",
         "questions",
         "mcq_options",
