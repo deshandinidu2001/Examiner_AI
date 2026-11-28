@@ -1,0 +1,130 @@
+import numpy as np
+import pytest
+from alembic import command
+from alembic.config import Config
+from fastapi.testclient import TestClient
+from sqlalchemy import Engine, select
+from sqlalchemy.orm import Session
+
+from app.main import app
+from app.models import Document, Subject, TextbookChunk
+from app.retrieval.search import HybridRetriever, Passage, fuse, word_query
+from app.routers.study import study_service
+from app.schemas.study import AskRequest
+from app.services.study import StudyService
+from evals.smoke import FakeLLM, run_smoke
+
+SOURCE = Passage(
+    3, 2, "Practice text", "Water", "Rain", 7, "5", "ශ්‍රී ලංකාවේ වැසි ජලය එකතු කළ හැකිය.", 0.9
+)
+
+
+class SourceRetriever:
+    def __init__(self, source: Passage) -> None:
+        self.source = source
+
+    def search(self, question: str, subject: str | None = None) -> list[Passage]:
+        assert subject == "science"
+        return [self.source]
+
+
+def test_stream_emits_verified_citations_and_nfc_deltas() -> None:
+    app.dependency_overrides[study_service] = lambda: StudyService(
+        SourceRetriever(SOURCE), FakeLLM()
+    )
+    try:
+        with TestClient(app) as client:
+            response = client.post(
+                "/ask",
+                json={
+                    "question": "වැසි ජලය එකතු කරන්නේ කෙසේ ද?",
+                    "subject": "science",
+                },
+            )
+            assert "text/event-stream" in response.headers["content-type"]
+            assert response.status_code == 200
+            assert "event: citations" in response.text and '"pdf_page": 7' in response.text
+            assert "event: delta" in response.text and '"language": "si"' in response.text
+            assert '"refused": false' in response.text
+    finally:
+        del app.dependency_overrides[study_service]
+
+
+def test_weak_retrieval_and_an_unverifiable_quote_trigger_refusal() -> None:
+    weak = Passage(3, 2, "Practice text", None, None, 7, None, SOURCE.text, 0.1)
+
+    class FakeFabrication:
+        def request(self, system, text, schema, *, max_output):
+            return schema.model_validate(
+                {
+                    "answer": "Fabricated content.",
+                    "evidence": [{"chunk_id": 3, "quote": "This was invented."}],
+                }
+            )
+
+    request = AskRequest(question="Where is this claim supported?", subject="science")
+    assert StudyService(SourceRetriever(weak), FakeFabrication()).answer(request).refused
+    assert StudyService(SourceRetriever(SOURCE), FakeFabrication()).answer(request).refused
+
+
+def test_rrf_promotes_documents_seen_by_both_retrievers() -> None:
+    second = Passage(5, 2, "Practice text", None, None, 8, None, "An original fact.")
+    assert [item.id for item in fuse([SOURCE, second], [second])] == [5, 3]
+    assert word_query("සූර්ය බලය (OR #3)") == '"සූර්ය" OR "බලය" OR "or"'
+    assert run_smoke() == {"en": 5, "si": 5}
+
+
+@pytest.mark.integration
+def test_postgres_hybrid_search_filters_subject_and_keeps_page_reference(
+    postgres_engine: Engine, migration_config: Config
+) -> None:
+    with postgres_engine.connect() as connection:
+        migration_config.attributes["connection"] = connection
+        command.upgrade(migration_config, "head")
+    row = np.zeros(1024, dtype=np.float32)
+    row[0] = 1
+
+    class FakeEmbedding:
+        profile = "synthetic"
+
+        def offsets(self, text):
+            return [(0, len(text))]
+
+        def embed(self, texts):
+            return np.array([row for _ in texts])
+
+    class FakeReranker:
+        def score(self, question, passages):
+            return [0.9 for _ in passages]
+
+    with Session(postgres_engine) as session, session.begin():
+        for subject in session.scalars(select(Subject)):
+            doc = Document(
+                subject_id=subject.id,
+                path=f"{subject.slug}-synthetic",
+                type="textbook",
+                sha256="a" * 64,
+                status="extracted",
+            )
+            session.add(doc)
+            session.flush()
+            session.add(
+                TextbookChunk(
+                    document_id=doc.id,
+                    book=subject.slug,
+                    pdf_page=9,
+                    printed_page="7",
+                    position=1,
+                    language="en",
+                    text="A solar battery stores electrical energy.",
+                    embedding=row,
+                    source_sha256=doc.sha256,
+                    embedding_profile="synthetic",
+                )
+            )
+    found = HybridRetriever(postgres_engine, FakeEmbedding(), FakeReranker()).search(
+        "What does a solar battery store?", "science"
+    )
+    assert [(item.book, item.pdf_page, item.printed_page) for item in found] == [
+        ("science", 9, "7")
+    ]

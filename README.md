@@ -121,6 +121,25 @@ In `data/corrections.yaml`, `essay_papers` uses paper document IDs. Set `paper_p
 
 Topic tagging uses textbook chapters supported by at least two pages and compares the question with section headings and chapter text within its subject. Uncertain entries stay unassigned. `--topic-model qwen3:4b` enables the local structured fallback. `topic_overrides` maps a question ID to a confirmed topic ID for the same subject. Confidence values identify how a match was made and serve as review signals.
 
+## Ask a textbook question
+
+Build the textbook index first. Download the pinned reranker and start the local Ollama model. The API reads these models from disk and sends structured requests to loopback Ollama. [BAAI reranker model card](https://huggingface.co/BAAI/bge-reranker-v2-m3)
+
+```powershell
+.\.venv\Scripts\hf.exe download BAAI/bge-reranker-v2-m3 config.json model.safetensors sentencepiece.bpe.model special_tokens_map.json tokenizer.json tokenizer_config.json --revision 953dc6f6f85a1b2dbfca4c34a2796e7dde08d41e --local-dir 'models/bge-reranker-v2-m3'
+ollama pull qwen3:4b
+.\.venv\Scripts\python.exe -m uvicorn app.main:app
+```
+
+Use `POST /ask` with a JSON body containing `question` and an optional `subject` slug or `language` override. Responses arrive as server-sent events with `status`, `citations`, `delta`, and `done`. A citation includes the textbook document ID, PDF page, and printed page when available. The service checks that a cited quote appears in the retrieved passage before streaming the answer.
+
+```powershell
+curl.exe -N -H "Content-Type: application/json" -d '{"question":"What is evaporation?","subject":"science","language":"en"}' http://127.0.0.1:8000/ask
+.\.venv\Scripts\python.exe -X utf8 -m evals.smoke
+```
+
+The smoke run uses ten original fixtures and checks five Sinhala and five English citations with fake models.
+
 ## Checks
 
 ```powershell

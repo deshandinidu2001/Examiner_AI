@@ -41,7 +41,7 @@ Step 0 used file names, sizes, and extensions. Classification below follows name
 - Textbook indexing reads current `document_pages`, splits them by heading or token window, and checkpoints dense vectors in `textbook_chunks`. Model files live under ignored `models/bge-m3/`. CLI spot checks print PDF and printed page references.
 - The MCQ importer pairs extracted paper and scheme documents, reads ordered options and keyed answers, and stores the source page, raw block, and parse confidence. It applies local corrections, supports a source-checked loopback Ollama fallback, and writes metadata-only review reports.
 - Essay ingestion shares the extracted-document pairing and lock. It imports marked Part II questions, stores rubrics with matching totals, and tags MCQ and essay questions using subject textbook chapters. Local rubric and topic corrections are applied on rerun.
-- Retrieval will query the textbook index and return cited pages. The API will manage exam deadlines, grading, attempts, and progress. ARQ will use Redis for expiry jobs.
+- The study service queries pgvector and the textbook full-text index, fuses both rankings, and reranks candidates. `POST /ask` streams the quote-checked answer and structured citations. The API will manage exam deadlines, grading, attempts, and progress. ARQ will use Redis for expiry jobs.
 - Planned API packages under `apps/api/app/` are `core`, `db`, `models`, `schemas`, `routers`, `services`, `ingest`, `retrieval`, `grading`, `exam`, `agent`, `guardrails`, `voice`, and `llm`.
 - `scripts/` holds tooling. `evals/datasets/`, `evals/reports/`, `experiments/finetune/`, and `sample_data/` reserve space for evaluation, experiments, and original demo materials. `docs/` holds repository and design documentation. `.github/workflows/` holds CI.
 
@@ -57,6 +57,7 @@ Step 0 used file names, sizes, and extensions. Classification below follows name
 | Planned backend | ARQ, provider-agnostic LLM adapter, LangGraph |
 | Textbook indexing | BAAI/bge-m3, Transformers 4.57, PyTorch 2.14, pgvector, PostgreSQL `simple` full-text search |
 | MCQ parsing | Python regex, Pydantic, PyYAML, optional local Ollama structured output |
+| Study Q&A | PostgreSQL vectors and keyword search, reciprocal rank fusion, BGE reranker, Ollama, server-sent events |
 | Planned retrieval | Reciprocal rank fusion and bge-reranker-v2-m3 |
 | Planned web and operations | react-pdf, Ragas, scikit-learn, pandas, Langfuse or OpenTelemetry, Silero VAD, faster-whisper, pluggable TTS, Locust, MLflow |
 
@@ -80,7 +81,8 @@ Run from the repository root in PowerShell. Start the API and web app in separat
 | Check Git hygiene | `.\.venv\Scripts\python.exe scripts/check_repo_hygiene.py` |
 | Build the web app | `$env:NEXT_TELEMETRY_DISABLED = '1'`, then `npm.cmd --prefix apps/web run build` |
 | Run the worker | Planned for step 10 |
-| Run evaluation | Smoke eval planned for step 8. Full harness planned for step 16 |
+| Run evaluation | `.\.venv\Scripts\python.exe -X utf8 -m evals.smoke`. Full harness planned for step 16. |
+| Query the study API | Send `POST /ask` with `question`, optional `subject`, and optional `language`. See [setup](README.md#ask-a-textbook-question). |
 | Inventory and register documents | `.\.venv\Scripts\python.exe -X utf8 -m app.ingest.inventory` |
 | Run extraction and OCR | `.\.venv\Scripts\python.exe -X utf8 -m app.ingest.extract` after `alembic upgrade head` and `tesseract --list-langs` |
 | Build the textbook index | `.\.venv\Scripts\python.exe -X utf8 -m app.ingest.index_textbooks` after migration and [model setup](README.md#index-extracted-textbooks) |
@@ -119,6 +121,7 @@ Run from the repository root in PowerShell. Start the API and web app in separat
 | A3 | Grapheme-safe textbook chunks, page references, batched BGE-M3 indexing, and spot checks | done | 5 |
 | A4 | MCQ option and key parsing, local corrections, structured fallback, and per-subject review | partial | 6 |
 | A5 | Marked essay parts, balanced rubrics, chapter-based question topics, and review reports | partial | 7 |
+| B1 | Hybrid retrieval, reranking, subject filters, quote-checked citations, and bilingual offline smoke cases | done | 8 |
 
 ## Decisions
 
@@ -145,6 +148,8 @@ Run from the repository root in PowerShell. Start the API and web app in separat
 | 2026-11-29 | Compare the stored extraction against a private 260 dpi Tesseract `sin+eng` layout pass on the 24 MCQ pages | Question ranges were checked against the paper images. Local page transcripts use complete labeled blocks, and conflicting stems are held. |
 | 2026-11-29 | Use the printed three-hour Part II duration, verified PDF section pages, and separately scored rubric points | The local scans mix whole-question and per-part scores. Transcribed independent points can be applied in private corrections. |
 | 2026-11-29 | Build topics from current textbook chapter identifiers seen on at least two pages of the same book | Section headings and chapter text support subject-scoped matching. Uncertain OCR and matches can be left unassigned. |
+| 2026-11-29 | Fuse up to 30 vector and keyword candidates, rerank to five, and require a matching passage quote before releasing an answer | Preserves page provenance and allows an insufficient-evidence refusal. The default score threshold of 0.45 awaits calibration. |
+| 2026-11-29 | Use GCP for the planned Step 20 deployment workflow | Cloud target selected by the user. |
 
 ## Known issues and limits
 
@@ -155,6 +160,7 @@ Run from the repository root in PowerShell. Start the API and web app in separat
 - The inventory sample leaves the paper number unconfirmed for all 18 papers and schemes and the document language unconfirmed for 17 files. The extraction records include page-level language. The Science 2022 and 2023 duplicate year labels require review before treating those sources as separate papers or schemes.
 - MCQ parsing status measures structural coverage. OCR accuracy and retention of shared diagrams and tables require review against the source PDFs. [History MCQ review](docs/parse-review-mcq-history.md) · [Science MCQ review](docs/parse-review-mcq-science.md)
 - Essay scans contain tables and alternative-answer allocations that require source review. Topic confidence is a classification heuristic. [History essay review](docs/parse-review-essay-history.md) · [Science essay review](docs/parse-review-essay-science.md)
+- The Q&A smoke fixture checks citation behavior with fake models. Cross-language retrieval accuracy, answer faithfulness, and latency on real textbooks await measured evaluation.
 - Project quality, latency, and grading metrics await the corresponding evaluation scripts and real runs.
 - The original commit retains raw PDFs. See the [data policy](docs/data-policy.md) before making the repository public.
 
@@ -169,3 +175,4 @@ Run from the repository root in PowerShell. Start the API and web app in separat
 | 5 | feat(index): textbook chunking and embeddings | 2026-11-28 | Added page-aware textbook chunks, migration 0003, resumable BGE-M3 indexing, and page-reference spot checks. |
 | 6 | feat(parse): MCQ parser and answer keys | 2026-11-29 | Added migration 0004, regex and optional structured parsing, scheme keys, local corrections, and both MCQ review reports. |
 | 7 | feat(parse): essay parser, rubric points, topic tagging | 2026-11-29 | Added marked part and rubric parsing, chapter-based topic tagging and migration 0005, local corrections, and both essay review reports. |
+| 8 | feat(rag): hybrid retrieval, reranker, cited Q&A | 2026-11-29 | Added hybrid search, a local reranker, verified citation streaming, and five Sinhala plus five English smoke cases. |

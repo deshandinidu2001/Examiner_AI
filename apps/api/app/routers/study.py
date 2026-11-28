@@ -1,0 +1,81 @@
+from collections.abc import Iterator
+from functools import cache
+from pathlib import Path
+from typing import Annotated, Literal
+
+import regex
+from fastapi import APIRouter, Depends, HTTPException
+from fastapi.responses import StreamingResponse
+from pydantic import Field, ValidationError
+from pydantic_settings import BaseSettings, SettingsConfigDict
+from sqlalchemy import create_engine
+from sqlalchemy.exc import SQLAlchemyError
+
+from app.db.config import DatabaseSettings
+from app.ingest.bge_m3 import BgeM3, EmbeddingError
+from app.llm.local import LocalModelError, LocalStructuredLLM
+from app.retrieval.rerank import BgeReranker
+from app.retrieval.search import HybridRetriever
+from app.schemas.study import AskRequest
+from app.services.study import StudyService
+
+router = APIRouter()
+
+
+class StudySettings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore", hide_input_in_errors=True)
+    study_ollama_model: str = "qwen3:4b"
+    study_embedding_device: Literal["auto", "cpu", "cuda"] = "auto"
+    study_reranker_device: Literal["cpu", "cuda"] = "cpu"
+    study_minimum_relevance: float = Field(default=0.45, ge=0, le=1)
+    study_models_dir: Path = Path("models")
+
+
+@cache
+def study_service() -> StudyService:
+    try:
+        options = StudySettings()
+        database = DatabaseSettings()
+        embedder = BgeM3(options.study_models_dir / "bge-m3", options.study_embedding_device)
+    except (ValidationError, EmbeddingError, OSError) as exc:
+        raise HTTPException(503, "Study models or database settings are unavailable.") from exc
+    reranker = BgeReranker(
+        options.study_models_dir / "bge-reranker-v2-m3", options.study_reranker_device
+    )
+    retriever = HybridRetriever(
+        create_engine(database.url(), hide_parameters=True), embedder, reranker
+    )
+    return StudyService(
+        retriever, LocalStructuredLLM(options.study_ollama_model), options.study_minimum_relevance
+    )
+
+
+def event(name: str, data: object) -> str:
+    import json
+
+    return f"event: {name}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
+
+
+def study_events(service: StudyService, request: AskRequest) -> Iterator[str]:
+    yield event("status", {"state": "searching"})
+    try:
+        result = service.answer(request)
+    except (SQLAlchemyError, EmbeddingError, LocalModelError, OSError, ValueError, RuntimeError):
+        yield event("error", {"message": "The study service is temporarily unavailable."})
+        return
+    yield event("citations", {"items": [item.model_dump(mode="json") for item in result.citations]})
+    graphemes = regex.findall(r"\X", result.answer)
+    for start in range(0, len(graphemes), 28):
+        yield event("delta", {"text": "".join(graphemes[start : start + 28])})
+    yield event("done", {"language": result.language, "refused": result.refused})
+
+
+@router.post("/ask", response_class=StreamingResponse)
+def ask(
+    request: AskRequest, service: Annotated[StudyService, Depends(study_service)]
+) -> StreamingResponse:
+    return StreamingResponse(
+        study_events(service, request),
+        media_type="text/event-stream",
+        headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
+    )

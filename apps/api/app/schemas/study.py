@@ -1,0 +1,48 @@
+from typing import Literal
+from unicodedata import normalize
+
+from pydantic import BaseModel, ConfigDict, Field, field_validator
+
+Language = Literal["si", "en", "mixed"]
+
+
+class AskRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    question: str = Field(min_length=3, max_length=900)
+    subject: str | None = Field(default=None, pattern=r"^[a-z0-9][a-z0-9-]{0,79}$")
+    language: Literal["en", "si"] | None = None
+
+    @field_validator("question")
+    @classmethod
+    def normalize_question(cls, value: str) -> str:
+        return normalize("NFC", value)
+
+
+class Evidence(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    chunk_id: int = Field(gt=0)
+    quote: str = Field(min_length=8, max_length=700)
+
+
+class GroundedAnswer(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    answer: str | None = Field(max_length=5000)
+    evidence: list[Evidence] = Field(max_length=5)
+
+
+class Citation(BaseModel):
+    chunk_id: int
+    document_id: int
+    book: str
+    chapter: str | None
+    section: str | None
+    pdf_page: int
+    printed_page: str | None
+    quote: str
+
+
+class StudyAnswer(BaseModel):
+    answer: str
+    language: Language
+    citations: list[Citation]
+    refused: bool
