@@ -4,6 +4,7 @@ Revision `0001` initializes the 14 application tables, installs pgvector in the 
 Revision `0002` adds `document_pages` for page text, extraction provenance, and resumable processing.
 Revision `0003` adds token counts and source, extraction, and embedding provenance to `textbook_chunks`.
 Revision `0004` adds MCQ import status, the expected paper length, and question parse provenance.
+Revision `0005` stores question topic confidence for chapter-based classification.
 
 ## Entity relationships
 
@@ -91,6 +92,7 @@ erDiagram
         string source
         text raw_text
         float parse_confidence
+        float topic_confidence
         integer source_pdf_page
     }
     MCQ_OPTIONS {
@@ -195,6 +197,7 @@ erDiagram
 - **Textbook retrieval.** Pin the dense embedding width to 1,024 for BGE-M3 and use a cosine HNSW index. Embeddings can be filled in batches. A stored `tsvector` generated with the `simple` configuration has a GIN index. PDF pages and per-page chunk positions start at 1. Printed page labels can contain text such as `iv`.
 - **Index checkpoints.** Each chunk records its tokenizer count, document checksum, page extraction profile, and embedding model revision. A pending chunk has an empty embedding. The indexer preserves a completed vector when the passage text and embedding profile match.
 - **Questions.** Past-paper questions identify a paper, question number, and subpart. Generated questions can belong directly to a subject. A partial unique index allows at most one correct MCQ option. The importer saves only MCQs with a single keyed option and records the source PDF page, raw block, and parse confidence. A paper is `ready` when all expected questions were imported, and `partial` while any are held for review.
+- **Essay rubrics and topics.** Each rubric point has a stable position under its question. The importer persists points from a reviewed or parsed rubric when their marks sum to the associated question's marks. Chapter-derived topics are keyed within the subject. Topic classification can abstain or keep a reviewed topic with a confidence of 1.00.
 - **Exams.** All deadlines use time zone-aware timestamps. Per-question mode stores a time limit and expiry rule. Ordered session answers identify the chosen questions for a paper or mixed practice. A composite foreign key ties a selected option to its own question. Marks use two decimal places, and score checks bound awarded marks by possible marks.
 - **Languages.** Content uses `si`, `en`, or `mixed`. Account preferences use `si` or `en`. Ingestion and user-input code will apply NFC and preserve Sinhala zero-width joiners. The schema stores UTF-8 text and JSONB feedback.
 

@@ -108,6 +108,19 @@ papers:
 
 Use `page_transcripts` to replace OCR text for selected PDF pages. For an individual correction, `questions` maps the question number to `source_pdf_page`, `stem`, and the ordered list of `options` with `label` and `text`. Rerun the importer to apply changes. The local O/L defaults are 40 questions, four choices, one mark per question, and a 60-minute duration. The paper stays partial while any expected item lacks a usable parse or a single keyed answer. [History review](docs/parse-review-mcq-history.md) · [Science review](docs/parse-review-mcq-science.md)
 
+## Parse essay papers, rubrics, and topics
+
+```powershell
+.\.venv\Scripts\python.exe -m alembic upgrade head
+.\.venv\Scripts\python.exe -X utf8 -m app.ingest.parse_essay
+```
+
+The importer handles question numbers and marked subparts. It stores a rubric only when the scored points match the question marks. The review reports list missing prompts, missing rubrics, and mark mismatches with numeric metadata. [History essay review](docs/parse-review-essay-history.md) · [Science essay review](docs/parse-review-essay-science.md)
+
+In `data/corrections.yaml`, `essay_papers` uses paper document IDs. Set `paper_pages` and `scheme_pages` to the verified Part II PDF pages. Where OCR repeats question numbers, use `paper_numbers` or `scheme_numbers` to identify which numbers begin on each page. `paper_transcripts` can replace a page's OCR text. Add a `parts` entry with `number`, `part`, `source_pdf_page`, `stem`, `marks` and an optional `rubric` list of `text` and `marks` for a reviewed correction. Set `total_marks` to the official paper total when verified. These values stay in the private corrections file.
+
+Topic tagging uses textbook chapters supported by at least two pages and compares the question with section headings and chapter text within its subject. Uncertain entries stay unassigned. `--topic-model qwen3:4b` enables the local structured fallback. `topic_overrides` maps a question ID to a confirmed topic ID for the same subject. Confidence values identify how a match was made and serve as review signals.
+
 ## Checks
 
 ```powershell

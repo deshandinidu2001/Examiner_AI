@@ -1,6 +1,5 @@
 import argparse
 import sys
-from collections import Counter, defaultdict
 from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from decimal import Decimal
@@ -8,7 +7,7 @@ from pathlib import Path
 
 import yaml
 from pydantic import ValidationError
-from sqlalchemy import Connection, Engine, create_engine, func, select
+from sqlalchemy import Engine, create_engine, select
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 
@@ -22,25 +21,20 @@ from app.ingest.mcq import (
     question_blocks,
     read_answer_key,
 )
-from app.ingest.mcq_corrections import Corrections, PaperCorrection, load_corrections
-from app.ingest.mcq_llm import McqLLM, McqModelError, OllamaMcqLLM
+from app.ingest.mcq_corrections import PaperCorrection, load_corrections
+from app.ingest.mcq_llm import McqLLM, OllamaMcqLLM
 from app.ingest.page_text import score_text
-from app.models import Document, DocumentPage, McqOption, Paper, Question, Subject
-
-
-class McqParseError(Exception):
-    """The source or configuration cannot safely be used for parsing."""
-
-
-@dataclass(frozen=True, slots=True)
-class Source:
-    id: int
-    subject_id: int
-    subject: str
-    year: int
-    type: str
-    sha256: str
-    language: str | None
+from app.ingest.parse_sources import (
+    Source,
+    SourceParseError,
+    document_pages,
+    extracted_sources,
+    pair_sources,
+    pdf_parse_lock,
+    verify_source,
+)
+from app.llm.local import LocalModelError
+from app.models import McqOption, Paper, Question
 
 
 @dataclass(frozen=True, slots=True)
@@ -65,66 +59,10 @@ class PaperPlan:
         return "ready" if len(self.questions) == self.correction.expected_questions else "partial"
 
 
-def pair_sources(
-    sources: Sequence[Source], corrections: Corrections
-) -> list[tuple[Source, Source]]:
-    by_id = {source.id: source for source in sources}
-    duplicates = Counter((source.subject_id, source.type, source.sha256) for source in sources)
-    schemes: dict[tuple[int, int], list[Source]] = defaultdict(list)
-    for source in sources:
-        if source.type == "scheme":
-            schemes[source.subject_id, source.year].append(source)
-
-    papers = [source for source in sources if source.type == "paper"]
-    papers.sort(
-        key=lambda source: (source.subject, source.id not in corrections.papers, -source.year)
-    )
-    pairs = []
-    counts: Counter[int] = Counter()
-    for paper in papers:
-        if counts[paper.subject_id] == 3:
-            continue
-        correction = corrections.papers.get(paper.id)
-        scheme_id = correction.scheme_document_id if correction else None
-        if scheme_id:
-            scheme = by_id.get(scheme_id)
-            if scheme is None or (scheme.subject_id, scheme.year, scheme.type) != (
-                paper.subject_id,
-                paper.year,
-                "scheme",
-            ):
-                raise McqParseError(f"Paper document {paper.id} has an invalid scheme override.")
-        else:
-            possible = schemes[paper.subject_id, paper.year]
-            if len(possible) != 1 or duplicates[paper.subject_id, paper.type, paper.sha256] > 1:
-                continue
-            scheme = possible[0]
-            if duplicates[scheme.subject_id, scheme.type, scheme.sha256] > 1:
-                continue
-        counts[paper.subject_id] += 1
-        pairs.append((paper, scheme))
-    return pairs
-
-
-def document_pages(connection: Connection, source: Source) -> dict[int, str]:
-    rows = connection.execute(
-        select(DocumentPage.page_number, DocumentPage.text, DocumentPage.extraction_profile)
-        .where(DocumentPage.document_id == source.id, DocumentPage.source_sha256 == source.sha256)
-        .order_by(DocumentPage.page_number)
-    ).all()
-    if (
-        not rows
-        or len({row.extraction_profile for row in rows}) != 1
-        or [row.page_number for row in rows] != list(range(1, len(rows) + 1))
-    ):
-        raise McqParseError(f"Complete page extraction for document {source.id} before parsing.")
-    return {row.page_number: row.text for row in rows}
-
-
 def select_question_pages(pages: Mapping[int, str], correction: PaperCorrection) -> dict[int, str]:
     if correction.question_pages:
         if not set(correction.question_pages) <= pages.keys():
-            raise McqParseError("A configured question page is missing.")
+            raise SourceParseError("A configured question page is missing.")
         return {number: pages[number] for number in correction.question_pages}
     # These sources combine Part I (MCQ) and Part II (essay). Explicit corrections can
     # supply the page range when the first four pages are not the MCQ section.
@@ -142,7 +80,7 @@ def load_parsed_question(
     if override is not None:
         page = override.source_pdf_page
         if page not in pages:
-            raise McqParseError(f"Corrected question {number} points to a missing PDF page.")
+            raise SourceParseError(f"Corrected question {number} points to a missing PDF page.")
         raw = next((block.raw_text for block in blocks if block.page == page), pages[page])
         return override, page, raw, 1.0
 
@@ -171,13 +109,17 @@ def plan_paper(
     selected_scheme = list(scheme_pages.values())
     if correction.scheme_pdf_page:
         if correction.scheme_pdf_page not in scheme_pages:
-            raise McqParseError(f"Scheme document {scheme.id} is missing its configured key page.")
+            raise SourceParseError(
+                f"Scheme document {scheme.id} is missing its configured key page."
+            )
         selected_scheme = [scheme_pages[correction.scheme_pdf_page]]
     answers = read_answer_key(selected_scheme, correction.expected_questions)
     answers.update(correction.answers)
     selected_pages = select_question_pages(paper_pages, correction)
     if not correction.page_transcripts.keys() <= selected_pages.keys():
-        raise McqParseError(f"Paper document {source.id} has a transcript outside its MCQ pages.")
+        raise SourceParseError(
+            f"Paper document {source.id} has a transcript outside its MCQ pages."
+        )
     selected_pages.update(correction.page_transcripts)
     all_pages = {**paper_pages, **selected_pages}
     blocks = question_blocks(selected_pages, correction.expected_questions, correction.option_count)
@@ -228,7 +170,7 @@ def save_paper(session: Session, plan: PaperPlan) -> dict[int, int]:
     if paper is None and not plan.questions:
         return {}
     if paper is not None and paper.parse_status is None:
-        raise McqParseError(f"Paper {paper.id} is not owned by the MCQ importer.")
+        raise SourceParseError(f"Paper {paper.id} is not owned by the MCQ importer.")
     fields = {
         "scheme_document_id": plan.scheme.id,
         "subject_id": plan.source.subject_id,
@@ -255,7 +197,7 @@ def save_paper(session: Session, plan: PaperPlan) -> dict[int, int]:
     }
     for number, row in existing.items():
         if row.parse_confidence is None:
-            raise McqParseError(f"Question {row.id} is not owned by the MCQ importer.")
+            raise SourceParseError(f"Question {row.id} is not owned by the MCQ importer.")
         if number not in plan.questions:
             session.delete(row)
     ids = {}
@@ -321,70 +263,39 @@ def review_report(plans: Sequence[PaperPlan], saved: Mapping[int, Mapping[int, i
 
 def build_mcqs(root: Path, engine: Engine, model: McqLLM | None) -> list[PaperPlan]:
     corrections = load_corrections(root / "data" / "corrections.yaml")
-    lock = func.hashtext("examiner_ai.pdf_extraction")
-    with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as connection:
-        if not connection.scalar(select(func.pg_try_advisory_lock(lock))):
-            raise McqParseError("Another extraction or parsing run is active.")
-        try:
-            sources = [
-                Source(*row)
-                for row in connection.execute(
-                    select(
-                        Document.id,
-                        Document.subject_id,
-                        Subject.slug,
-                        Document.year,
-                        Document.type,
-                        Document.sha256,
-                        Document.language,
-                    )
-                    .join_from(Document, Subject)
-                    .where(
-                        Document.type.in_(("paper", "scheme")),
-                        Document.status == "extracted",
-                        Document.year.is_not(None),
-                    )
-                )
-            ]
-            pairs = pair_sources(sources, corrections)
-            if not pairs:
-                raise McqParseError("Extract matched paper and scheme documents before parsing.")
-            plans = []
-            for paper, scheme in pairs:
-                plan = plan_paper(
-                    paper,
-                    scheme,
-                    document_pages(connection, paper),
-                    document_pages(connection, scheme),
-                    corrections.papers.get(paper.id, PaperCorrection()),
-                    model,
-                )
-                plans.append(plan)
-                print(
-                    f"Document {paper.id} matched scheme {scheme.id}. "
-                    f"{len(plan.questions)}/{plan.correction.expected_questions} keyed questions.",
-                    flush=True,
-                )
-            saved = {}
-            with Session(engine) as session, session.begin():
-                for plan in plans:
-                    for source in (plan.source, plan.scheme):
-                        checksum = session.scalar(
-                            select(Document.sha256)
-                            .where(Document.id == source.id)
-                            .with_for_update()
-                        )
-                        if checksum != source.sha256:
-                            raise McqParseError(f"Document {source.id} changed while parsing.")
-                    saved[plan.source.id] = save_paper(session, plan)
-            for subject in sorted({plan.source.subject for plan in plans}):
-                report = review_report(
-                    [plan for plan in plans if plan.source.subject == subject], saved
-                )
-                write_if_changed(root / "docs" / f"parse-review-mcq-{subject}.md", report)
-            return plans
-        finally:
-            connection.execute(select(func.pg_advisory_unlock(lock)))
+    with pdf_parse_lock(engine) as connection:
+        overrides = {key: value.scheme_document_id for key, value in corrections.papers.items()}
+        pairs = pair_sources(extracted_sources(connection), overrides)
+        if not pairs:
+            raise SourceParseError("Extract matched paper and scheme documents before parsing.")
+        plans = []
+        for paper, scheme in pairs:
+            plan = plan_paper(
+                paper,
+                scheme,
+                document_pages(connection, paper),
+                document_pages(connection, scheme),
+                corrections.papers.get(paper.id, PaperCorrection()),
+                model,
+            )
+            plans.append(plan)
+            print(
+                f"Document {paper.id} matched scheme {scheme.id}. "
+                f"{len(plan.questions)}/{plan.correction.expected_questions} keyed questions.",
+                flush=True,
+            )
+        saved = {}
+        with Session(engine) as session, session.begin():
+            for plan in plans:
+                for source in (plan.source, plan.scheme):
+                    verify_source(session, source)
+                saved[plan.source.id] = save_paper(session, plan)
+        for subject in sorted({plan.source.subject for plan in plans}):
+            report = review_report(
+                [plan for plan in plans if plan.source.subject == subject], saved
+            )
+            write_if_changed(root / "docs" / f"parse-review-mcq-{subject}.md", report)
+        return plans
 
 
 def main() -> int:
@@ -400,7 +311,7 @@ def main() -> int:
             plans = build_mcqs(Path.cwd(), engine, model)
         finally:
             engine.dispose()
-    except (McqParseError, McqModelError, OSError) as exc:
+    except (SourceParseError, LocalModelError, OSError) as exc:
         print(f"MCQ parsing failed. {exc}", file=sys.stderr)
         return 1
     except (ValidationError, yaml.YAMLError):

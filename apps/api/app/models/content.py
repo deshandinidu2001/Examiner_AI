@@ -109,6 +109,7 @@ class Question(Base):
         CheckConstraint("source IN ('past_paper', 'generated')", name="source"),
         CheckConstraint("source <> 'past_paper' OR paper_id IS NOT NULL", name="paper_source"),
         CheckConstraint("parse_confidence BETWEEN 0 AND 1", name="parse_confidence"),
+        CheckConstraint("topic_confidence BETWEEN 0 AND 1", name="topic_confidence"),
         CheckConstraint("source_pdf_page > 0", name="source_pdf_page"),
         Index("ix_questions_subject_topic", "subject_id", "topic_id"),
     )
@@ -126,6 +127,7 @@ class Question(Base):
     source: Mapped[str] = mapped_column(String(10), server_default="past_paper")
     raw_text: Mapped[str | None] = mapped_column(Text)
     parse_confidence: Mapped[float | None] = mapped_column(Float)
+    topic_confidence: Mapped[float | None] = mapped_column(Float)
     source_pdf_page: Mapped[int | None]
 
 

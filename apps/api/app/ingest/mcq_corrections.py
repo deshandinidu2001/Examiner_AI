@@ -4,6 +4,7 @@ from typing import Annotated, Literal
 import yaml
 from pydantic import BaseModel, ConfigDict, Field, PositiveInt, model_validator
 
+from app.ingest.essay_corrections import EssayPaperCorrection
 from app.ingest.mcq import ParsedQuestion
 
 OptionPosition = Annotated[int, Field(strict=True, ge=1, le=5)]
@@ -47,6 +48,8 @@ class PaperCorrection(BaseModel):
 class Corrections(BaseModel):
     model_config = ConfigDict(extra="forbid")
     papers: dict[PositiveInt, PaperCorrection] = Field(default_factory=dict)
+    essay_papers: dict[PositiveInt, EssayPaperCorrection] = Field(default_factory=dict)
+    topic_overrides: dict[PositiveInt, PositiveInt] = Field(default_factory=dict)
 
 
 def load_corrections(path: Path) -> Corrections:

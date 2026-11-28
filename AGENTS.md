@@ -29,6 +29,7 @@ Step 0 used file names, sizes, and extensions. Classification below follows name
 - Extraction processed 1,509 pages across the 22 PDFs. The quality report lists 43 pages below 0.55, including 27 from History and 16 from Science. A full rerun reused all 1,509 checkpoints.
 - The four textbooks produced 2,705 BGE-M3 vectors across 1,187 pages with text. Four pages had empty extraction results. The final CUDA rerun made zero chunk changes and generated zero new vectors.
 - The local MCQ run saved 168 of 240 questions across three History and three Science papers. Each saved question has one correct option. All six papers remain partial, with 72 items held, including four that allow multiple answers or award credit for every option.
+- The local Part II run saved 26 essay and structured parts across six partial papers, with seven balanced rubrics. Chapter indexing yielded 55 topic candidates. The topic rule assigned 72 of 194 MCQ and essay questions and left 122 unassigned for review.
 
 ## Architecture
 
@@ -39,6 +40,7 @@ Step 0 used file names, sizes, and extensions. Classification below follows name
 - Page extraction reads embedded Unicode with PyMuPDF, uses Tesseract for scans and suspect text, and stores NFC page text and extraction metadata in PostgreSQL. Complete documents export to ignored `data/extracted/`. The [quality report](docs/extraction-quality.md) contains review page numbers and metrics.
 - Textbook indexing reads current `document_pages`, splits them by heading or token window, and checkpoints dense vectors in `textbook_chunks`. Model files live under ignored `models/bge-m3/`. CLI spot checks print PDF and printed page references.
 - The MCQ importer pairs extracted paper and scheme documents, reads ordered options and keyed answers, and stores the source page, raw block, and parse confidence. It applies local corrections, supports a source-checked loopback Ollama fallback, and writes metadata-only review reports.
+- Essay ingestion shares the extracted-document pairing and lock. It imports marked Part II questions, stores rubrics with matching totals, and tags MCQ and essay questions using subject textbook chapters. Local rubric and topic corrections are applied on rerun.
 - Retrieval will query the textbook index and return cited pages. The API will manage exam deadlines, grading, attempts, and progress. ARQ will use Redis for expiry jobs.
 - Planned API packages under `apps/api/app/` are `core`, `db`, `models`, `schemas`, `routers`, `services`, `ingest`, `retrieval`, `grading`, `exam`, `agent`, `guardrails`, `voice`, and `llm`.
 - `scripts/` holds tooling. `evals/datasets/`, `evals/reports/`, `experiments/finetune/`, and `sample_data/` reserve space for evaluation, experiments, and original demo materials. `docs/` holds repository and design documentation. `.github/workflows/` holds CI.
@@ -84,6 +86,7 @@ Run from the repository root in PowerShell. Start the API and web app in separat
 | Build the textbook index | `.\.venv\Scripts\python.exe -X utf8 -m app.ingest.index_textbooks` after migration and [model setup](README.md#index-extracted-textbooks) |
 | Sample the textbook index | `.\.venv\Scripts\python.exe -X utf8 -m app.ingest.index_textbooks --spot-check` |
 | Import MCQs and marking keys | `.\.venv\Scripts\python.exe -X utf8 -m app.ingest.parse_mcq` after `alembic upgrade head`. See [MCQ import and corrections](README.md#parse-mcq-papers-and-answer-keys). |
+| Import essay parts, rubrics, and topics | `.\.venv\Scripts\python.exe -X utf8 -m app.ingest.parse_essay` after `alembic upgrade head`. See [essay import and corrections](README.md#parse-essay-papers-rubrics-and-topics). |
 
 ## Conventions
 
@@ -115,6 +118,7 @@ Run from the repository root in PowerShell. Start the API and web app in separat
 | A2 | Page extraction, Sinhala/English OCR fallback, checkpoints, private text export, and quality review | done | 4 |
 | A3 | Grapheme-safe textbook chunks, page references, batched BGE-M3 indexing, and spot checks | done | 5 |
 | A4 | MCQ option and key parsing, local corrections, structured fallback, and per-subject review | partial | 6 |
+| A5 | Marked essay parts, balanced rubrics, chapter-based question topics, and review reports | partial | 7 |
 
 ## Decisions
 
@@ -139,6 +143,8 @@ Run from the repository root in PowerShell. Start the API and web app in separat
 | 2026-11-29 | Default to the first four PDF pages for Part I, 40 four-option questions, one mark each, and 60 minutes | Matches the local O/L paper layout. Local corrections can set the page range, question count, option count, and duration. |
 | 2026-11-29 | Pair by subject and year, withhold ambiguous key entries, and use private verified transcriptions for scanned answer grids | Avoids mistaking the copied exam pages for a marking key or guessing the accepted answer. |
 | 2026-11-29 | Compare the stored extraction against a private 260 dpi Tesseract `sin+eng` layout pass on the 24 MCQ pages | Question ranges were checked against the paper images. Local page transcripts use complete labeled blocks, and conflicting stems are held. |
+| 2026-11-29 | Use the printed three-hour Part II duration, verified PDF section pages, and separately scored rubric points | The local scans mix whole-question and per-part scores. Transcribed independent points can be applied in private corrections. |
+| 2026-11-29 | Build topics from current textbook chapter identifiers seen on at least two pages of the same book | Section headings and chapter text support subject-scoped matching. Uncertain OCR and matches can be left unassigned. |
 
 ## Known issues and limits
 
@@ -148,6 +154,7 @@ Run from the repository root in PowerShell. Start the API and web app in separat
 - Textbook chapter, section, and printed page labels depend on OCR evidence. Printed labels were corroborated on 221 pages, including 214 in History and 7 in Science. Every chunk has an exact PDF page reference.
 - The inventory sample leaves the paper number unconfirmed for all 18 papers and schemes and the document language unconfirmed for 17 files. The extraction records include page-level language. The Science 2022 and 2023 duplicate year labels require review before treating those sources as separate papers or schemes.
 - MCQ parsing status measures structural coverage. OCR accuracy and retention of shared diagrams and tables require review against the source PDFs. [History MCQ review](docs/parse-review-mcq-history.md) · [Science MCQ review](docs/parse-review-mcq-science.md)
+- Essay scans contain tables and alternative-answer allocations that require source review. Topic confidence is a classification heuristic. [History essay review](docs/parse-review-essay-history.md) · [Science essay review](docs/parse-review-essay-science.md)
 - Project quality, latency, and grading metrics await the corresponding evaluation scripts and real runs.
 - The original commit retains raw PDFs. See the [data policy](docs/data-policy.md) before making the repository public.
 
@@ -161,3 +168,4 @@ Run from the repository root in PowerShell. Start the API and web app in separat
 | 4 | feat(ingest): text extraction and OCR fallback | 2026-11-28 | Added resumable page extraction, bilingual OCR, migration 0002, private exports, synthetic tests, and the quality review report. |
 | 5 | feat(index): textbook chunking and embeddings | 2026-11-28 | Added page-aware textbook chunks, migration 0003, resumable BGE-M3 indexing, and page-reference spot checks. |
 | 6 | feat(parse): MCQ parser and answer keys | 2026-11-29 | Added migration 0004, regex and optional structured parsing, scheme keys, local corrections, and both MCQ review reports. |
+| 7 | feat(parse): essay parser, rubric points, topic tagging | 2026-11-29 | Added marked part and rubric parsing, chapter-based topic tagging and migration 0005, local corrections, and both essay review reports. |
