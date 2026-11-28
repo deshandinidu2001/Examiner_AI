@@ -2,6 +2,7 @@
 
 Revision `0001` initializes the 14 application tables, installs pgvector in the database, and seeds History (`history`) and Science (`science`) with Sinhala and English names.
 Revision `0002` adds `document_pages` for page text, extraction provenance, and resumable processing.
+Revision `0003` adds token counts and source, extraction, and embedding provenance to `textbook_chunks`.
 
 ## Entity relationships
 
@@ -112,6 +113,10 @@ erDiagram
         integer position
         string language
         text text
+        integer token_count
+        string source_sha256
+        string extraction_profile
+        string embedding_profile
         vector embedding
         tsvector tsv
     }
@@ -182,6 +187,7 @@ erDiagram
 - **Documents.** Store the repository-relative path as the unique record key and index SHA-256 by subject. The same bytes can occur under separate paths with different year labels. Documents with an uncertain type can use `needs_review`. Language can be recorded after extraction.
 - **Extracted pages.** The primary key uses document ID and 1-based PDF page number. Match `source_sha256` to the document checksum when reading current text. Extraction uses the recorded profile to decide whether to reuse a page. Method is `embedded` or `ocr`. The heuristic score ranges from 0 to 1.
 - **Textbook retrieval.** Pin the dense embedding width to 1,024 for BGE-M3 and use a cosine HNSW index. Embeddings can be filled in batches. A stored `tsvector` generated with the `simple` configuration has a GIN index. PDF pages and per-page chunk positions start at 1. Printed page labels can contain text such as `iv`.
+- **Index checkpoints.** Each chunk records its tokenizer count, document checksum, page extraction profile, and embedding model revision. A pending chunk has an empty embedding. The indexer preserves a completed vector when the passage text and embedding profile match.
 - **Questions.** Past-paper questions identify a paper, question number, and subpart. Generated questions can belong directly to a subject. A partial unique index allows at most one correct MCQ option. The parser will verify that a parsed question has a correct option.
 - **Exams.** All deadlines use time zone-aware timestamps. Per-question mode stores a time limit and expiry rule. Ordered session answers identify the chosen questions for a paper or mixed practice. A composite foreign key ties a selected option to its own question. Marks use two decimal places, and score checks bound awarded marks by possible marks.
 - **Languages.** Content uses `si`, `en`, or `mixed`. Account preferences use `si` or `en`. Ingestion and user-input code will apply NFC and preserve Sinhala zero-width joiners. The schema stores UTF-8 text and JSONB feedback.

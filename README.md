@@ -2,7 +2,7 @@
 
 Examiner AI is a Sinhala and English exam-prep project. The planned student workflow covers timed past papers, marking-scheme feedback, and textbook page references for missed points.
 
-The current scaffold provides a FastAPI health endpoint, a bilingual Next.js preview, and a read-only pipeline that inventories local PDFs and extracts Sinhala and English page text. See the [schema](docs/schema.md), [feature roadmap](AGENTS.md), and [data policy](docs/data-policy.md).
+The current scaffold provides a FastAPI health endpoint, a bilingual Next.js preview, and local PDF inventory, page extraction, and textbook indexing. See the [schema](docs/schema.md), [feature roadmap](AGENTS.md), and [data policy](docs/data-policy.md).
 
 ## Local setup
 
@@ -52,6 +52,30 @@ Install Tesseract 5 for Windows and its Sinhala (`sin`) and English (`eng`) lang
 ```
 
 Extraction uses PyMuPDF for embedded text and Tesseract for scans or suspect text. A weak OCR result triggers a second pass with adaptive thresholding. Extraction commits each page to PostgreSQL, and a rerun reuses pages for the same PDF checksum and extraction profile. For each complete document it exports a private JSON file under `data/extracted/`. The [quality report](docs/extraction-quality.md) lists document paths, aggregate scores, and PDF page numbers for review.
+
+## Index extracted textbooks
+
+Install the local indexing dependencies. The CUDA example uses PyTorch 2.14.1 with CUDA 12.6 on Windows. For CPU indexing, install the same version from `https://download.pytorch.org/whl/cpu`. [PyTorch installation](https://pytorch.org/get-started/previous-versions/)
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install 'torch==2.14.1' --index-url 'https://download.pytorch.org/whl/cu126'
+.\.venv\Scripts\python.exe -m pip install -e '.[dev,index]'
+$modelFiles = @(
+    'config.json', 'pytorch_model.bin', 'tokenizer.json', 'tokenizer_config.json',
+    'sentencepiece.bpe.model', 'special_tokens_map.json'
+)
+.\.venv\Scripts\hf.exe download BAAI/bge-m3 @modelFiles --revision 5617a9f61b028005a4858fdac845db406aefb181 --local-dir 'models/bge-m3'
+```
+
+The checkpoint is about 2.27 GB. Its directory is ignored by Git. Once it is downloaded, inference and tokenization use local files. [BGE-M3 model card](https://huggingface.co/BAAI/bge-m3)
+
+```powershell
+.\.venv\Scripts\python.exe -m alembic upgrade head
+.\.venv\Scripts\python.exe -X utf8 -m app.ingest.index_textbooks
+.\.venv\Scripts\python.exe -X utf8 -m app.ingest.index_textbooks --spot-check
+```
+
+The indexer prefers CUDA when available. `--batch-size` sets the number of pending chunks per checkpoint. The index preserves 1-based PDF page references, uses observed chapter and section headings when available, and splits longer text into overlapping token windows. Printed labels require corroborating OCR evidence. Add `--seed 42` to reproduce a spot check. To inspect the sampled text locally, add `--show-text` and redirect the output to `data/textbook-spot-check.txt`.
 
 ## Checks
 

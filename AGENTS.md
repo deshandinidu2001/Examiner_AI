@@ -27,6 +27,7 @@ Step 0 used file names, sizes, and extensions. Classification below follows name
 - At Step 0, Git tracked all 22 local documents. The working tree was clean, the repository contained a 149.79 MiB object pack, and no tracked file exceeded 50 MB.
 - Inventory matches a local source folder to each registered subject slug case-insensitively. The first run found 9 papers, 9 schemes, and 4 textbooks. Five files were classified as Sinhala, and 17 have unconfirmed language. Two checksum groups cross the Science 2022 and 2023 labels. See the [inventory review](docs/data-inventory.md).
 - Extraction processed 1,509 pages across the 22 PDFs. The quality report lists 43 pages below 0.55, including 27 from History and 16 from Science. A full rerun reused all 1,509 checkpoints.
+- The four textbooks produced 2,705 BGE-M3 vectors across 1,187 pages with text. Four pages had empty extraction results. The final CUDA rerun made zero chunk changes and generated zero new vectors.
 
 ## Architecture
 
@@ -35,6 +36,7 @@ Step 0 used file names, sizes, and extensions. Classification below follows name
 - `apps/api/app/db/` contains database configuration and the SQLAlchemy base. `apps/api/app/models/` contains content, exam, and usage models. Alembic in `apps/api/migrations/` is the schema entry point. See the [schema ERD](docs/schema.md).
 - `apps/api/app/ingest/` inventories local files and samples PDF text for metadata. It upserts `documents` in PostgreSQL, writes the local manifest to `data/`, and produces a filename and metadata review report in `docs/`.
 - Page extraction reads embedded Unicode with PyMuPDF, uses Tesseract for scans and suspect text, and stores NFC page text and extraction metadata in PostgreSQL. Complete documents export to ignored `data/extracted/`. The [quality report](docs/extraction-quality.md) contains review page numbers and metrics.
+- Textbook indexing reads current `document_pages`, splits them by heading or token window, and checkpoints dense vectors in `textbook_chunks`. Model files live under ignored `models/bge-m3/`. CLI spot checks print PDF and printed page references.
 - Retrieval will query the textbook index and return cited pages. The API will manage exam deadlines, grading, attempts, and progress. ARQ will use Redis for expiry jobs.
 - Planned API packages under `apps/api/app/` are `core`, `db`, `models`, `schemas`, `routers`, `services`, `ingest`, `retrieval`, `grading`, `exam`, `agent`, `guardrails`, `voice`, and `llm`.
 - `scripts/` holds tooling. `evals/datasets/`, `evals/reports/`, `experiments/finetune/`, and `sample_data/` reserve space for evaluation, experiments, and original demo materials. `docs/` holds repository and design documentation. `.github/workflows/` holds CI.
@@ -49,7 +51,8 @@ Step 0 used file names, sizes, and extensions. Classification below follows name
 | Data services | PostgreSQL 16 via `pgvector/pgvector:pg16`, SQLAlchemy 2.0, Alembic 1.x, Psycopg 3, pgvector Python 0.x, Redis 7.4, Docker Compose |
 | Inventory and extraction | PyMuPDF 1.28, Tesseract 5 `sin+eng`, Python SHA-256 for content identity |
 | Planned backend | ARQ, provider-agnostic LLM adapter, LangGraph |
-| Planned indexing | BAAI/bge-m3, Postgres `simple` full-text search, reciprocal rank fusion, bge-reranker-v2-m3 |
+| Textbook indexing | BAAI/bge-m3, Transformers 4.57, PyTorch 2.14, pgvector, PostgreSQL `simple` full-text search |
+| Planned retrieval | Reciprocal rank fusion and bge-reranker-v2-m3 |
 | Planned web and operations | react-pdf, Ragas, scikit-learn, pandas, Langfuse or OpenTelemetry, Silero VAD, faster-whisper, pluggable TTS, Locust, MLflow |
 
 ## Commands
@@ -75,6 +78,8 @@ Run from the repository root in PowerShell. Start the API and web app in separat
 | Run evaluation | Smoke eval planned for step 8. Full harness planned for step 16 |
 | Inventory and register documents | `.\.venv\Scripts\python.exe -X utf8 -m app.ingest.inventory` |
 | Run extraction and OCR | `.\.venv\Scripts\python.exe -X utf8 -m app.ingest.extract` after `alembic upgrade head` and `tesseract --list-langs` |
+| Build the textbook index | `.\.venv\Scripts\python.exe -X utf8 -m app.ingest.index_textbooks` after migration and [model setup](README.md#index-extracted-textbooks) |
+| Sample the textbook index | `.\.venv\Scripts\python.exe -X utf8 -m app.ingest.index_textbooks --spot-check` |
 
 ## Conventions
 
@@ -104,6 +109,7 @@ Run from the repository root in PowerShell. Start the API and web app in separat
 | DB | PostgreSQL models, pgvector and keyword indexes, migration, bilingual seeds, and schema ERD | done | 2 |
 | A1 | Read-only file discovery, content sampling, SHA-256 manifest, document registration, and inventory review report | done | 3 |
 | A2 | Page extraction, Sinhala/English OCR fallback, checkpoints, private text export, and quality review | done | 4 |
+| A3 | Grapheme-safe textbook chunks, page references, batched BGE-M3 indexing, and spot checks | done | 5 |
 
 ## Decisions
 
@@ -122,12 +128,16 @@ Run from the repository root in PowerShell. Start the API and web app in separat
 | 2026-11-28 | Use 220 dpi grayscale with Tesseract `sin+eng` when embedded text is sparse, garbled, or uses legacy font encodings | Gets readable text from local scanned and legacy-font pages with a fixed, reproducible OCR profile. |
 | 2026-11-28 | Retry first-pass OCR below 0.45 with adaptive Otsu thresholding and keep the higher score | The weak Science 2025 marking scheme benefited from adaptive thresholding in a four-page diagnostic. |
 | 2026-11-28 | Checkpoint each page in PostgreSQL against the source checksum and extraction profile | Allows a rerun to retry missing pages while keeping completed work. |
+| 2026-11-28 | Keep chunks within a PDF page, using recognized headings and 300–500-token windows for longer text with about 60 tokens of overlap | Keeps citations precise and preserves Sinhala conjuncts. Short pages and heading boundaries can produce shorter chunks. |
+| 2026-11-28 | Require at least three consistent OCR page-number observations, including a nearby match | Avoids treating isolated exercise numbers as printed page labels. |
+| 2026-11-28 | Pin the BGE-M3 revision and resume embeddings by passage text and model profile | Keeps vectors reproducible and avoids recomputing completed batches. |
 
 ## Known issues and limits
 
 - The web page is a scaffold. The API exposes process liveness. Use Alembic and the database integration suite to check schema readiness.
 - npm reports ESLint 9 as unsupported. The Next.js lint config's React, import, and accessibility plugins currently declare ESLint 9 peer compatibility.
 - Extraction quality scores summarize supported text and OCR confidence. Character accuracy and Sinhala speech recognition/synthesis quality await evaluation with labelled inputs.
+- Textbook chapter, section, and printed page labels depend on OCR evidence. Printed labels were corroborated on 221 pages, including 214 in History and 7 in Science. Every chunk has an exact PDF page reference.
 - The inventory sample leaves the paper number unconfirmed for all 18 papers and schemes and the document language unconfirmed for 17 files. The extraction records include page-level language. The Science 2022 and 2023 duplicate year labels require review before treating those sources as separate papers or schemes.
 - Project quality, latency, and grading metrics await the corresponding evaluation scripts and real runs.
 - The original commit retains raw PDFs. See the [data policy](docs/data-policy.md) before making the repository public.
@@ -140,3 +150,4 @@ Run from the repository root in PowerShell. Start the API and web app in separat
 | 2 | feat(db): schema, models, migrations | 2026-11-28 | Added 14 PostgreSQL models, revision 0001, bilingual subjects, vector and full-text indexes, migration tests, and the schema ERD. |
 | 3 | feat(ingest): data inventory and manifest | 2026-11-28 | Classified and registered 22 local PDFs. Added the metadata manifest, review report, and synthetic fixture tests. Confirmed a rerun made zero database updates. |
 | 4 | feat(ingest): text extraction and OCR fallback | 2026-11-28 | Added resumable page extraction, bilingual OCR, migration 0002, private exports, synthetic tests, and the quality review report. |
+| 5 | feat(index): textbook chunking and embeddings | 2026-11-28 | Added page-aware textbook chunks, migration 0003, resumable BGE-M3 indexing, and page-reference spot checks. |

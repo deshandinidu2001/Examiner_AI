@@ -17,11 +17,13 @@ dependencies = [
     "pydantic>=2,<3",
     "pydantic-settings>=2.10,<3",
     "pymupdf>=1.26,<2",
+    "regex>=2024.11.6,<2028",
     "sqlalchemy>=2.0,<2.1",
     "uvicorn>=0.34,<1",
 ]
 
 [project.optional-dependencies]
+index = ["transformers>=4.57,<5"]
 dev = [
     "httpx2>=2.16,<3",
     "pytest>=8,<10",

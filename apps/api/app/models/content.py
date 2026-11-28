@@ -165,6 +165,7 @@ class TextbookChunk(Base):
         CheckConstraint("pdf_page > 0", name="pdf_page"),
         CheckConstraint("position > 0", name="position"),
         CheckConstraint(TEXT_LANGUAGE, name="language"),
+        CheckConstraint("token_count > 0", name="token_count"),
         Index(
             "ix_textbook_chunks_embedding_hnsw",
             "embedding",
@@ -184,6 +185,10 @@ class TextbookChunk(Base):
     position: Mapped[int]
     language: Mapped[str] = mapped_column(String(5))
     text: Mapped[str] = mapped_column(Text)
+    token_count: Mapped[int | None]
+    source_sha256: Mapped[str | None] = mapped_column(String(64))
+    extraction_profile: Mapped[str | None] = mapped_column(String(120))
+    embedding_profile: Mapped[str | None] = mapped_column(String(120))
     embedding: Mapped[NDArray[float32] | None] = mapped_column(Vector(EMBEDDING_DIMENSIONS))
     tsv: Mapped[str] = mapped_column(
         TSVECTOR, Computed("to_tsvector('simple'::regconfig, text)", persisted=True)
