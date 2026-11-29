@@ -4,7 +4,7 @@ from datetime import datetime, timedelta
 from decimal import Decimal
 
 from fastapi import HTTPException
-from sqlalchemy import ColumnElement, case, exists, func, select
+from sqlalchemy import ColumnElement, case, exists, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.models import (
@@ -16,6 +16,7 @@ from app.models import (
     Question,
     RubricPoint,
     SessionAnswer,
+    Topic,
 )
 from app.schemas.exam import (
     Advance,
@@ -70,6 +71,24 @@ def eligible_questions(session: Session, setup: Setup) -> tuple[list[Question], 
         query = query.where(Question.subject_id == setup.subject_id)
     if setup.source == "topic":
         query = query.where(Question.topic_id == setup.topic_id)
+    if setup.year:
+        query = query.where(exists().where(Paper.id == Question.paper_id, Paper.year == setup.year))
+    if setup.question_source:
+        query = query.where(Question.source == setup.question_source)
+    if setup.generated_question_id:
+        query = query.where(
+            Question.id == setup.generated_question_id, Question.source == "generated"
+        )
+    if setup.source == "lecture" and setup.lecture_topic:
+        value = setup.lecture_topic.strip()
+        query = query.where(
+            or_(
+                Question.text.icontains(value, autoescape=True),
+                exists().where(
+                    Topic.id == Question.topic_id, Topic.name.icontains(value, autoescape=True)
+                ),
+            )
+        )
 
     query = query.where(eligibility(setup.mode)).order_by(
         case((Question.type == "mcq", 0), else_=1), Question.number, Question.part, Question.id
@@ -227,6 +246,7 @@ class RunningExam:
                     part=question.part,
                     position=row.position,
                     type=question.type,
+                    source=question.source,
                     text=question.text if show else None,
                     marks=question.marks,
                     options=[

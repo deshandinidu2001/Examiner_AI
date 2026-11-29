@@ -226,7 +226,7 @@ export function ExamDesk({ accountId, language, subjects, onSource }: {
     }); }} />;
   if (!exam || !current) return (
     <>
-      <PaperSetup language={language} subjects={subjects} papers={papers} copy={t} disabled={busy} onStart={start} />
+      <PaperSetup language={language} subjects={subjects} papers={papers} copy={t} disabled={busy} onStart={start} onSource={onSource} />
       {error && <p className="error" role="alert">{t.loadError}</p>}
     </>
   );
@@ -311,6 +311,7 @@ export function ExamDesk({ accountId, language, subjects, onSource }: {
           <span>{Number(current.marks)} {t.points}</span>
         </div>
         <p className="exam-question">{current.text}</p>
+        {current.source === "generated" && <p className="muted">{t.generated}</p>}
         {current.type === "mcq" ? (
           <fieldset className="quiz-options" disabled={closed || current.locked || unavailable}>
             <legend className="sr-only">{t.mcq}</legend>

@@ -19,6 +19,7 @@ export type QuizItem = {
   part: string;
   position: number;
   type: "mcq" | "essay" | "structured";
+  source: "past_paper" | "generated";
   text: string | null;
   marks: string;
   options: { id: number; label: string; text: string }[];
@@ -65,6 +66,8 @@ export type TextbookReference = {
   pdf_page: number;
   printed_page?: string | null;
 };
+
+export type GeneratedQuestion = TextbookReference & { question_id: number };
 
 type EssayFeedback = {
   model_answer: string;

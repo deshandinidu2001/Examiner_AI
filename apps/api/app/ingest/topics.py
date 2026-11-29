@@ -64,6 +64,12 @@ def terms(value: str) -> frozenset[str]:
     return frozenset(WORDS.findall(clean(value).casefold()))
 
 
+def chapter_slug(document_id: int, chapter: str) -> str:
+    return (
+        "chapter-" + sha256(f"{document_id}:{clean(chapter).casefold()}".encode()).hexdigest()[:24]
+    )
+
+
 def upsert_chapters(session: Session) -> dict[int, list[Chapter]]:
     rows = session.execute(
         select(
@@ -115,7 +121,7 @@ def upsert_chapters(session: Session) -> dict[int, list[Chapter]]:
             continue
         subject, document, chapter = key
         title, language = titles[key]
-        slug = "chapter-" + sha256(f"{document}:{chapter}".encode()).hexdigest()[:24]
+        slug = chapter_slug(document, chapter)
         topic = existing.get((subject, slug))
         if topic is None:
             topic = Topic(subject_id=subject, slug=slug, name=title, language=language)

@@ -46,6 +46,7 @@ Step 0 used file names, sizes, and extensions. Classification below follows name
 - The web shell forwards same-origin requests through Next.js. The API verifies short-lived JWTs, rotates opaque refresh cookies, checks administrator roles, and counts study requests per UTC day. Textbook PDF downloads require an authenticated account.
 - The Practice tab displays paper setup, a question palette, server-backed countdowns, the Sinhala essay editor, and results. Session IDs restore the exam after refresh. The editor autosaves every 12 seconds and before navigation or submission.
 - Essay grading uses structured judgments from local Ollama. It verifies literal answer evidence and saves rubric marks once per submitted response. Missed points can receive a textbook locator. The editor can populate an editable draft from a PNG or JPEG using Tesseract.
+- Practice can filter eligible questions by year, textbook topic, lecture phrase, or question origin. The generator verifies its model answer and rubric excerpts against an indexed textbook passage before saving a question with its source page.
 - Planned API packages under `apps/api/app/` are `core`, `db`, `models`, `schemas`, `routers`, `services`, `ingest`, `retrieval`, `grading`, `exam`, `agent`, `guardrails`, `voice`, and `llm`.
 - `scripts/` holds tooling. `evals/datasets/`, `evals/reports/`, `experiments/finetune/`, and `sample_data/` reserve space for evaluation, experiments, and original demo materials. `docs/` holds repository and design documentation. `.github/workflows/` holds CI.
 
@@ -89,6 +90,7 @@ Run from the repository root in PowerShell. Start the API and web app in separat
 | Run the worker | `.\.venv\Scripts\arq.exe app.exam.worker.WorkerSettings` |
 | Run browser smoke tests | `npm.cmd --prefix apps/web run test:e2e` after installing Playwright Chromium |
 | Grade a submitted essay | `POST /sessions/{id}/grade` or use the Practice results screen. See [essay grading](README.md#grade-essay-answers). |
+| Generate a textbook question | `POST /practice/generate` with a subject, or select Essay and a practice source. See [practice modes](README.md#choose-and-generate-practice-questions). |
 | Run evaluation | `.\.venv\Scripts\python.exe -X utf8 -m evals.smoke`. Full harness planned for step 16. |
 | Query the study API | Send `POST /ask` with `question`, optional `subject`, and optional `language`. See [setup](README.md#ask-a-textbook-question). |
 | Configure local accounts | Set `AUTH_JWT_SECRET` in the ignored `.env`, apply Alembic head, and open the web app. See [account setup](README.md#configure-accounts). |
@@ -135,6 +137,7 @@ Run from the repository root in PowerShell. Start the API and web app in separat
 | D1 | Server timers, session resume, answer and flag persistence, expiry jobs, and keyed MCQ results | done | 10 |
 | D2 | Bilingual practice setup, MCQ palette, essay entry and autosave, and results on the web | done | 11 |
 | E1 | Evidence-checked essays, stored rubric scores, textbook locators, and image upload OCR | done | 12 |
+| C1 | Topic, year, source, and lecture practice with textbook-grounded generated essays | done | 13 |
 
 ## Decisions
 
@@ -167,6 +170,7 @@ Run from the repository root in PowerShell. Start the API and web app in separat
 | 2026-11-29 | Enforce deadline grace on the server and persist lock-mode transitions under the session row lock | Reconnecting clients recover the correct position. Retries and the expiry worker share one submission path. |
 | 2026-11-29 | Render countdowns from API timestamps plus a monotonic browser clock | Browser display remains accurate across rerenders and refresh. Local storage keeps the session ID and view selection. |
 | 2026-11-29 | Award rubric credit only for a copied substring and use the reviewed rubric to build model answers | Prevents fabricated evidence and bounds marks. Locator results require retrieval relevance and can be absent. |
+| 2026-11-29 | Generate questions in the source passage's language and require the answer and distinct rubric excerpts to appear there | Stores verifiable provenance and prevents saving unsupported drafts. |
 
 ## Known issues and limits
 
@@ -199,3 +203,4 @@ Run from the repository root in PowerShell. Start the API and web app in separat
 | 10 | feat(exam): timed session engine and MCQ grading | 2026-11-29 | Added server-owned timer modes, Redis expiry jobs, session saves and navigation, and quiz results with time and topic scores. |
 | 11 | feat(web): paper setup, MCQ quiz, essay writing, results UI | 2026-11-29 | Added responsive timed practice, a question palette, periodic essay saves, resume, results, and two Playwright smoke cases. |
 | 12 | feat(grading): essay grader, textbook locator, handwritten answers | 2026-11-29 | Added evidence-checked rubric grading, saved feedback, cited missed points, and editable handwriting transcription. |
+| 13 | feat(practice): topic and past-paper modes, model question generator | 2026-11-29 | Added practice filters, mixed paper selection, source-verified question generation, and migration 0008. |

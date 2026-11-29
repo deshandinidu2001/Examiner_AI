@@ -32,7 +32,7 @@ async function fixtureApi(page: Page) {
       const now = Date.now();
       const quiz = settings.mode === "mcq";
       const questions: QuizItem[] = [1, 2].map((position) => ({
-        id: position, number: position, part: "", position, type: quiz ? "mcq" : "essay",
+        id: position, number: position, part: "", position, type: quiz ? "mcq" : "essay", source: "past_paper",
         text: quiz ? "Which container holds rainwater?" : "වැසි ජලය රැස් කිරීම විස්තර කරන්න.",
         marks: "1", selected_option_id: null, answer_text: null, flagged: false, locked: false,
         options: quiz ? [

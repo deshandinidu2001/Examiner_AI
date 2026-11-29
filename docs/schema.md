@@ -7,6 +7,7 @@ Revision `0004` adds MCQ import status, the expected paper length, and question 
 Revision `0005` stores question topic confidence for chapter-based classification.
 Revision `0006` adds refresh-token digests and atomic per-account daily request counters.
 Revision `0007` records exam mode, the current position, and the active question interval.
+Revision `0008` stores a generated question's model answer and reference chunk.
 
 ## Entity relationships
 
@@ -98,6 +99,8 @@ erDiagram
         float parse_confidence
         float topic_confidence
         integer source_pdf_page
+        text model_answer
+        integer reference_chunk_id FK
     }
     MCQ_OPTIONS {
         integer id PK

@@ -21,6 +21,7 @@ class EssayInput:
     cap: Decimal
     subject: str
     rubric: tuple[Criterion, ...]
+    model_answer: str | None
 
 
 def pending_inputs(stored: Session, session_id: int, user_id: int) -> list[EssayInput]:
@@ -52,6 +53,7 @@ def pending_inputs(stored: Session, session_id: int, user_id: int) -> list[Essay
                 question.marks,
                 slug or "",
                 points,
+                question.model_answer,
             )
         )
     return inputs
@@ -84,6 +86,8 @@ def grade_attempt(
                 if attempt is None:
                     raise HTTPException(409, "The attempt is unavailable.")
                 for item, grade in evaluations:
+                    if item.model_answer:
+                        grade.model_answer = item.model_answer
                     stored.add(
                         Grade(
                             attempt_id=attempt.id,

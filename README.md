@@ -182,6 +182,12 @@ Start the local Ollama model and install Tesseract with `sin` and `eng`. Upload 
 
 On submission, the UI requests `POST /sessions/{id}/grade` for essays. The results show points earned, missed points, supporting quotes, and a rubric-based reference answer. A missed point can open a textbook page when retrieval supports it. The endpoint can be retried from results. To record human marks for evaluation, copy the CSV header to an ignored file under `data/`. [Human marking template](evals/datasets/grading_human.csv)
 
+## Choose and generate practice questions
+
+Use past papers by year, select a topic, enter a lecture phrase, or build mixed practice within a subject. Filter practice by question origin and, for past questions, by year. Only questions with eligible answer keys or rubrics appear in the builder.
+
+In essay practice, choose **Generate a textbook question** after selecting a subject and a practice source. `POST /practice/generate` checks that the model answer and rubric excerpts are present in the indexed source. A verified question is labelled generated and carries a textbook page link. The generated question is selected when you start practice.
+
 ## Checks
 
 ```powershell

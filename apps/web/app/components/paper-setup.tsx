@@ -2,19 +2,20 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import type { Language, Subject } from "../lib/api";
-import { examRequest, timerLabel, type ExamMode, type Paper, type TimerRule, type Topic } from "../lib/exam";
+import { examRequest, timerLabel, type ExamMode, type GeneratedQuestion, type Paper, type TextbookReference, type TimerRule, type Topic } from "../lib/exam";
 import type { ExamCopy } from "./exam-copy";
 
-export function PaperSetup({ language, subjects, papers, copy: t, disabled, onStart }: {
+export function PaperSetup({ language, subjects, papers, copy: t, disabled, onStart, onSource }: {
   language: Language;
   subjects: Subject[];
   papers: Paper[];
   copy: ExamCopy;
   disabled: boolean;
   onStart: (setup: object) => Promise<void>;
+  onSource: (source: TextbookReference) => void;
 }) {
   const [mode, setMode] = useState<ExamMode>("mcq");
-  const [source, setSource] = useState<"paper" | "mixed" | "topic">("paper");
+  const [source, setSource] = useState<"paper" | "mixed" | "topic" | "lecture">("paper");
   const [subject, setSubject] = useState<number>();
   const [paper, setPaper] = useState<number>();
   const [topic, setTopic] = useState<number>();
@@ -24,6 +25,12 @@ export function PaperSetup({ language, subjects, papers, copy: t, disabled, onSt
   const [count, setCount] = useState("");
   const [total, setTotal] = useState("");
   const [per, setPer] = useState("");
+  const [lecture, setLecture] = useState("");
+  const [year, setYear] = useState("");
+  const [origin, setOrigin] = useState<"" | "generated" | "past_paper">("");
+  const [generated, setGenerated] = useState<GeneratedQuestion>();
+  const [generating, setGenerating] = useState(false);
+  const [generationError, setGenerationError] = useState(false);
   const subjectId = subject || subjects[0]?.id;
   const pairedEssay = (item: Paper) => papers.find((candidate) => candidate.document_id === item.document_id && candidate.type === "essay");
   const matches = papers.filter((item) => item.subject_id === subjectId
@@ -32,7 +39,9 @@ export function PaperSetup({ language, subjects, papers, copy: t, disabled, onSt
   const selected = matches.find((item) => item.id === paper) || matches[0];
   const chosenTopic = topics.find((item) => item.id === topic);
   const linked = mode === "full" && selected ? pairedEssay(selected) : undefined;
-  const availableCount = source === "paper" && selected ? selected.available_questions + (linked?.available_questions ?? 0) : 10;
+  const availableCount = source === "paper" && selected
+    ? selected.available_questions + (linked?.available_questions ?? 0)
+    : source === "topic" || source === "lecture" ? 1 : 10;
   const numberOfQuestions = Number(count) || availableCount;
   const totalSeconds = Number(total) || (source === "paper" && selected ? (selected.duration_minutes + (linked?.duration_minutes ?? 0)) * 60 : numberOfQuestions * (mode === "mcq" ? 60 : 180));
   const expiry = rule || (mode === "mcq" ? "lock_and_advance" : "warn_only");
@@ -58,6 +67,10 @@ export function PaperSetup({ language, subjects, papers, copy: t, disabled, onSt
       paper_id: source === "paper" ? selected?.id : null,
       subject_id: subjectId,
       topic_id: source === "topic" ? chosenTopic?.id : null,
+      lecture_topic: source === "lecture" ? lecture.trim() : null,
+      year: source !== "paper" && year ? Number(year) : null,
+      question_source: source !== "paper" ? origin || null : null,
+      generated_question_id: origin === "generated" ? generated?.question_id : undefined,
       question_count: count ? Number(count) : source === "paper" ? null : numberOfQuestions,
       timer_mode: timer,
       total_seconds: total ? Number(total) : null,
@@ -66,32 +79,58 @@ export function PaperSetup({ language, subjects, papers, copy: t, disabled, onSt
     });
   }
 
+  async function generate() {
+    if (!subjectId || generating) return;
+    setGenerating(true);
+    setGenerationError(false);
+    try {
+      const question = await examRequest<GeneratedQuestion>("/practice/generate", "POST", {
+        subject_id: subjectId,
+        topic_id: source === "topic" ? chosenTopic?.id : undefined,
+        lecture_topic: source === "lecture" ? lecture.trim() : undefined,
+      });
+      setGenerated(question);
+      setMode("essay");
+      setCount("1");
+      setOrigin("generated");
+      setSource("mixed");
+      setYear("");
+      setRule(undefined);
+    } catch {
+      setGenerationError(true);
+    } finally {
+      setGenerating(false);
+    }
+  }
+
   return (
     <section className="panel exam-setup">
       <h2>{t.title}</h2>
-      <form className="stack" onSubmit={start}>
+      <form onSubmit={start}>
+      <fieldset className="stack" disabled={disabled || generating}>
         <div className="exam-fields">
           <label>{t.mode}
             <select value={mode} onChange={(event) => {
               setMode(event.target.value as ExamMode);
               setRule(undefined);
               setCount("");
+              setGenerated(undefined);
             }}>
               <option value="mcq">{t.mcq}</option><option value="essay">{t.essay}</option><option value="full">{t.full}</option>
             </select>
           </label>
           <label>{t.subject}
             <select value={subjectId ?? ""} onChange={(event) => {
-              setSubject(Number(event.target.value)); setTopic(undefined); setTopics([]); setCount("");
+              setSubject(Number(event.target.value)); setTopic(undefined); setTopics([]); setCount(""); setGenerated(undefined);
             }}>
               {subjects.map((item) => <option key={item.id} value={item.id}>{language === "si" ? item.name_si : item.name_en}</option>)}
             </select>
           </label>
           <label>{t.source}
             <select value={source} onChange={(event) => {
-              setSource(event.target.value as typeof source); setCount("");
+              setSource(event.target.value as typeof source); setCount(""); setGenerated(undefined);
             }}>
-              <option value="paper">{t.paper}</option><option value="mixed">{t.mixed}</option><option value="topic">{t.topic}</option>
+              <option value="paper">{t.paper}</option><option value="mixed">{t.mixed}</option><option value="topic">{t.topic}</option><option value="lecture">{t.lecture}</option>
             </select>
           </label>
           {source === "paper" && <label>{t.year}
@@ -108,6 +147,21 @@ export function PaperSetup({ language, subjects, papers, copy: t, disabled, onSt
               {topics.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
             </select>
           </label>}
+          {source === "lecture" && <label>{t.lectureHint}
+            <input value={lecture} minLength={2} maxLength={120} required onChange={(event) => setLecture(event.target.value)} />
+          </label>}
+          {source !== "paper" && <>
+            <label>{t.origin}
+              <select value={origin} onChange={(event) => {
+                setOrigin(event.target.value as typeof origin); setGenerated(undefined);
+              }}>
+                <option value="">{t.anyOrigin}</option><option value="past_paper">{t.paper}</option><option value="generated">{t.generated}</option>
+              </select>
+            </label>
+            {origin !== "generated" && <label>{t.yearFilter}
+              <input type="number" min={1900} max={2100} value={year} onChange={(event) => setYear(event.target.value)} />
+            </label>}
+          </>}
           <label>{t.count}
             <input type="number" min={mode === "full" ? 2 : 1} max={source === "paper" ? availableCount : 100}
               value={count} onChange={(event) => setCount(event.target.value)} placeholder={String(availableCount)} />
@@ -135,9 +189,17 @@ export function PaperSetup({ language, subjects, papers, copy: t, disabled, onSt
         </div>}
         <p className="exam-summary">{numberOfQuestions} {t.count.toLocaleLowerCase()} · {timerLabel(totalSeconds)} · {timer === "total_only" ? t.totalOnly : t.both}</p>
         {invalidTimer && <p className="error" role="status">{t.invalidTimer}</p>}
-        <button className="primary" disabled={disabled || invalidTimer || !subjectId || (source === "paper" && !selected) || (source === "topic" && !chosenTopic)} type="submit">
+        <button className="primary" disabled={disabled || generating || invalidTimer || !subjectId || (source === "paper" && !selected) || (source === "topic" && !chosenTopic)} type="submit">
           {t.start}
         </button>
+        {mode !== "mcq" && source !== "paper" && <button className="secondary" type="button" disabled={
+          disabled || generating || !subjectId || (source === "topic" && !chosenTopic) || (source === "lecture" && lecture.trim().length < 2)
+        } onClick={() => void generate()}>{generating ? t.generating : t.generate}</button>}
+        {generationError && <p className="error" role="alert">{t.generationError}</p>}
+        {generated && <button className="secondary" type="button" onClick={() => onSource(generated)}>
+          {t.generatedSaved} · {generated.book} ({t.page} {generated.pdf_page})
+        </button>}
+      </fieldset>
       </form>
     </section>
   );

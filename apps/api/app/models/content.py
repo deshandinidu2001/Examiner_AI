@@ -129,6 +129,10 @@ class Question(Base):
     parse_confidence: Mapped[float | None] = mapped_column(Float)
     topic_confidence: Mapped[float | None] = mapped_column(Float)
     source_pdf_page: Mapped[int | None]
+    model_answer: Mapped[str | None] = mapped_column(Text)
+    reference_chunk_id: Mapped[int | None] = mapped_column(
+        ForeignKey("textbook_chunks.id", ondelete="SET NULL")
+    )
 
 
 class McqOption(Base):

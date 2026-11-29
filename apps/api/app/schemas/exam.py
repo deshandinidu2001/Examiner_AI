@@ -13,10 +13,14 @@ Expiry = Literal["lock_and_advance", "warn_only"]
 class Setup(BaseModel):
     model_config = ConfigDict(extra="forbid")
     mode: Mode = "mcq"
-    source: Literal["paper", "topic", "mixed"] = "paper"
+    source: Literal["paper", "topic", "mixed", "lecture"] = "paper"
     paper_id: PositiveInt | None = None
     subject_id: PositiveInt | None = None
     topic_id: PositiveInt | None = None
+    year: int | None = Field(default=None, ge=1900, le=2100)
+    question_source: Literal["past_paper", "generated"] | None = None
+    generated_question_id: PositiveInt | None = None
+    lecture_topic: str | None = Field(default=None, min_length=2, max_length=120)
     question_count: int | None = Field(default=None, ge=1, le=100)
     timer_mode: Timer = "total_only"
     total_seconds: int | None = Field(default=None, ge=15, le=86400)
@@ -31,6 +35,8 @@ class Setup(BaseModel):
             raise ValueError("Select a subject for practice.")
         if self.source == "topic" and not self.topic_id:
             raise ValueError("Select a topic.")
+        if self.source == "lecture" and (not self.lecture_topic or not self.lecture_topic.strip()):
+            raise ValueError("Enter a lecture topic.")
         if self.timer_mode == "total_only" and (self.per_question_seconds or self.on_expiry):
             raise ValueError("Per-question settings require the per-question timer.")
         return self
@@ -65,6 +71,7 @@ class ExamQuestion(BaseModel):
     part: str
     position: int
     type: Literal["mcq", "structured", "essay"]
+    source: Literal["past_paper", "generated"]
     text: str | None
     marks: Decimal
     options: list[OptionInfo]
