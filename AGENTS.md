@@ -54,6 +54,7 @@ Step 0 used file names, sizes, and extensions. Classification below follows name
 - The study desk can stream microphone frames to an authenticated WebSocket. Silero marks utterances, faster-whisper transcribes them, and the API streams verified study answers to a browser TTS adapter. [Voice latency and WER](docs/voice-latency.md)
 - The local LoRA experiment exports selected reviewed essay attempts, groups by question text, and compares prompted base and adapter MAE and kappa by language. [LoRA experiment](experiments/finetune/README.md)
 - The isolated Docker demo seeds original bilingual textbook pages, MCQs and essays. A manual GitHub Actions workflow targets Cloud Run and a worker pool. [Deployment](docs/deployment-gcp.md)
+- The full-screen web shell uses desktop navigation and source panes, with stacked navigation and study content on phones. The textbook viewer opens in a keyboard-accessible dialog.
 - Planned API packages under `apps/api/app/` are `core`, `db`, `models`, `schemas`, `routers`, `services`, `ingest`, `retrieval`, `grading`, `exam`, `agent`, `guardrails`, `voice`, and `llm`.
 - `scripts/` holds tooling. `evals/datasets/`, `evals/reports/`, `experiments/finetune/`, and `sample_data/` reserve space for evaluation, experiments, and original demo materials. `docs/` holds repository and design documentation. `.github/workflows/` holds CI.
 
@@ -148,6 +149,7 @@ Run from the repository root in PowerShell. The [Docker demo](README.md#run-the-
 | D2 | Bilingual practice setup, MCQ palette, essay entry and autosave, and results on the web | done | 11 |
 | E1 | Evidence-checked essays, stored rubric scores, textbook locators, and image upload OCR | done | 12 |
 | C1 | Topic, year, source, and lecture practice with textbook-grounded generated essays | done | 13 |
+| K2 | Full-screen bilingual sign-in and study, practice, and progress workspace | done | 21 |
 
 ## Decisions
 
@@ -225,3 +227,4 @@ Run from the repository root in PowerShell. The [Docker demo](README.md#run-the-
 | 18 | feat(voice): real-time voice tutor | 2026-11-29 | Added microphone WebSocket, streaming structured generation, speech boundaries and interruption, browser TTS, and a local WER command. |
 | 19 | feat(finetune): LoRA experiment | 2026-11-29 | Added a private dataset export, PEFT and TRL training script, and MLflow held-out comparison. Training remains pending. |
 | 20 | feat(ops): deployment, load test, public-ready demo, final docs | 2026-11-29 | Added the original-data demo, container builds, GCP workflow, two measured local load runs and recruiter README. Locked the essay editor during navigation saves. |
+| 21 | feat(web): redesign the full-screen bilingual workspace | 2026-11-29 | Redesigned entry, navigation and study surfaces, and brought textbook citations into a keyboard-accessible viewer. |
