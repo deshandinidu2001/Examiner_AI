@@ -1,0 +1,6 @@
+datasets>=3.6,<5
+mlflow>=3.7,<4
+peft>=0.17,<1
+torch>=2.6,<3
+transformers>=4.57,<5
+trl>=0.25,<0.28

@@ -52,6 +52,7 @@ Step 0 used file names, sizes, and extensions. Classification below follows name
 - CI compares synthetic retrieval, grading, and guardrail metrics by language. A manual workflow runs Ragas on the original fixtures with provider credentials.
 - Study, tutor, generation, and grading requests use a shared Redis model gateway. OpenTelemetry spans and JSON latency samples cover retrieval and model stages. Ollama token counts and configured estimated cost are stored in PostgreSQL. [Observability](docs/observability.md)
 - The study desk can stream microphone frames to an authenticated WebSocket. Silero marks utterances, faster-whisper transcribes them, and the API streams verified study answers to a browser TTS adapter. [Voice latency and WER](docs/voice-latency.md)
+- The local LoRA experiment exports selected reviewed essay attempts, groups by question text, and compares prompted base and adapter MAE and kappa by language. [LoRA experiment](experiments/finetune/README.md)
 - Planned API packages under `apps/api/app/` are `core`, `db`, `models`, `schemas`, `routers`, `services`, `ingest`, `retrieval`, `grading`, `exam`, `agent`, `guardrails`, `voice`, and `llm`.
 - `scripts/` holds tooling. `evals/datasets/`, `evals/reports/`, `experiments/finetune/`, and `sample_data/` reserve space for evaluation, experiments, and original demo materials. `docs/` holds repository and design documentation. `.github/workflows/` holds CI.
 
@@ -218,3 +219,4 @@ Run from the repository root in PowerShell. Start the API and web app in separat
 | 16 | feat(evals): eval harness and CI regression gate | 2026-11-29 | Added language-split synthetic scores, an offline baseline gate, and manual Ragas and human grading comparisons. |
 | 17 | feat(observability): tracing, cost logs, LLM gateway | 2026-11-29 | Added spans, stage latency reports, model usage persistence, and Redis throttling and scope caching. |
 | 18 | feat(voice): real-time voice tutor | 2026-11-29 | Added microphone WebSocket, streaming structured generation, speech boundaries and interruption, browser TTS, and a local WER command. |
+| 19 | feat(finetune): LoRA experiment | 2026-11-29 | Added a private dataset export, PEFT and TRL training script, and MLflow held-out comparison. Training remains pending. |
