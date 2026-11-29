@@ -44,6 +44,7 @@ Step 0 used file names, sizes, and extensions. Classification below follows name
 - The study service queries pgvector and the textbook full-text index, fuses both rankings, and reranks candidates. `POST /ask` streams the quote-checked answer and structured citations.
 - The exam API stores total and per-question deadlines, navigation, flags, and autosaved responses in PostgreSQL. Session changes use a row lock. Redis and ARQ schedule expiry and sweep overdue exams. Submission creates an attempt and grades MCQs against the answer key.
 - The web shell forwards same-origin requests through Next.js. The API verifies short-lived JWTs, rotates opaque refresh cookies, checks administrator roles, and counts study requests per UTC day. Textbook PDF downloads require an authenticated account.
+- The Practice tab displays paper setup, a question palette, server-backed countdowns, the Sinhala essay editor, and results. Session IDs restore the exam after refresh. The editor autosaves every 12 seconds and before navigation or submission.
 - Planned API packages under `apps/api/app/` are `core`, `db`, `models`, `schemas`, `routers`, `services`, `ingest`, `retrieval`, `grading`, `exam`, `agent`, `guardrails`, `voice`, and `llm`.
 - `scripts/` holds tooling. `evals/datasets/`, `evals/reports/`, `experiments/finetune/`, and `sample_data/` reserve space for evaluation, experiments, and original demo materials. `docs/` holds repository and design documentation. `.github/workflows/` holds CI.
 
@@ -85,6 +86,7 @@ Run from the repository root in PowerShell. Start the API and web app in separat
 | Check Git hygiene | `.\.venv\Scripts\python.exe scripts/check_repo_hygiene.py` |
 | Build the web app | `$env:NEXT_TELEMETRY_DISABLED = '1'`, then `npm.cmd --prefix apps/web run build` |
 | Run the worker | `.\.venv\Scripts\arq.exe app.exam.worker.WorkerSettings` |
+| Run browser smoke tests | `npm.cmd --prefix apps/web run test:e2e` after installing Playwright Chromium |
 | Run evaluation | `.\.venv\Scripts\python.exe -X utf8 -m evals.smoke`. Full harness planned for step 16. |
 | Query the study API | Send `POST /ask` with `question`, optional `subject`, and optional `language`. See [setup](README.md#ask-a-textbook-question). |
 | Configure local accounts | Set `AUTH_JWT_SECRET` in the ignored `.env`, apply Alembic head, and open the web app. See [account setup](README.md#configure-accounts). |
@@ -112,7 +114,7 @@ Run from the repository root in PowerShell. Start the API and web app in separat
 | A | Per-subject upload and inventory, Sinhala/English extraction and OCR, question and marking-scheme parsing, topic review, textbook chapter and page indexing | partial | 2–7 |
 | B | Cross-language search, cited answers and PDF viewer, confidence refusal, subject/topic filters, multi-turn query rewriting | partial | 2, 8, 9, 14 |
 | C | Timed MCQ, essay and full papers, topic/year/lecture practice, source-grounded generated questions | partial | 2, 10, 11, 13 |
-| D | Server deadlines, total/per-question timer modes, lock/warn expiry, navigation and flags, setup validation, autosave, resume and auto-submit | partial | 2, 10, 11 |
+| D | Server deadlines, total/per-question timer modes, lock/warn expiry, navigation and flags, setup validation, autosave, resume and auto-submit | done | 2, 10, 11 |
 | E | MCQ key and evidence-checked rubric grading, feedback and topic accuracy, textbook locators, handwritten OCR | partial | 2, 10, 12 |
 | F | LangGraph tutor with textbook search, question retrieval/generation, grading and progress tools | planned | 15 |
 | G | Redis rolling memory, Postgres weak-topic profile, attempt history and progress dashboard | partial | 2, 10, 12, 14 |
@@ -129,6 +131,7 @@ Run from the repository root in PowerShell. Start the API and web app in separat
 | B1 | Hybrid retrieval, reranking, subject filters, quote-checked citations, and bilingual offline smoke cases | done | 8 |
 | K1 | Login and registration, JWT access, rotating refresh, roles, study quota, and bilingual citation viewer | done | 9 |
 | D1 | Server timers, session resume, answer and flag persistence, expiry jobs, and keyed MCQ results | done | 10 |
+| D2 | Bilingual practice setup, MCQ palette, essay entry and autosave, and results on the web | done | 11 |
 
 ## Decisions
 
@@ -159,10 +162,11 @@ Run from the repository root in PowerShell. Start the API and web app in separat
 | 2026-11-29 | Use GCP for the planned Step 20 deployment workflow | Cloud target selected by the user. |
 | 2026-11-29 | Keep access tokens in browser memory and store only refresh-token digests in PostgreSQL | A same-origin HttpOnly cookie restores sessions. Only authenticated requests can access private textbook PDFs. |
 | 2026-11-29 | Enforce deadline grace on the server and persist lock-mode transitions under the session row lock | Reconnecting clients recover the correct position. Retries and the expiry worker share one submission path. |
+| 2026-11-29 | Render countdowns from API timestamps plus a monotonic browser clock | Browser display remains accurate across rerenders and refresh. Local storage keeps the session ID and view selection. |
 
 ## Known issues and limits
 
-- The web page is a scaffold. The API exposes process liveness. Use Alembic and the database integration suite to check schema readiness.
+- The API health route exposes process liveness. Use Alembic and the database integration suite to check schema readiness.
 - npm reports ESLint 9 as unsupported. The Next.js lint config's React, import, and accessibility plugins currently declare ESLint 9 peer compatibility.
 - Extraction quality scores summarize supported text and OCR confidence. Character accuracy and Sinhala speech recognition/synthesis quality await evaluation with labelled inputs.
 - Textbook chapter, section, and printed page labels depend on OCR evidence. Printed labels were corroborated on 221 pages, including 214 in History and 7 in Science. Every chunk has an exact PDF page reference.
@@ -189,3 +193,4 @@ Run from the repository root in PowerShell. Start the API and web app in separat
 | 8 | feat(rag): hybrid retrieval, reranker, cited Q&A | 2026-11-29 | Added hybrid search, a local reranker, verified citation streaming, and five Sinhala plus five English smoke cases. |
 | 9 | feat(auth): JWT auth, roles, usage limits, web shell | 2026-11-29 | Added accounts, refresh rotation, daily quota, and a responsive bilingual study workspace with textbook citation viewing. |
 | 10 | feat(exam): timed session engine and MCQ grading | 2026-11-29 | Added server-owned timer modes, Redis expiry jobs, session saves and navigation, and quiz results with time and topic scores. |
+| 11 | feat(web): paper setup, MCQ quiz, essay writing, results UI | 2026-11-29 | Added responsive timed practice, a question palette, periodic essay saves, resume, results, and two Playwright smoke cases. |

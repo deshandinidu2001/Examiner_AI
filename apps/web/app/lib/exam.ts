@@ -1,0 +1,77 @@
+import { api } from "./api";
+
+export type ExamMode = "mcq" | "essay" | "full";
+export type TimerRule = "lock_and_advance" | "warn_only";
+export type Paper = {
+  id: number;
+  year: number;
+  document_id: number;
+  subject_id: number;
+  type: "mcq" | "essay";
+  status: string | null;
+  duration_minutes: number;
+  available_questions: number;
+};
+export type Topic = { id: number; name: string };
+export type QuizItem = {
+  id: number;
+  number: number;
+  part: string;
+  position: number;
+  type: "mcq" | "essay" | "structured";
+  text: string | null;
+  marks: string;
+  options: { id: number; label: string; text: string }[];
+  selected_option_id: number | null;
+  answer_text: string | null;
+  flagged: boolean;
+  locked: boolean;
+  question_deadline_at: string | null;
+  time_spent: number;
+};
+export type ExamView = {
+  id: number;
+  mode: ExamMode;
+  status: "active" | "submitted" | "expired";
+  timer_mode: "total_only" | "per_question";
+  on_expiry: TimerRule | null;
+  current_position: number;
+  started_at: string;
+  deadline_at: string;
+  server_now: string;
+  question_warning: boolean;
+  questions: QuizItem[];
+};
+export type ExamResult = {
+  attempt_id: number;
+  earned_marks: string;
+  possible_marks: string;
+  pending: boolean;
+  questions: {
+    position: number;
+    awarded: string | null;
+    possible: string;
+    time_spent: number;
+    selected_option_id: number | null;
+    correct_option_id: number | null;
+  }[];
+  topics: { topic_id: number; awarded: string; possible: string }[];
+};
+
+export async function examRequest<T>(path: string, method = "GET", data?: object): Promise<T> {
+  const response = await api(path, {
+    method,
+    headers: data ? { "Content-Type": "application/json" } : undefined,
+    body: data ? JSON.stringify(data) : undefined,
+  });
+  if (!response.ok) {
+    const body = await response.json().catch(() => null) as { detail?: string } | null;
+    throw new Error(typeof body?.detail === "string" ? body.detail : String(response.status));
+  }
+  return await response.json() as T;
+}
+
+export function timerLabel(seconds: number): string {
+  const remaining = Math.max(0, seconds);
+  return `${Math.floor(remaining / 60)}:${String(remaining % 60).padStart(2, "0")}`;
+}

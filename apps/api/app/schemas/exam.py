@@ -120,9 +120,16 @@ class ExamResult(BaseModel):
 
 class PaperOption(BaseModel):
     id: int
+    document_id: int
     subject_id: int
     year: int
     type: Literal["mcq", "essay"]
     status: str | None
     duration_minutes: int
     available_questions: int
+
+
+class TopicOption(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    name: str

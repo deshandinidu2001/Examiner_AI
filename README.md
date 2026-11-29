@@ -167,6 +167,15 @@ Authenticated clients can list eligible papers at `GET /exam/papers` and create 
 
 The total timer allows free navigation. Per-question mode can lock and advance or warn and leave navigation available. The server accepts answer saves within a five-second total grace and a two-second grace for lock-mode questions. A scheduled worker submits expired sessions. Results show MCQ marks, question time, and topic scores. Essay grades are pending until the essay grader is connected.
 
+Open **Timed practice** in the web app. Select a paper or topic, review the timer summary, and start the session. MCQ selections and flags save immediately. Essay drafts save every 12 seconds and before moving or submitting. Refreshing the page resumes the stored session.
+
+```powershell
+npm.cmd --prefix apps/web exec -- playwright install chromium
+npm.cmd --prefix apps/web run test:e2e
+```
+
+The browser smoke uses original questions and a deterministic API fixture. PostgreSQL integration tests exercise the live server-side clocks and saved response logic.
+
 ## Checks
 
 ```powershell

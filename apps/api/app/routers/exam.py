@@ -2,14 +2,22 @@ from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
 from typing import Annotated
 
-from fastapi import APIRouter, BackgroundTasks, Depends
+from fastapi import APIRouter, BackgroundTasks, Depends, Query
 from sqlalchemy import Engine, func, select
 from sqlalchemy.orm import Session
 
 from app.exam.engine import eligibility, lock_exam, start_exam
 from app.exam.worker import enqueue_expiry
-from app.models import Paper, Question, User
-from app.schemas.exam import Advance, ExamResult, ExamView, PaperOption, SaveAnswer, Setup
+from app.models import Paper, Question, Topic, User
+from app.schemas.exam import (
+    Advance,
+    ExamResult,
+    ExamView,
+    PaperOption,
+    SaveAnswer,
+    Setup,
+    TopicOption,
+)
 from app.services.auth import auth_engine, current_user
 
 router = APIRouter()
@@ -42,6 +50,7 @@ def available_papers(engine: Store, user: Actor) -> list[PaperOption]:
         return [
             PaperOption(
                 id=paper.id,
+                document_id=paper.document_id,
                 subject_id=paper.subject_id,
                 year=paper.year,
                 type=paper.type,
@@ -67,6 +76,21 @@ def create_session(
         view = exam.public_view(now)
     background.add_task(queue, view.id, view.deadline_at)
     return view
+
+
+@router.get("/exam/topics")
+def available_topics(
+    engine: Store, user: Actor, subject_id: Annotated[int, Query(gt=0)]
+) -> list[TopicOption]:
+    with Session(engine) as session:
+        rows = session.scalars(
+            select(Topic)
+            .join_from(Topic, Question, Question.topic_id == Topic.id)
+            .where(Topic.subject_id == subject_id, eligibility("full"))
+            .distinct()
+            .order_by(Topic.name)
+        )
+        return [TopicOption.model_validate(row) for row in rows]
 
 
 @router.get("/sessions/{session_id}")

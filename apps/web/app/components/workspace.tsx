@@ -6,6 +6,7 @@ import {
   api, events, restoreSession, storeSession, type Account,
   type AccountSession, type Citation, type Language, type Subject,
 } from "../lib/api";
+import { ExamDesk } from "./exam-desk";
 
 const PdfPane = dynamic(() => import("./pdf-pane").then(({ PdfPane }) => PdfPane), { ssr: false });
 
@@ -16,6 +17,7 @@ const copy = {
     login: "Sign in", register: "Create account", email: "Email address", password: "Password",
     passwordHint: "Use at least 10 characters.", accessError: "Check your email and password and try again.",
     duplicate: "An account already uses that email address.", signOut: "Sign out", study: "Study desk",
+    practice: "Timed practice",
     subject: "Subject", all: "All subjects", question: "Your question",
     ask: "Ask a question", searching: "Searching textbooks…", sources: "Textbook sources",
     empty: "Sources appear here when an answer has supporting evidence.", page: "Page",
@@ -29,6 +31,7 @@ const copy = {
     password: "මුරපදය", passwordHint: "අවම වශයෙන් අක්ෂර 10ක් භාවිත කරන්න.",
     accessError: "විද්‍යුත් තැපැල් ලිපිනය සහ මුරපදය පරීක්ෂා කර නැවත උත්සාහ කරන්න.",
     duplicate: "මෙම ලිපිනයට දැනටමත් ගිණුමක් ඇත.", signOut: "ඉවත් වන්න", study: "අධ්‍යයන කවුළුව",
+    practice: "කාල සීමා සහිත පුහුණුව",
     subject: "විෂය", all: "සියලු විෂයයන්", question: "ඔබේ ප්‍රශ්නය", ask: "ප්‍රශ්නයක් අසන්න",
     searching: "පෙළපොත් සොයමින්…", sources: "පෙළපොත් මූලාශ්‍ර",
     empty: "පිළිතුරට මූලාශ්‍ර තිබේ නම් ඒවා මෙහි පෙන්වයි.", page: "පිටුව",
@@ -39,6 +42,7 @@ const copy = {
 
 export function Workspace() {
   const [language, setLanguage] = useState<Language>("en");
+  const [section, setSection] = useState<"study" | "practice">("study");
   const [account, setAccount] = useState<Account | null>(null);
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [subject, setSubject] = useState("");
@@ -57,6 +61,9 @@ export function Workspace() {
       if (active && session) {
         setAccount(session.account);
         setLanguage(session.account.preferred_language);
+        if (localStorage.getItem(`examiner.section.${session.account.id}`) === "practice") {
+          setSection("practice");
+        }
       }
     }).catch(() => undefined);
     return () => { active = false; };
@@ -88,6 +95,8 @@ export function Workspace() {
         storeSession(session);
         setAccount(session.account);
         setLanguage(session.account.preferred_language);
+        setSection(localStorage.getItem(`examiner.section.${session.account.id}`) === "practice"
+          ? "practice" : "study");
       } else {
         setError(response.status === 409 ? t.duplicate : response.status >= 500 ? t.unavailable : t.accessError);
       }
@@ -148,6 +157,13 @@ export function Workspace() {
     }
   }
 
+  function openSection(view: "study" | "practice") {
+    if (!account) return;
+    localStorage.setItem(`examiner.section.${account.id}`, view);
+    setSection(view);
+    setSource(undefined);
+  }
+
   return (
     <main className="workspace" lang={language}>
       <header className="workspace-bar">
@@ -160,6 +176,10 @@ export function Workspace() {
           {account && <button type="button" className="secondary" onClick={signOut}>{t.signOut}</button>}
         </div>
       </header>
+      {account && <nav className="workspace-nav">
+        <button type="button" aria-current={section === "study" ? "page" : undefined} onClick={() => openSection("study")}>{t.study}</button>
+        <button type="button" aria-current={section === "practice" ? "page" : undefined} onClick={() => openSection("practice")}>{t.practice}</button>
+      </nav>}
       {!account ? (
         <div className="auth-layout">
           <section className="study-cover">
@@ -186,6 +206,8 @@ export function Workspace() {
           </section>
         </div>
       ) : (
+        <>
+        <div hidden={section !== "study"}>
         <div className="study-layout">
           <section className="panel">
             <h2>{t.study}</h2>
@@ -220,6 +242,11 @@ export function Workspace() {
             )) : <p className="muted">{t.empty}</p>}
           </aside>
         </div>
+        </div>
+        <div hidden={section !== "practice"}>
+          <ExamDesk accountId={account.id} language={language} subjects={subjects} />
+        </div>
+        </>
       )}
       {source && (
         <section className="viewer panel" aria-label={t.sources}>
