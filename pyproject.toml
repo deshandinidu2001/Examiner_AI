@@ -13,6 +13,7 @@ dependencies = [
     "arq>=0.28,<0.29",
     "email-validator>=2.2,<3",
     "fastapi>=0.165,<0.166",
+    "langgraph>=1.2,<2",
     "numpy>=1.26,<3",
     "pgvector>=0.4,<1",
     "pillow>=11,<14",

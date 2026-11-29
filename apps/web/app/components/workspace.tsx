@@ -28,6 +28,7 @@ const copy = {
     duplicate: "An account already uses that email address.", signOut: "Sign out", study: "Study desk",
     practice: "Timed practice",
     progress: "Progress", newChat: "New conversation", history: "Earlier questions",
+    tutor: "Tutor mode",
     subject: "Subject", all: "All subjects", topic: "Topic", allTopics: "All topics", question: "Your question",
     ask: "Ask a question", searching: "Searching textbooks…", sources: "Textbook sources",
     empty: "Sources appear here when an answer has supporting evidence.", page: "Page",
@@ -43,6 +44,7 @@ const copy = {
     duplicate: "මෙම ලිපිනයට දැනටමත් ගිණුමක් ඇත.", signOut: "ඉවත් වන්න", study: "අධ්‍යයන කවුළුව",
     practice: "කාල සීමා සහිත පුහුණුව",
     progress: "ප්‍රගතිය", newChat: "නව සංවාදයක්", history: "පෙර ප්‍රශ්න",
+    tutor: "උපකාරක ගුරු ප්‍රකාරය",
     subject: "විෂය", all: "සියලු විෂයයන්", topic: "මාතෘකාව", allTopics: "සියලු මාතෘකා",
     question: "ඔබේ ප්‍රශ්නය", ask: "ප්‍රශ්නයක් අසන්න",
     searching: "පෙළපොත් සොයමින්…", sources: "පෙළපොත් මූලාශ්‍ර",
@@ -61,6 +63,7 @@ export function Workspace() {
   const [topic, setTopic] = useState<number>();
   const [topics, setTopics] = useState<Topic[]>([]);
   const [turns, setTurns] = useState<Turn[]>([]);
+  const [tutor, setTutor] = useState(false);
   const [question, setQuestion] = useState("");
   const [answer, setAnswer] = useState("");
   const [citations, setCitations] = useState<Citation[]>([]);
@@ -178,11 +181,12 @@ export function Workspace() {
       const key = `examiner.chat.${account.id}`;
       const identifier = sessionStorage.getItem(key) || crypto.randomUUID();
       sessionStorage.setItem(key, identifier);
-      const response = await api("/ask", {
+      const response = await api(tutor ? "/agent/chat" : "/ask", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({ question, subject: subject || null, language,
-          topic_id: topic ?? null, conversation_id: identifier }),
+          topic_id: topic ?? null, conversation_id: identifier,
+          ...(tutor ? { subject_id: subjects.find((item) => item.slug === subject)?.id } : {}) }),
       });
       if (response.status === 429) {
         setError(t.quota);
@@ -195,7 +199,7 @@ export function Workspace() {
           const text = (frame.data as { text: string }).text;
           setAnswer((existing) => existing + text);
         }
-        if (frame.name === "done" && !(frame.data as { refused: boolean }).refused) {
+        if (!tutor && frame.name === "done" && !(frame.data as { refused: boolean }).refused) {
           const history = await api(`/study/history/${identifier}`);
           if (history.ok) {
             const state = await history.json() as { turns: Turn[] };
@@ -298,6 +302,8 @@ export function Workspace() {
                 <textarea value={question} onChange={(event) => setQuestion(event.target.value)}
                   rows={4} minLength={3} maxLength={900} required />
               </label>
+              <label className="inline-check"><input type="checkbox" checked={tutor}
+                onChange={(event) => setTutor(event.target.checked)} /> {t.tutor}</label>
               <button type="submit" disabled={busy} className="primary">{busy ? t.searching : t.ask}</button>
             </form>
             {error && <p role="alert" className="error">{error}</p>}

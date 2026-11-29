@@ -194,6 +194,8 @@ Follow-up questions use recent answered turns to resolve references. Pass the sa
 
 Open **Progress** to see recent attempts and topic accuracy. PostgreSQL updates the topic totals as quiz and essay grades are recorded. The offline test suite checks 30 original Sinhala and English injection cases. [Safety fixtures](evals/datasets/injection.jsonl)
 
+Select **Tutor mode** in the Study tab to get a suggested practice question for a weak topic or ask for a cited explanation. The authenticated `POST /agent/chat` endpoint also streams the tutor's tool events. [Tutor graph and endpoint](docs/tutor-graph.md)
+
 ## Checks
 
 ```powershell

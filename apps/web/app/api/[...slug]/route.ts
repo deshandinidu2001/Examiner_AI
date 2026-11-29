@@ -4,7 +4,7 @@ type Context = { params: Promise<{ slug: string[] }> };
 
 const routes = {
   GET: /^\/(?:auth\/me|subjects|documents\/\d+\/pdf|admin\/documents|progress|study\/history\/[0-9a-f-]{36}|exam\/(?:papers|topics)|sessions\/\d+(?:\/result)?)$/,
-  POST: /^\/(?:auth\/(?:register|login|refresh|logout)|ask|practice\/generate|sessions(?:\/\d+\/(?:advance|submit|grade|answers\/\d+\/handwriting))?)$/,
+  POST: /^\/(?:auth\/(?:register|login|refresh|logout)|ask|agent\/chat|practice\/generate|sessions(?:\/\d+\/(?:advance|submit|grade|answers\/\d+\/handwriting))?)$/,
   PUT: /^\/sessions\/\d+\/answers\/\d+$/,
 };
 
