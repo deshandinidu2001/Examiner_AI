@@ -47,6 +47,7 @@ Step 0 used file names, sizes, and extensions. Classification below follows name
 - The Practice tab displays paper setup, a question palette, server-backed countdowns, the Sinhala essay editor, and results. Session IDs restore the exam after refresh. The editor autosaves every 12 seconds and before navigation or submission.
 - Essay grading uses structured judgments from local Ollama. It verifies literal answer evidence and saves rubric marks once per submitted response. Missed points can receive a textbook locator. The editor can populate an editable draft from a PNG or JPEG using Tesseract.
 - Practice can filter eligible questions by year, textbook topic, lecture phrase, or question origin. The generator verifies its model answer and rubric excerpts against an indexed textbook passage before saving a question with its source page.
+- Study requests use injection checks, a school-scope classifier, and a groundedness check before streaming. Redis keeps account-scoped recent turns and a rolling summary for query rewriting. PostgreSQL accumulates topic scores from graded attempts for the progress dashboard.
 - Planned API packages under `apps/api/app/` are `core`, `db`, `models`, `schemas`, `routers`, `services`, `ingest`, `retrieval`, `grading`, `exam`, `agent`, `guardrails`, `voice`, and `llm`.
 - `scripts/` holds tooling. `evals/datasets/`, `evals/reports/`, `experiments/finetune/`, and `sample_data/` reserve space for evaluation, experiments, and original demo materials. `docs/` holds repository and design documentation. `.github/workflows/` holds CI.
 
@@ -91,6 +92,7 @@ Run from the repository root in PowerShell. Start the API and web app in separat
 | Run browser smoke tests | `npm.cmd --prefix apps/web run test:e2e` after installing Playwright Chromium |
 | Grade a submitted essay | `POST /sessions/{id}/grade` or use the Practice results screen. See [essay grading](README.md#grade-essay-answers). |
 | Generate a textbook question | `POST /practice/generate` with a subject, or select Essay and a practice source. See [practice modes](README.md#choose-and-generate-practice-questions). |
+| View study history and progress | `GET /study/history/{conversation_id}` and `GET /progress` with an access token. |
 | Run evaluation | `.\.venv\Scripts\python.exe -X utf8 -m evals.smoke`. Full harness planned for step 16. |
 | Query the study API | Send `POST /ask` with `question`, optional `subject`, and optional `language`. See [setup](README.md#ask-a-textbook-question). |
 | Configure local accounts | Set `AUTH_JWT_SECRET` in the ignored `.env`, apply Alembic head, and open the web app. See [account setup](README.md#configure-accounts). |
@@ -121,9 +123,9 @@ Run from the repository root in PowerShell. Start the API and web app in separat
 | D | Server deadlines, total/per-question timer modes, lock/warn expiry, navigation and flags, setup validation, autosave, resume and auto-submit | done | 2, 10, 11 |
 | E | MCQ key and evidence-checked rubric grading, feedback and topic accuracy, textbook locators, handwritten OCR | partial | 2, 10, 12 |
 | F | LangGraph tutor with textbook search, question retrieval/generation, grading and progress tools | planned | 15 |
-| G | Redis rolling memory, Postgres weak-topic profile, attempt history and progress dashboard | partial | 2, 10, 12, 14 |
+| G | Redis rolling memory, Postgres weak-topic profile, attempt history and progress dashboard | done | 2, 10, 12, 14 |
 | H | Streaming voice tutor with mic, VAD, STT/LLM/TTS, barge-in and latency metrics | planned | 18 |
-| I | Prompt-injection defense, PII redaction, out-of-scope refusal and groundedness check | planned | 12, 14 |
+| I | Prompt-injection defense, PII redaction, out-of-scope refusal and groundedness check | done | 12, 14 |
 | J | Scaffold, hygiene and CI checks, language-split evaluation and regression gate, tracing, gateway/costs, fine-tuning, deployment and load tests | partial | 1, 2, 16, 17, 19, 20 |
 | K | JWT accounts and roles, usage limits, responsive bilingual web UI and streaming | partial | 1, 2, 9, 11 |
 | DB | PostgreSQL models, pgvector and keyword indexes, migration, bilingual seeds, and schema ERD | done | 2 |
@@ -171,6 +173,7 @@ Run from the repository root in PowerShell. Start the API and web app in separat
 | 2026-11-29 | Render countdowns from API timestamps plus a monotonic browser clock | Browser display remains accurate across rerenders and refresh. Local storage keeps the session ID and view selection. |
 | 2026-11-29 | Award rubric credit only for a copied substring and use the reviewed rubric to build model answers | Prevents fabricated evidence and bounds marks. Locator results require retrieval relevance and can be absent. |
 | 2026-11-29 | Generate questions in the source passage's language and require the answer and distinct rubric excerpts to appear there | Stores verifiable provenance and prevents saving unsupported drafts. |
+| 2026-11-29 | Keep four recent answered turns and a bounded redacted summary in Redis for one hour | Supports follow-ups without retaining unbounded conversation history. |
 
 ## Known issues and limits
 
@@ -204,3 +207,4 @@ Run from the repository root in PowerShell. Start the API and web app in separat
 | 11 | feat(web): paper setup, MCQ quiz, essay writing, results UI | 2026-11-29 | Added responsive timed practice, a question palette, periodic essay saves, resume, results, and two Playwright smoke cases. |
 | 12 | feat(grading): essay grader, textbook locator, handwritten answers | 2026-11-29 | Added evidence-checked rubric grading, saved feedback, cited missed points, and editable handwriting transcription. |
 | 13 | feat(practice): topic and past-paper modes, model question generator | 2026-11-29 | Added practice filters, mixed paper selection, source-verified question generation, and migration 0008. |
+| 14 | feat(safety): guardrails, multi-turn memory, progress | 2026-11-29 | Added bilingual safety fixtures, authenticated conversation rewriting, and a cumulative topic progress dashboard. |

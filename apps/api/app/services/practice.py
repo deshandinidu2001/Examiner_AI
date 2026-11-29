@@ -10,10 +10,10 @@ from sqlalchemy.orm import Session
 
 from app.ingest.mcq import clean
 from app.ingest.page_text import score_text
-from app.ingest.topics import chapter_slug
 from app.llm.provider import StructuredLLM
-from app.models import Document, Question, RubricPoint, TextbookChunk, Topic
+from app.models import Document, Question, RubricPoint, TextbookChunk
 from app.retrieval.search import word_query
+from app.retrieval.topics import topic_chapters
 from app.services.study import short_passage
 
 
@@ -78,26 +78,13 @@ def select_passage(session: Session, request: GenerationInput) -> SourcePassage:
     if request.language:
         query = query.where(TextbookChunk.language == request.language)
     if request.topic_id:
-        topic = session.scalar(
-            select(Topic).where(
-                Topic.id == request.topic_id, Topic.subject_id == request.subject_id
-            )
-        )
-        if topic is None:
-            raise HTTPException(404, "Topic unavailable.")
-        pairs = session.execute(
-            select(TextbookChunk.document_id, TextbookChunk.chapter)
-            .join_from(TextbookChunk, Document)
-            .where(Document.subject_id == request.subject_id, TextbookChunk.chapter.is_not(None))
-            .distinct()
-        )
+        scoped = topic_chapters(session, request.topic_id, request.subject_id)
+        if not scoped:
+            raise HTTPException(404, "No indexed textbook passages match this topic.")
         chapters = [
             and_(TextbookChunk.document_id == document, TextbookChunk.chapter == chapter)
-            for document, chapter in pairs
-            if chapter_slug(document, chapter) == topic.slug
+            for document, chapter in scoped
         ]
-        if not chapters:
-            raise HTTPException(404, "No indexed textbook passages match this topic.")
         query = query.where(or_(*chapters))
     if request.lecture_topic and (words := word_query(request.lecture_topic)):
         text_query = func.websearch_to_tsquery("simple", words)

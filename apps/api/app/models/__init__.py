@@ -14,6 +14,7 @@ from app.models.content import (
     Topic,
 )
 from app.models.exam import Attempt, ExamSession, Grade, SessionAnswer, User
+from app.models.progress import TopicProfile
 from app.models.usage import LlmUsage
 
 __all__ = [
@@ -34,5 +35,6 @@ __all__ = [
     "Subject",
     "TextbookChunk",
     "Topic",
+    "TopicProfile",
     "User",
 ]

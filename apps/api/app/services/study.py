@@ -3,6 +3,7 @@ from dataclasses import replace
 from time import perf_counter
 from unicodedata import normalize
 
+from app.guardrails.policy import StudyPolicy, blocked, redact
 from app.ingest.mcq import clean
 from app.ingest.page_text import score_text
 from app.ingest.textbook_chunks import grapheme_boundaries, grapheme_floor
@@ -45,13 +46,18 @@ def citations_for(output: GroundedAnswer, candidates: dict[int, Passage]) -> lis
 
 class StudyService:
     def __init__(
-        self, retriever: Search, llm: StructuredLLM, minimum_relevance: float = 0.45
+        self,
+        retriever: Search,
+        llm: StructuredLLM,
+        minimum_relevance: float = 0.45,
+        policy: StudyPolicy | None = None,
     ) -> None:
         self.retriever = retriever
         self.llm = llm
         self.minimum_relevance = minimum_relevance
+        self.policy = policy
 
-    def answer(self, request: AskRequest) -> StudyAnswer:
+    def answer(self, request: AskRequest, history: dict[str, object] | None = None) -> StudyAnswer:
         language: Language = (
             request.language or score_text(request.question, "embedded").language or "en"
         )
@@ -61,7 +67,16 @@ class StudyService:
             citations=[],
             refused=True,
         )
-        passages = self.retriever.search(request.question, request.subject)
+        question = redact(request.question)
+        if blocked(question) or (self.policy and not self.policy.allow(question)):
+            return refusal
+        if history and self.policy:
+            question = self.policy.rewrite(question, history)
+        passages = (
+            self.retriever.search(question, request.subject, request.topic_id)
+            if request.topic_id
+            else self.retriever.search(question, request.subject)
+        )
         candidates = {
             item.id: replace(item, text=short_passage(item.text))
             for item in passages
@@ -78,7 +93,7 @@ class StudyService:
             + LANGUAGE_PROMPT[language],
             json.dumps(
                 {
-                    "question": request.question,
+                    "question": question,
                     "passages": [
                         {"chunk_id": item.id, "text": item.text} for item in candidates.values()
                     ],
@@ -95,9 +110,13 @@ class StudyService:
             or not (citations := citations_for(answer, candidates))
         ):
             return refusal
+        if self.policy and not self.policy.grounded(
+            question, answer.answer, [item.text for item in candidates.values()]
+        ):
+            return refusal
         return StudyAnswer(
-            answer=normalize("NFC", answer.answer),
+            answer=redact(normalize("NFC", answer.answer)),
             language=language,
-            citations=citations,
+            citations=[item.model_copy(update={"quote": redact(item.quote)}) for item in citations],
             refused=False,
         )

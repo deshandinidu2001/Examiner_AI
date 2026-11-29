@@ -7,9 +7,17 @@ import {
   type AccountSession, type Citation, type Language, type Subject,
 } from "../lib/api";
 import { ExamDesk } from "./exam-desk";
-import type { TextbookReference } from "../lib/exam";
+import { ProgressDesk } from "./progress-desk";
+import type { TextbookReference, Topic } from "../lib/exam";
 
 const PdfPane = dynamic(() => import("./pdf-pane").then(({ PdfPane }) => PdfPane), { ssr: false });
+type Section = "study" | "practice" | "progress";
+type Turn = { question: string; answer: string };
+
+function restoredSection(id: number): Section {
+  const saved = localStorage.getItem(`examiner.section.${id}`);
+  return saved === "practice" || saved === "progress" ? saved : "study";
+}
 
 const copy = {
   en: {
@@ -19,7 +27,8 @@ const copy = {
     passwordHint: "Use at least 10 characters.", accessError: "Check your email and password and try again.",
     duplicate: "An account already uses that email address.", signOut: "Sign out", study: "Study desk",
     practice: "Timed practice",
-    subject: "Subject", all: "All subjects", question: "Your question",
+    progress: "Progress", newChat: "New conversation", history: "Earlier questions",
+    subject: "Subject", all: "All subjects", topic: "Topic", allTopics: "All topics", question: "Your question",
     ask: "Ask a question", searching: "Searching textbooks…", sources: "Textbook sources",
     empty: "Sources appear here when an answer has supporting evidence.", page: "Page",
     close: "Close textbook", quota: "You’ve used today’s study requests.",
@@ -33,7 +42,9 @@ const copy = {
     accessError: "විද්‍යුත් තැපැල් ලිපිනය සහ මුරපදය පරීක්ෂා කර නැවත උත්සාහ කරන්න.",
     duplicate: "මෙම ලිපිනයට දැනටමත් ගිණුමක් ඇත.", signOut: "ඉවත් වන්න", study: "අධ්‍යයන කවුළුව",
     practice: "කාල සීමා සහිත පුහුණුව",
-    subject: "විෂය", all: "සියලු විෂයයන්", question: "ඔබේ ප්‍රශ්නය", ask: "ප්‍රශ්නයක් අසන්න",
+    progress: "ප්‍රගතිය", newChat: "නව සංවාදයක්", history: "පෙර ප්‍රශ්න",
+    subject: "විෂය", all: "සියලු විෂයයන්", topic: "මාතෘකාව", allTopics: "සියලු මාතෘකා",
+    question: "ඔබේ ප්‍රශ්නය", ask: "ප්‍රශ්නයක් අසන්න",
     searching: "පෙළපොත් සොයමින්…", sources: "පෙළපොත් මූලාශ්‍ර",
     empty: "පිළිතුරට මූලාශ්‍ර තිබේ නම් ඒවා මෙහි පෙන්වයි.", page: "පිටුව",
     close: "පෙළපොත වසන්න", quota: "අද අධ්‍යයන ඉල්ලීම් සීමාව අවසන්.",
@@ -43,10 +54,13 @@ const copy = {
 
 export function Workspace() {
   const [language, setLanguage] = useState<Language>("en");
-  const [section, setSection] = useState<"study" | "practice">("study");
+  const [section, setSection] = useState<Section>("study");
   const [account, setAccount] = useState<Account | null>(null);
   const [subjects, setSubjects] = useState<Subject[]>([]);
   const [subject, setSubject] = useState("");
+  const [topic, setTopic] = useState<number>();
+  const [topics, setTopics] = useState<Topic[]>([]);
+  const [turns, setTurns] = useState<Turn[]>([]);
   const [question, setQuestion] = useState("");
   const [answer, setAnswer] = useState("");
   const [citations, setCitations] = useState<Citation[]>([]);
@@ -55,6 +69,7 @@ export function Workspace() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const t = copy[language];
+  const earlierTurns = turns.at(-1)?.answer === answer ? turns.slice(0, -1) : turns;
 
   useEffect(() => {
     let active = true;
@@ -62,9 +77,7 @@ export function Workspace() {
       if (active && session) {
         setAccount(session.account);
         setLanguage(session.account.preferred_language);
-        if (localStorage.getItem(`examiner.section.${session.account.id}`) === "practice") {
-          setSection("practice");
-        }
+        setSection(restoredSection(session.account.id));
       }
     }).catch(() => undefined);
     return () => { active = false; };
@@ -78,6 +91,33 @@ export function Workspace() {
       .catch(() => undefined);
     return () => controller.abort();
   }, [account]);
+
+  useEffect(() => {
+    if (!account) return;
+    const identifier = sessionStorage.getItem(`examiner.chat.${account.id}`);
+    if (!identifier) return;
+    const controller = new AbortController();
+    api(`/study/history/${identifier}`, { signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) return;
+        const state = await response.json() as { turns: Turn[] };
+        if (!controller.signal.aborted) setTurns(state.turns);
+      })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, [account]);
+
+  useEffect(() => {
+    const selected = subjects.find((item) => item.slug === subject);
+    if (!selected) return;
+    const controller = new AbortController();
+    api(`/exam/topics?subject_id=${selected.id}`, { signal: controller.signal })
+      .then(async (response) => {
+        if (response.ok && !controller.signal.aborted) setTopics(await response.json() as Topic[]);
+      })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, [subject, subjects]);
 
   async function signIn(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -96,8 +136,7 @@ export function Workspace() {
         storeSession(session);
         setAccount(session.account);
         setLanguage(session.account.preferred_language);
-        setSection(localStorage.getItem(`examiner.section.${session.account.id}`) === "practice"
-          ? "practice" : "study");
+        setSection(restoredSection(session.account.id));
       } else {
         setError(response.status === 409 ? t.duplicate : response.status >= 500 ? t.unavailable : t.accessError);
       }
@@ -120,6 +159,7 @@ export function Workspace() {
       setQuestion("");
       setAnswer("");
       setCitations([]);
+      setTurns([]);
       setSource(undefined);
     } catch {
       setError(t.unavailable);
@@ -128,16 +168,21 @@ export function Workspace() {
 
   async function ask(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (!account) return;
     setBusy(true);
     setError("");
     setAnswer("");
     setCitations([]);
     setSource(undefined);
     try {
+      const key = `examiner.chat.${account.id}`;
+      const identifier = sessionStorage.getItem(key) || crypto.randomUUID();
+      sessionStorage.setItem(key, identifier);
       const response = await api("/ask", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ question, subject: subject || null, language }),
+        body: JSON.stringify({ question, subject: subject || null, language,
+          topic_id: topic ?? null, conversation_id: identifier }),
       });
       if (response.status === 429) {
         setError(t.quota);
@@ -150,6 +195,13 @@ export function Workspace() {
           const text = (frame.data as { text: string }).text;
           setAnswer((existing) => existing + text);
         }
+        if (frame.name === "done" && !(frame.data as { refused: boolean }).refused) {
+          const history = await api(`/study/history/${identifier}`);
+          if (history.ok) {
+            const state = await history.json() as { turns: Turn[] };
+            setTurns(state.turns);
+          }
+        }
       }
     } catch {
       setError(t.unavailable);
@@ -158,11 +210,21 @@ export function Workspace() {
     }
   }
 
-  function openSection(view: "study" | "practice") {
+  function openSection(view: Section) {
     if (!account) return;
     localStorage.setItem(`examiner.section.${account.id}`, view);
     setSection(view);
     setSource(undefined);
+  }
+
+  function newChat() {
+    if (!account) return;
+    sessionStorage.removeItem(`examiner.chat.${account.id}`);
+    setQuestion("");
+    setAnswer("");
+    setCitations([]);
+    setSource(undefined);
+    setTurns([]);
   }
 
   return (
@@ -180,6 +242,7 @@ export function Workspace() {
       {account && <nav className="workspace-nav">
         <button type="button" aria-current={section === "study" ? "page" : undefined} onClick={() => openSection("study")}>{t.study}</button>
         <button type="button" aria-current={section === "practice" ? "page" : undefined} onClick={() => openSection("practice")}>{t.practice}</button>
+        <button type="button" aria-current={section === "progress" ? "page" : undefined} onClick={() => openSection("progress")}>{t.progress}</button>
       </nav>}
       {!account ? (
         <div className="auth-layout">
@@ -211,17 +274,25 @@ export function Workspace() {
         <div hidden={section !== "study"}>
         <div className="study-layout">
           <section className="panel">
-            <h2>{t.study}</h2>
+            <div className="viewer-title"><h2>{t.study}</h2><button className="secondary" type="button" disabled={busy} onClick={newChat}>{t.newChat}</button></div>
             <form onSubmit={ask} className="stack">
               <label>
                 {t.subject}
-                <select value={subject} onChange={(event) => setSubject(event.target.value)}>
+                <select value={subject} onChange={(event) => {
+                  setSubject(event.target.value); setTopic(undefined); setTopics([]);
+                }}>
                   <option value="">{t.all}</option>
                   {subjects.map((item) => <option key={item.id} value={item.slug}>
                     {language === "si" ? item.name_si : item.name_en}
                   </option>)}
                 </select>
               </label>
+              {topics.length > 0 && <label>{t.topic}
+                <select value={topic ?? ""} onChange={(event) => setTopic(Number(event.target.value) || undefined)}>
+                  <option value="">{t.allTopics}</option>
+                  {topics.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+                </select>
+              </label>}
               <label>
                 {t.question}
                 <textarea value={question} onChange={(event) => setQuestion(event.target.value)}
@@ -231,6 +302,10 @@ export function Workspace() {
             </form>
             {error && <p role="alert" className="error">{error}</p>}
             {answer && <section className="answer"><h3>{t.answer}</h3><p aria-live="polite">{answer}</p></section>}
+            {earlierTurns.length > 0 && <details className="study-history">
+              <summary>{t.history}</summary>
+              {earlierTurns.map((turn, index) => <div key={index}><strong>{turn.question}</strong><p>{turn.answer}</p></div>)}
+            </details>}
           </section>
           <aside className="panel source-list">
             <h2>{t.sources}</h2>
@@ -247,6 +322,7 @@ export function Workspace() {
         <div hidden={section !== "practice"}>
           <ExamDesk accountId={account.id} language={language} subjects={subjects} onSource={setSource} />
         </div>
+        {section === "progress" && <ProgressDesk language={language} />}
         </>
       )}
       {source && (

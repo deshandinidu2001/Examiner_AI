@@ -10,6 +10,7 @@ from unicodedata import normalize
 import regex
 from pydantic import BaseModel, ConfigDict, Field, PositiveInt
 
+from app.guardrails.policy import blocked
 from app.llm.provider import StructuredLLM
 
 
@@ -113,6 +114,7 @@ class EssayGrader:
                     and item.met
                     and quote
                     and quote in passage
+                    and not blocked(quote)
                 ):
                     accepted[item.position] = quote
         return accepted

@@ -2,6 +2,7 @@ from collections.abc import Iterator
 from functools import cache
 from pathlib import Path
 from typing import Annotated, Literal
+from uuid import UUID
 
 import regex
 from fastapi import APIRouter, Depends, HTTPException
@@ -12,12 +13,15 @@ from sqlalchemy import create_engine
 from sqlalchemy.exc import SQLAlchemyError
 
 from app.db.config import DatabaseSettings
+from app.guardrails.policy import StudyPolicy
 from app.ingest.bge_m3 import BgeM3, EmbeddingError
 from app.llm.local import LocalModelError, LocalStructuredLLM
+from app.models import User
 from app.retrieval.rerank import BgeReranker
 from app.retrieval.search import HybridRetriever
 from app.schemas.study import AskRequest
-from app.services.auth import consume_usage
+from app.services.auth import consume_usage, current_user
+from app.services.memory import ConversationMemory, ConversationState, conversation_memory
 from app.services.study import StudyService
 
 router = APIRouter()
@@ -46,9 +50,8 @@ def study_service() -> StudyService:
     retriever = HybridRetriever(
         create_engine(database.url(), hide_parameters=True), embedder, reranker
     )
-    return StudyService(
-        retriever, LocalStructuredLLM(options.study_ollama_model), options.study_minimum_relevance
-    )
+    model = LocalStructuredLLM(options.study_ollama_model)
+    return StudyService(retriever, model, options.study_minimum_relevance, StudyPolicy(model))
 
 
 def event(name: str, data: object) -> str:
@@ -57,10 +60,23 @@ def event(name: str, data: object) -> str:
     return f"event: {name}\ndata: {json.dumps(data, ensure_ascii=False)}\n\n"
 
 
-def study_events(service: StudyService, request: AskRequest) -> Iterator[str]:
+def study_events(
+    service: StudyService,
+    request: AskRequest,
+    memory: ConversationMemory | None = None,
+    user_id: int | None = None,
+) -> Iterator[str]:
     yield event("status", {"state": "searching"})
     try:
-        result = service.answer(request)
+        history = None
+        identifier = request.conversation_id
+        if memory and identifier and user_id is not None:
+            stored = memory.read(user_id, identifier)
+            if stored.turns or stored.summary:
+                history = stored.model_dump()
+        result = service.answer(request, history)
+        if memory and identifier and user_id is not None and not result.refused:
+            memory.append(user_id, identifier, request.question, result.answer)
     except (SQLAlchemyError, EmbeddingError, LocalModelError, OSError, ValueError, RuntimeError):
         yield event("error", {"message": "The study service is temporarily unavailable."})
         return
@@ -71,12 +87,24 @@ def study_events(service: StudyService, request: AskRequest) -> Iterator[str]:
     yield event("done", {"language": result.language, "refused": result.refused})
 
 
-@router.post("/ask", response_class=StreamingResponse, dependencies=[Depends(consume_usage)])
+@router.get("/study/history/{conversation_id}")
+def study_history(
+    conversation_id: UUID,
+    user: Annotated[User, Depends(current_user)],
+    memory: Annotated[ConversationMemory, Depends(conversation_memory)],
+) -> ConversationState:
+    return memory.read(user.id, conversation_id)
+
+
+@router.post("/ask", response_class=StreamingResponse)
 def ask(
-    request: AskRequest, service: Annotated[StudyService, Depends(study_service)]
+    request: AskRequest,
+    service: Annotated[StudyService, Depends(study_service)],
+    user: Annotated[User, Depends(consume_usage)],
+    memory: Annotated[ConversationMemory, Depends(conversation_memory)],
 ) -> StreamingResponse:
     return StreamingResponse(
-        study_events(service, request),
+        study_events(service, request, memory, user.id),
         media_type="text/event-stream",
         headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
     )

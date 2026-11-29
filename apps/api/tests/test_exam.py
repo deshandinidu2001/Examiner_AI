@@ -146,6 +146,10 @@ def test_total_timer_resume_free_navigation_and_reject_late_save(exam_context) -
     assert result["topics"][0]["possible"] == "3.00"
     assert result["topics"][0]["awarded"] == "1.00"
     assert client.post(f"{path}/submit").json()["attempt_id"] == result["attempt_id"]
+    progress = client.get("/progress").json()
+    assert len(progress["attempts"]) == 1
+    assert progress["topics"][0]["observations"] == 3
+    assert progress["topics"][0]["accuracy"] == pytest.approx(1 / 3)
 
 
 @pytest.mark.integration

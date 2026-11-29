@@ -30,6 +30,7 @@ from app.schemas.exam import (
     Setup,
     TopicResult,
 )
+from app.services.progress import record_topic
 
 TOTAL_GRACE = timedelta(seconds=5)
 QUESTION_GRACE = timedelta(seconds=2)
@@ -223,6 +224,9 @@ class RunningExam:
                 )
             )
             attempt.earned_marks += awarded
+            record_topic(
+                self.transaction, self.record.user_id, question.topic_id, awarded, question.marks
+            )
 
     def public_view(self, now: datetime) -> ExamView:
         deadline = self.current.question_deadline_at

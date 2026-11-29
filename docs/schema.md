@@ -8,6 +8,7 @@ Revision `0005` stores question topic confidence for chapter-based classificatio
 Revision `0006` adds refresh-token digests and atomic per-account daily request counters.
 Revision `0007` records exam mode, the current position, and the active question interval.
 Revision `0008` stores a generated question's model answer and reference chunk.
+Revision `0009` adds cumulative per-account topic scores and backfills existing grades.
 
 ## Entity relationships
 

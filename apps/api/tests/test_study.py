@@ -6,8 +6,9 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session
 
+from app.ingest.topics import chapter_slug
 from app.main import app
-from app.models import Document, Subject, TextbookChunk
+from app.models import Document, Subject, TextbookChunk, Topic, User
 from app.retrieval.search import HybridRetriever, Passage, fuse, word_query
 from app.routers.study import study_service
 from app.schemas.study import AskRequest
@@ -33,7 +34,7 @@ def test_stream_emits_verified_citations_and_nfc_deltas() -> None:
     app.dependency_overrides[study_service] = lambda: StudyService(
         SourceRetriever(SOURCE), FakeLLM()
     )
-    app.dependency_overrides[consume_usage] = lambda: None
+    app.dependency_overrides[consume_usage] = lambda: User(id=1)
     try:
         with TestClient(app) as client:
             response = client.post(
@@ -111,10 +112,21 @@ def test_postgres_hybrid_search_filters_subject_and_keeps_page_reference(
             )
             session.add(doc)
             session.flush()
+            if subject.slug == "science":
+                topic = Topic(
+                    subject_id=subject.id,
+                    slug=chapter_slug(doc.id, "1"),
+                    name="Solar energy",
+                    language="en",
+                )
+                session.add(topic)
+                session.flush()
+                topic_id = topic.id
             session.add(
                 TextbookChunk(
                     document_id=doc.id,
                     book=subject.slug,
+                    chapter="1",
                     pdf_page=9,
                     printed_page="7",
                     position=1,
@@ -125,9 +137,11 @@ def test_postgres_hybrid_search_filters_subject_and_keeps_page_reference(
                     embedding_profile="synthetic",
                 )
             )
-    found = HybridRetriever(postgres_engine, FakeEmbedding(), FakeReranker()).search(
-        "What does a solar battery store?", "science"
-    )
+    retrieval = HybridRetriever(postgres_engine, FakeEmbedding(), FakeReranker())
+    query = "What does a solar battery store?"
+    found = retrieval.search(query, "science")
     assert [(item.book, item.pdf_page, item.printed_page) for item in found] == [
         ("science", 9, "7")
     ]
+    assert retrieval.search(query, topic_id=topic_id) == found
+    assert retrieval.search(query, "history", topic_id) == []

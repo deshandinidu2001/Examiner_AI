@@ -188,6 +188,12 @@ Use past papers by year, select a topic, enter a lecture phrase, or build mixed 
 
 In essay practice, choose **Generate a textbook question** after selecting a subject and a practice source. `POST /practice/generate` checks that the model answer and rubric excerpts are present in the indexed source. A verified question is labelled generated and carries a textbook page link. The generated question is selected when you start practice.
 
+## Continue a study conversation
+
+Follow-up questions use recent answered turns to resolve references. Pass the same `conversation_id` to `POST /ask` to continue a conversation. The web app assigns it for each conversation. Redis stores four recent turns and a redacted summary for one hour. The study service screens out-of-scope requests and checks claims against sources before it streams an answer.
+
+Open **Progress** to see recent attempts and topic accuracy. PostgreSQL updates the topic totals as quiz and essay grades are recorded. The offline test suite checks 30 original Sinhala and English injection cases. [Safety fixtures](evals/datasets/injection.jsonl)
+
 ## Checks
 
 ```powershell

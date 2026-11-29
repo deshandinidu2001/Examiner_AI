@@ -8,11 +8,12 @@ from time import perf_counter
 from typing import Protocol
 
 import regex
-from sqlalchemy import Engine, func, select
+from sqlalchemy import Engine, and_, func, or_, select
 
 from app.ingest.bge_m3 import TextEmbedder
 from app.ingest.textbook_chunks import grapheme_boundaries, grapheme_floor
 from app.models import Document, Subject, TextbookChunk
+from app.retrieval.topics import topic_chapters
 
 LOGGER = logging.getLogger("uvicorn.error")
 WORD = regex.compile(r"[\p{L}\p{M}\p{N}\u200D]{2,}")
@@ -32,7 +33,9 @@ class Passage:
 
 
 class Search(Protocol):
-    def search(self, question: str, subject: str | None = None) -> list[Passage]: ...
+    def search(
+        self, question: str, subject: str | None = None, topic_id: int | None = None
+    ) -> list[Passage]: ...
 
 
 class Reranker(Protocol):
@@ -76,7 +79,9 @@ class HybridRetriever:
         self.reranker = reranker
         self.embedding_lock = Lock()
 
-    def search(self, question: str, subject: str | None = None) -> list[Passage]:
+    def search(
+        self, question: str, subject: str | None = None, topic_id: int | None = None
+    ) -> list[Passage]:
         started = perf_counter()
         offsets = self.embedder.offsets(question)
         boundaries = grapheme_boundaries(question)
@@ -112,6 +117,21 @@ class HybridRetriever:
         if subject:
             base = base.where(Subject.slug == subject)
         with self.engine.connect() as connection:
+            if topic_id:
+                chapters = topic_chapters(connection, topic_id)
+                if not chapters:
+                    return []
+                base = base.where(
+                    or_(
+                        *(
+                            and_(
+                                TextbookChunk.document_id == document,
+                                TextbookChunk.chapter == chapter,
+                            )
+                            for document, chapter in chapters
+                        )
+                    )
+                )
             distance = TextbookChunk.embedding.cosine_distance(vector)
             dense_query = (
                 base.where(

@@ -143,8 +143,16 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .exam-feedback li + li { margin-top: 8px; }
 .exam-feedback blockquote { border-left: 3px solid var(--accent); margin: 6px 0; padding: 5px 10px; background: #edf7f5; }
 .model-answer { white-space: pre-wrap; line-height: 1.65; }
+.progress-layout { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 20px; }
+.progress-layout h3 { margin: 0 0 9px; font-weight: 670; }
+.progress-layout li { display: grid; gap: 5px; padding: 8px 0; border-bottom: 1px solid var(--border); }
+.progress-layout meter { width: 100%; accent-color: var(--accent); }
+.progress-layout small { color: var(--muted); }
+.study-history { margin-top: 16px; }
+.study-history summary { font-weight: 650; cursor: pointer; }
+.study-history div { margin-top: 10px; padding-top: 8px; border-top: 1px solid var(--border); }
 
 @media (max-width: 680px) {
-  .auth-layout, .study-layout, .quiz-layout, .exam-fields { grid-template-columns: 1fr; }
+  .auth-layout, .study-layout, .quiz-layout, .exam-fields, .progress-layout { grid-template-columns: 1fr; }
   .study-cover { min-height: auto; }
 }

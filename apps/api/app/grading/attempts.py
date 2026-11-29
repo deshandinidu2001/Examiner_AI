@@ -9,6 +9,7 @@ from app.exam.engine import lock_exam
 from app.grading.essay import Criterion, EssayGrader, GradingUnavailable
 from app.models import Attempt, Grade, RubricPoint, Subject
 from app.schemas.exam import ExamResult
+from app.services.progress import record_topic
 
 LOCK_NAMESPACE = 417215
 
@@ -22,6 +23,7 @@ class EssayInput:
     subject: str
     rubric: tuple[Criterion, ...]
     model_answer: str | None
+    topic_id: int | None
 
 
 def pending_inputs(stored: Session, session_id: int, user_id: int) -> list[EssayInput]:
@@ -54,6 +56,7 @@ def pending_inputs(stored: Session, session_id: int, user_id: int) -> list[Essay
                 slug or "",
                 points,
                 question.model_answer,
+                question.topic_id,
             )
         )
     return inputs
@@ -98,6 +101,7 @@ def grade_attempt(
                         )
                     )
                     attempt.earned_marks += grade.awarded
+                    record_topic(stored, user_id, item.topic_id, grade.awarded, grade.possible)
                 stored.flush()
                 return exam.result()
         finally:

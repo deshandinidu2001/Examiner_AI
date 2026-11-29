@@ -11,6 +11,7 @@ from app.routers.auth import router as auth_router
 from app.routers.exam import router as exam_router
 from app.routers.grading import router as grading_router
 from app.routers.practice import router as practice_router
+from app.routers.progress import router as progress_router
 from app.routers.study import router as study_router
 
 
@@ -31,6 +32,7 @@ app.include_router(auth_router)
 app.include_router(exam_router)
 app.include_router(grading_router)
 app.include_router(practice_router)
+app.include_router(progress_router)
 app.include_router(study_router)
 
 
