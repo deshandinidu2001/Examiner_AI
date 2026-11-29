@@ -1,4 +1,3 @@
-import logging
 from collections import Counter
 from collections.abc import Sequence
 from dataclasses import dataclass, replace
@@ -10,12 +9,12 @@ from typing import Protocol
 import regex
 from sqlalchemy import Engine, and_, func, or_, select
 
+from app.core.telemetry import completed
 from app.ingest.bge_m3 import TextEmbedder
 from app.ingest.textbook_chunks import grapheme_boundaries, grapheme_floor
 from app.models import Document, Subject, TextbookChunk
 from app.retrieval.topics import topic_chapters
 
-LOGGER = logging.getLogger("uvicorn.error")
 WORD = regex.compile(r"[\p{L}\p{M}\p{N}\u200D]{2,}")
 
 
@@ -43,13 +42,7 @@ class Reranker(Protocol):
 
 
 def stage(name: str, started: float) -> None:
-    elapsed = round((perf_counter() - started) * 1000, 2)
-    LOGGER.info(
-        "study.stage stage=%s latency_ms=%.2f",
-        name,
-        elapsed,
-        extra={"stage": name, "latency_ms": elapsed},
-    )
+    completed(f"study.{name}", started)
 
 
 def word_query(question: str) -> str:

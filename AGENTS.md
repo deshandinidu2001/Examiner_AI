@@ -50,6 +50,7 @@ Step 0 used file names, sizes, and extensions. Classification below follows name
 - Study requests use injection checks, a school-scope classifier, and a groundedness check before streaming. Redis keeps account-scoped recent turns and a rolling summary for query rewriting. PostgreSQL accumulates topic scores from graded attempts for the progress dashboard.
 - LangGraph routes tutor requests to five scoped tools. The graph limits tool calls, reuses existing services, and streams tool events with findings and citations. [Tutor graph](docs/tutor-graph.md)
 - CI compares synthetic retrieval, grading, and guardrail metrics by language. A manual workflow runs Ragas on the original fixtures with provider credentials.
+- Study, tutor, generation, and grading requests use a shared Redis model gateway. OpenTelemetry spans and JSON latency samples cover retrieval and model stages. Ollama token counts and configured estimated cost are stored in PostgreSQL. [Observability](docs/observability.md)
 - Planned API packages under `apps/api/app/` are `core`, `db`, `models`, `schemas`, `routers`, `services`, `ingest`, `retrieval`, `grading`, `exam`, `agent`, `guardrails`, `voice`, and `llm`.
 - `scripts/` holds tooling. `evals/datasets/`, `evals/reports/`, `experiments/finetune/`, and `sample_data/` reserve space for evaluation, experiments, and original demo materials. `docs/` holds repository and design documentation. `.github/workflows/` holds CI.
 
@@ -214,3 +215,4 @@ Run from the repository root in PowerShell. Start the API and web app in separat
 | 14 | feat(safety): guardrails, multi-turn memory, progress | 2026-11-29 | Added bilingual safety fixtures, authenticated conversation rewriting, and a cumulative topic progress dashboard. |
 | 15 | feat(agent): LangGraph tutor agent | 2026-11-29 | Added streaming tutor routing, scoped tools, weak-topic practice, and scripted graph tests. |
 | 16 | feat(evals): eval harness and CI regression gate | 2026-11-29 | Added language-split synthetic scores, an offline baseline gate, and manual Ragas and human grading comparisons. |
+| 17 | feat(observability): tracing, cost logs, LLM gateway | 2026-11-29 | Added spans, stage latency reports, model usage persistence, and Redis throttling and scope caching. |

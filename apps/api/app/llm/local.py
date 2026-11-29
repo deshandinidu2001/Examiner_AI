@@ -1,10 +1,12 @@
 import json
+from contextvars import ContextVar
 from http.client import HTTPConnection, HTTPException
 from typing import TypeVar
 
 from pydantic import BaseModel, ValidationError
 
 Response = TypeVar("Response", bound=BaseModel)
+token_usage: ContextVar[tuple[int, int] | None] = ContextVar("token_usage", default=None)
 
 
 class LocalModelError(Exception):
@@ -12,8 +14,10 @@ class LocalModelError(Exception):
 
 
 class LocalStructuredLLM:
-    def __init__(self, model: str) -> None:
+    def __init__(self, model: str, host: str = "127.0.0.1", port: int = 11434) -> None:
         self.model = model
+        self.host = host
+        self.port = port
 
     def request(
         self, system: str, text: str, schema: type[Response], *, max_output: int
@@ -29,7 +33,7 @@ class LocalStructuredLLM:
                 {"role": "user", "content": text},
             ],
         }
-        connection = HTTPConnection("127.0.0.1", 11434, timeout=90)
+        connection = HTTPConnection(self.host, self.port, timeout=90)
         try:
             connection.request(
                 "POST", "/api/chat", json.dumps(payload), {"Content-Type": "application/json"}
@@ -38,6 +42,11 @@ class LocalStructuredLLM:
             if response.status != 200:
                 raise LocalModelError(f"Local Ollama returned HTTP {response.status}.")
             answer = json.loads(response.read(1_000_000))
+            if not isinstance(answer, dict):
+                return None
+            tokens = answer.get("prompt_eval_count"), answer.get("eval_count")
+            if all(type(count) is int and count >= 0 for count in tokens):
+                token_usage.set(tokens)
         except (OSError, HTTPException, ValueError) as exc:
             raise LocalModelError("Could not read a response from local Ollama.") from exc
         finally:

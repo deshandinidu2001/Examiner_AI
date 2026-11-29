@@ -12,7 +12,8 @@ from app.grading.essay import EssayGrader, GradingUnavailable, Location
 from app.grading.handwriting import MAX_BYTES, ImageRejected, Transcription, transcribe
 from app.ingest.bge_m3 import EmbeddingError
 from app.ingest.ocr import OcrEngine, OcrError, Tesseract
-from app.llm.local import LocalModelError, LocalStructuredLLM
+from app.llm.gateway import gateway, llm_actor
+from app.llm.local import LocalModelError
 from app.routers.exam import Actor, Clock, Store
 from app.routers.study import StudySettings, study_service
 from app.schemas.exam import ExamResult
@@ -44,7 +45,7 @@ class StudyLocator:
 @cache
 def grading_service() -> EssayGrader:
     settings = StudySettings()
-    return EssayGrader(LocalStructuredLLM(settings.study_ollama_model), StudyLocator())
+    return EssayGrader(gateway(settings.study_ollama_model), StudyLocator())
 
 
 @cache
@@ -63,7 +64,8 @@ def grade_submission(
     service: Annotated[EssayGrader, Depends(grading_service)],
 ) -> ExamResult:
     try:
-        return grade_attempt(engine, session_id, actor.id, service)
+        with llm_actor(actor.id):
+            return grade_attempt(engine, session_id, actor.id, service)
     except (GradingUnavailable, LocalModelError, OSError) as exc:
         raise HTTPException(503, "Essay grading is unavailable. Try again.") from exc
 

@@ -12,10 +12,12 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import create_engine
 from sqlalchemy.exc import SQLAlchemyError
 
+from app.core.telemetry import timed
 from app.db.config import DatabaseSettings
 from app.guardrails.policy import StudyPolicy
 from app.ingest.bge_m3 import BgeM3, EmbeddingError
-from app.llm.local import LocalModelError, LocalStructuredLLM
+from app.llm.gateway import gateway, llm_actor
+from app.llm.local import LocalModelError
 from app.models import User
 from app.retrieval.rerank import BgeReranker
 from app.retrieval.search import HybridRetriever
@@ -50,7 +52,7 @@ def study_service() -> StudyService:
     retriever = HybridRetriever(
         create_engine(database.url(), hide_parameters=True), embedder, reranker
     )
-    model = LocalStructuredLLM(options.study_ollama_model)
+    model = gateway(options.study_ollama_model)
     return StudyService(retriever, model, options.study_minimum_relevance, StudyPolicy(model))
 
 
@@ -74,7 +76,8 @@ def study_events(
             stored = memory.read(user_id, identifier)
             if stored.turns or stored.summary:
                 history = stored.model_dump()
-        result = service.answer(request, history)
+        with llm_actor(user_id), timed("study.answer"):
+            result = service.answer(request, history)
         if memory and identifier and user_id is not None and not result.refused:
             memory.append(user_id, identifier, request.question, result.answer)
     except (SQLAlchemyError, EmbeddingError, LocalModelError, OSError, ValueError, RuntimeError):

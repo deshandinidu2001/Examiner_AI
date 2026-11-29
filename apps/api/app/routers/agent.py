@@ -12,6 +12,7 @@ from app.agent.tutor import Tutor, TutorRequest
 from app.grading.essay import GradingUnavailable
 from app.ingest.bge_m3 import EmbeddingError
 from app.ingest.page_text import score_text
+from app.llm.gateway import llm_actor
 from app.llm.local import LocalModelError
 from app.llm.provider import StructuredLLM
 from app.models import User
@@ -24,7 +25,7 @@ from app.services.practice import DraftRejected
 router = APIRouter()
 
 
-def events(tutor: Tutor, request: TutorRequest) -> Iterator[str]:
+def events(tutor: Tutor, request: TutorRequest, user_id: int | None = None) -> Iterator[str]:
     yield event("status", {"state": "planning"})
     state = None
     count = 0
@@ -32,7 +33,13 @@ def events(tutor: Tutor, request: TutorRequest) -> Iterator[str]:
         "si" if score_text(request.question, "embedded").language == "si" else "en"
     )
     try:
-        for state in tutor.updates(request):
+        updates = iter(tutor.updates(request))
+        while True:
+            with llm_actor(user_id):
+                update = next(updates, None)
+            if update is None:
+                break
+            state = update
             if len(state["seen"]) > count:
                 count = len(state["seen"])
                 yield event("tool", {"name": state["seen"][-1]})
@@ -74,7 +81,7 @@ def chat(
     model: Annotated[StructuredLLM, Depends(generator)],
 ) -> StreamingResponse:
     return StreamingResponse(
-        events(Tutor(model, TutoringTools(engine, user.id, model)), request),
+        events(Tutor(model, TutoringTools(engine, user.id, model)), request, user.id),
         media_type="text/event-stream",
         headers={"Cache-Control": "no-store", "X-Accel-Buffering": "no"},
     )
