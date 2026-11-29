@@ -54,8 +54,28 @@ export type ExamResult = {
     time_spent: number;
     selected_option_id: number | null;
     correct_option_id: number | null;
+    feedback?: { essay?: EssayFeedback };
   }[];
   topics: { topic_id: number; awarded: string; possible: string }[];
+};
+
+export type TextbookReference = {
+  document_id: number;
+  book: string;
+  pdf_page: number;
+  printed_page?: string | null;
+};
+
+type EssayFeedback = {
+  model_answer: string;
+  points: {
+    position: number;
+    text: string;
+    awarded: string;
+    possible: string;
+    evidence: string | null;
+    location: TextbookReference | null;
+  }[];
 };
 
 export async function examRequest<T>(path: string, method = "GET", data?: object): Promise<T> {

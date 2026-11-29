@@ -10,9 +10,11 @@ from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session
 
 from app.exam.engine import timer_settings
+from app.grading.essay import EssayGrader
 from app.main import app
 from app.models import Document, McqOption, Paper, Question, RubricPoint, Subject, Topic, User
 from app.routers.exam import scheduler, utc_now
+from app.routers.grading import grading_service
 from app.schemas.exam import Setup
 from app.services.auth import auth_engine, current_user
 
@@ -217,3 +219,44 @@ def test_full_paper_uses_mcqs_before_essays(exam_context) -> None:
     assert exam.status_code == 201
     assert [item["type"] for item in exam.json()["questions"]] == ["mcq", "mcq", "mcq", "essay"]
     assert exam.json()["deadline_at"] == "2026-10-01T00:20:00Z"
+
+
+@pytest.mark.integration
+def test_evidence_feedback_is_saved_once_for_a_submitted_essay(exam_context) -> None:
+    client, papers, _ = exam_context
+    text = "ශ්‍රී ලංකාවේ වැසි ජලය බඳුනක රැස් කරයි."
+
+    class FakeLLM:
+        def request(self, system, prompt, schema, *, max_output):
+            return schema.model_validate(
+                {"points": [{"position": 1, "met": True, "evidence": "වැසි ජලය බඳුනක රැස් කරයි"}]}
+            )
+
+    app.dependency_overrides[grading_service] = lambda: EssayGrader(FakeLLM())
+    try:
+        record = client.post(
+            "/sessions",
+            json={
+                "paper_id": papers["essay"],
+                "mode": "essay",
+                "question_count": 1,
+            },
+        ).json()
+        path = f"/sessions/{record['id']}"
+        response = client.put(
+            f"{path}/answers/{record['questions'][0]['id']}",
+            json={
+                "answer_text": text,
+            },
+        )
+        assert response.status_code == 200
+        assert client.post(f"{path}/submit").json()["pending"]
+        scored = client.post(f"{path}/grade")
+        assert scored.status_code == 200
+        document = scored.json()
+        assert document["earned_marks"] == "1.00" and not document["pending"]
+        point = document["questions"][0]["feedback"]["essay"]["points"][0]
+        assert point["evidence"] in text
+        assert client.post(f"{path}/grade").json() == document
+    finally:
+        del app.dependency_overrides[grading_service]

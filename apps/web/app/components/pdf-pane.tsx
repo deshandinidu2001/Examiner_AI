@@ -2,14 +2,15 @@
 
 import { useEffect, useState } from "react";
 import { Document, Page, pdfjs } from "react-pdf";
-import { api, type Citation } from "../lib/api";
+import { api } from "../lib/api";
+import type { TextbookReference } from "../lib/exam";
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL(
   "pdfjs-dist/build/pdf.worker.min.mjs",
   import.meta.url,
 ).toString();
 
-export function PdfPane({ citation, language }: { citation: Citation; language: "en" | "si" }) {
+export function PdfPane({ citation, language }: { citation: TextbookReference; language: "en" | "si" }) {
   const [file, setFile] = useState<string>();
   const [failed, setFailed] = useState(false);
   const [width, setWidth] = useState(400);

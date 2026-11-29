@@ -7,6 +7,7 @@ import {
   type AccountSession, type Citation, type Language, type Subject,
 } from "../lib/api";
 import { ExamDesk } from "./exam-desk";
+import type { TextbookReference } from "../lib/exam";
 
 const PdfPane = dynamic(() => import("./pdf-pane").then(({ PdfPane }) => PdfPane), { ssr: false });
 
@@ -49,7 +50,7 @@ export function Workspace() {
   const [question, setQuestion] = useState("");
   const [answer, setAnswer] = useState("");
   const [citations, setCitations] = useState<Citation[]>([]);
-  const [source, setSource] = useState<Citation>();
+  const [source, setSource] = useState<TextbookReference>();
   const [create, setCreate] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
@@ -244,7 +245,7 @@ export function Workspace() {
         </div>
         </div>
         <div hidden={section !== "practice"}>
-          <ExamDesk accountId={account.id} language={language} subjects={subjects} />
+          <ExamDesk accountId={account.id} language={language} subjects={subjects} onSource={setSource} />
         </div>
         </>
       )}
@@ -255,7 +256,7 @@ export function Workspace() {
             <button type="button" className="secondary" onClick={() => setSource(undefined)}>{t.close}</button>
           </div>
           <div className="pdf-scroll">
-            <PdfPane key={source.chunk_id} citation={source} language={language} />
+            <PdfPane key={`${source.document_id}/${source.pdf_page}`} citation={source} language={language} />
           </div>
         </section>
       )}

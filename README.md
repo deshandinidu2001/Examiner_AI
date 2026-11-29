@@ -165,7 +165,7 @@ Start PostgreSQL and Redis with Compose. Apply the migrations, then run the API 
 
 Authenticated clients can list eligible papers at `GET /exam/papers` and create a session at `POST /sessions`. Set the paper or practice subject, question count, and timer options when creating the session. `GET /sessions/{id}` restores the recorded answers and deadlines. Saves go to `PUT /sessions/{id}/answers/{qid}`. The `advance`, `submit`, and `result` endpoints control navigation and results.
 
-The total timer allows free navigation. Per-question mode can lock and advance or warn and leave navigation available. The server accepts answer saves within a five-second total grace and a two-second grace for lock-mode questions. A scheduled worker submits expired sessions. Results show MCQ marks, question time, and topic scores. Essay grades are pending until the essay grader is connected.
+The total timer allows free navigation. Per-question mode can lock and advance or warn and leave navigation available. The server accepts answer saves within a five-second total grace and a two-second grace for lock-mode questions. A scheduled worker submits expired sessions. Results show marks, question time, and topic scores.
 
 Open **Timed practice** in the web app. Select a paper or topic, review the timer summary, and start the session. MCQ selections and flags save immediately. Essay drafts save every 12 seconds and before moving or submitting. Refreshing the page resumes the stored session.
 
@@ -175,6 +175,12 @@ npm.cmd --prefix apps/web run test:e2e
 ```
 
 The browser smoke uses original questions and a deterministic API fixture. PostgreSQL integration tests exercise the live server-side clocks and saved response logic.
+
+## Grade essay answers
+
+Start the local Ollama model and install Tesseract with `sin` and `eng`. Upload a PNG or JPEG under 8 MB from the essay editor. Review the transcribed text and edit it before submission. The original image is handled for this request, and the editor saves the resulting text as the answer.
+
+On submission, the UI requests `POST /sessions/{id}/grade` for essays. The results show points earned, missed points, supporting quotes, and a rubric-based reference answer. A missed point can open a textbook page when retrieval supports it. The endpoint can be retried from results. To record human marks for evaluation, copy the CSV header to an ignored file under `data/`. [Human marking template](evals/datasets/grading_human.csv)
 
 ## Checks
 

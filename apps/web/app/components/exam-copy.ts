@@ -16,6 +16,9 @@ export const examCopy = {
     next: "Next question", submit: "Submit practice", answer: "Your essay answer",
     words: "words", suggested: "Suggested time", result: "Practice results",
     pending: "Essay grading is pending.", earned: "Marks", duration: "Time spent",
+    grade: "Grade essay", grading: "Grading essay…", failedGrade: "Essay grading failed. Try again.",
+    handwritten: "Upload a handwritten answer", reading: "Reading handwriting…",
+    ocrError: "Use a readable PNG or JPEG under 8 MB.", reference: "Model answer", page: "Page",
     again: "Start another exam", confidence: "Topic scores",
   },
   si: {
@@ -36,6 +39,11 @@ export const examCopy = {
     previous: "පෙර ප්‍රශ්නය", next: "ඊළඟ ප්‍රශ්නය", submit: "පුහුණුව භාර දෙන්න",
     answer: "ඔබේ රචනා පිළිතුර", words: "වචන", suggested: "නිර්දේශිත කාලය",
     result: "පුහුණු ප්‍රතිඵල", pending: "රචනා ඇගයීම ඉතිරිව ඇත.", earned: "ලකුණු",
+    grade: "රචනාව ඇගයීමට", grading: "රචනාව ඇගයෙමින්…",
+    failedGrade: "රචනාව ඇගයීමට නොහැක. නැවත උත්සාහ කරන්න.",
+    handwritten: "අතින් ලියූ පිළිතුරක් එක් කරන්න", reading: "අත්අකුරු කියවමින්…",
+    ocrError: "මෙගාබයිට් 8ට අඩු පැහැදිලි PNG හෝ JPEG රූපයක් භාවිත කරන්න.",
+    reference: "ආදර්ශ පිළිතුර", page: "පිටුව",
     duration: "වැය කළ කාලය", again: "තවත් පරීක්ෂණයක් අරඹන්න", confidence: "මාතෘකා ලකුණු",
   },
 };

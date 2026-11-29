@@ -138,6 +138,11 @@ button:focus-visible, input:focus-visible, select:focus-visible, textarea:focus-
 .exam-table th, .exam-table td { padding: 8px 6px; border-bottom: 1px solid var(--border); }
 .exam-topics { margin: 14px 0; }
 .exam-topics h3 { font-weight: 700; }
+.exam-feedback { border-top: 1px solid var(--border); margin-top: 15px; padding-top: 14px; }
+.exam-feedback h3, .exam-feedback h4 { font-weight: 670; margin: 8px 0; }
+.exam-feedback li + li { margin-top: 8px; }
+.exam-feedback blockquote { border-left: 3px solid var(--accent); margin: 6px 0; padding: 5px 10px; background: #edf7f5; }
+.model-answer { white-space: pre-wrap; line-height: 1.65; }
 
 @media (max-width: 680px) {
   .auth-layout, .study-layout, .quiz-layout, .exam-fields { grid-template-columns: 1fr; }

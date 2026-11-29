@@ -45,6 +45,7 @@ Step 0 used file names, sizes, and extensions. Classification below follows name
 - The exam API stores total and per-question deadlines, navigation, flags, and autosaved responses in PostgreSQL. Session changes use a row lock. Redis and ARQ schedule expiry and sweep overdue exams. Submission creates an attempt and grades MCQs against the answer key.
 - The web shell forwards same-origin requests through Next.js. The API verifies short-lived JWTs, rotates opaque refresh cookies, checks administrator roles, and counts study requests per UTC day. Textbook PDF downloads require an authenticated account.
 - The Practice tab displays paper setup, a question palette, server-backed countdowns, the Sinhala essay editor, and results. Session IDs restore the exam after refresh. The editor autosaves every 12 seconds and before navigation or submission.
+- Essay grading uses structured judgments from local Ollama. It verifies literal answer evidence and saves rubric marks once per submitted response. Missed points can receive a textbook locator. The editor can populate an editable draft from a PNG or JPEG using Tesseract.
 - Planned API packages under `apps/api/app/` are `core`, `db`, `models`, `schemas`, `routers`, `services`, `ingest`, `retrieval`, `grading`, `exam`, `agent`, `guardrails`, `voice`, and `llm`.
 - `scripts/` holds tooling. `evals/datasets/`, `evals/reports/`, `experiments/finetune/`, and `sample_data/` reserve space for evaluation, experiments, and original demo materials. `docs/` holds repository and design documentation. `.github/workflows/` holds CI.
 
@@ -87,6 +88,7 @@ Run from the repository root in PowerShell. Start the API and web app in separat
 | Build the web app | `$env:NEXT_TELEMETRY_DISABLED = '1'`, then `npm.cmd --prefix apps/web run build` |
 | Run the worker | `.\.venv\Scripts\arq.exe app.exam.worker.WorkerSettings` |
 | Run browser smoke tests | `npm.cmd --prefix apps/web run test:e2e` after installing Playwright Chromium |
+| Grade a submitted essay | `POST /sessions/{id}/grade` or use the Practice results screen. See [essay grading](README.md#grade-essay-answers). |
 | Run evaluation | `.\.venv\Scripts\python.exe -X utf8 -m evals.smoke`. Full harness planned for step 16. |
 | Query the study API | Send `POST /ask` with `question`, optional `subject`, and optional `language`. See [setup](README.md#ask-a-textbook-question). |
 | Configure local accounts | Set `AUTH_JWT_SECRET` in the ignored `.env`, apply Alembic head, and open the web app. See [account setup](README.md#configure-accounts). |
@@ -132,6 +134,7 @@ Run from the repository root in PowerShell. Start the API and web app in separat
 | K1 | Login and registration, JWT access, rotating refresh, roles, study quota, and bilingual citation viewer | done | 9 |
 | D1 | Server timers, session resume, answer and flag persistence, expiry jobs, and keyed MCQ results | done | 10 |
 | D2 | Bilingual practice setup, MCQ palette, essay entry and autosave, and results on the web | done | 11 |
+| E1 | Evidence-checked essays, stored rubric scores, textbook locators, and image upload OCR | done | 12 |
 
 ## Decisions
 
@@ -163,6 +166,7 @@ Run from the repository root in PowerShell. Start the API and web app in separat
 | 2026-11-29 | Keep access tokens in browser memory and store only refresh-token digests in PostgreSQL | A same-origin HttpOnly cookie restores sessions. Only authenticated requests can access private textbook PDFs. |
 | 2026-11-29 | Enforce deadline grace on the server and persist lock-mode transitions under the session row lock | Reconnecting clients recover the correct position. Retries and the expiry worker share one submission path. |
 | 2026-11-29 | Render countdowns from API timestamps plus a monotonic browser clock | Browser display remains accurate across rerenders and refresh. Local storage keeps the session ID and view selection. |
+| 2026-11-29 | Award rubric credit only for a copied substring and use the reviewed rubric to build model answers | Prevents fabricated evidence and bounds marks. Locator results require retrieval relevance and can be absent. |
 
 ## Known issues and limits
 
@@ -175,7 +179,7 @@ Run from the repository root in PowerShell. Start the API and web app in separat
 - Essay scans contain tables and alternative-answer allocations that require source review. Topic confidence is a classification heuristic. [History essay review](docs/parse-review-essay-history.md) · [Science essay review](docs/parse-review-essay-science.md)
 - The Q&A smoke fixture checks citation behavior with fake models. Cross-language retrieval accuracy, answer faithfulness, and latency on real textbooks await measured evaluation.
 - One local English Science question produced a quote-checked citation in 103 seconds with the CPU reranker. A latency distribution and Sinhala quality measurements await the evaluation harness.
-- Exam selection uses keyed MCQs and essay parts with a stored rubric. Several local papers supply subsets. Essay grades remain pending until the grading integration in step 12.
+- Exam selection uses keyed MCQs and essay parts with a stored rubric. Several local papers supply subsets. Sinhala handwriting accuracy and human agreement await labelled samples.
 - Project quality, latency, and grading metrics await the corresponding evaluation scripts and real runs.
 - The original commit retains raw PDFs. See the [data policy](docs/data-policy.md) before making the repository public.
 
@@ -194,3 +198,4 @@ Run from the repository root in PowerShell. Start the API and web app in separat
 | 9 | feat(auth): JWT auth, roles, usage limits, web shell | 2026-11-29 | Added accounts, refresh rotation, daily quota, and a responsive bilingual study workspace with textbook citation viewing. |
 | 10 | feat(exam): timed session engine and MCQ grading | 2026-11-29 | Added server-owned timer modes, Redis expiry jobs, session saves and navigation, and quiz results with time and topic scores. |
 | 11 | feat(web): paper setup, MCQ quiz, essay writing, results UI | 2026-11-29 | Added responsive timed practice, a question palette, periodic essay saves, resume, results, and two Playwright smoke cases. |
+| 12 | feat(grading): essay grader, textbook locator, handwritten answers | 2026-11-29 | Added evidence-checked rubric grading, saved feedback, cited missed points, and editable handwriting transcription. |

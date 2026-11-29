@@ -1,8 +1,8 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { Language, Subject } from "../lib/api";
-import { examRequest, timerLabel, type ExamResult, type ExamView, type Paper, type QuizItem } from "../lib/exam";
+import { api, type Language, type Subject } from "../lib/api";
+import { examRequest, timerLabel, type ExamResult, type ExamView, type Paper, type QuizItem, type TextbookReference } from "../lib/exam";
 import { examCopy, type ExamCopy } from "./exam-copy";
 import { PaperSetup } from "./paper-setup";
 
@@ -24,7 +24,15 @@ function TimerBox({ title, seconds }: { title: string; seconds: number }) {
   );
 }
 
-function Results({ result, copy: t, reset }: { result: ExamResult; copy: ExamCopy; reset: () => void }) {
+function Results({ result, copy: t, busy, failed, grade, reset, onSource }: {
+  result: ExamResult;
+  copy: ExamCopy;
+  busy: boolean;
+  failed: boolean;
+  grade: () => void;
+  reset: () => void;
+  onSource: (source: TextbookReference) => void;
+}) {
   return (
     <section className="panel">
       <h2>{t.result}</h2>
@@ -48,15 +56,36 @@ function Results({ result, copy: t, reset }: { result: ExamResult; copy: ExamCop
           {topic.topic_id} · {Number(topic.awarded)} / {Number(topic.possible)}
         </li>)}</ul>
       </section>}
-      <button className="primary" type="button" onClick={reset}>{t.again}</button>
+      {result.questions.map((question) => {
+        const essay = question.feedback?.essay;
+        return essay && <section key={question.position} className="exam-feedback">
+          <h3>{t.goto} {question.position}</h3>
+          <ul>{essay.points.map((point) => (
+            <li key={point.position}>
+              <strong>{Number(point.awarded)} / {Number(point.possible)}</strong> {point.text}
+              {point.evidence && <blockquote>{point.evidence}</blockquote>}
+              {point.location && <button className="secondary" type="button" onClick={() => {
+                if (point.location) onSource(point.location);
+              }}>{point.location.book} ({t.page} {point.location.printed_page || point.location.pdf_page})</button>}
+            </li>
+          ))}</ul>
+          <h4>{t.reference}</h4><p className="model-answer">{essay.model_answer}</p>
+        </section>;
+      })}
+      {failed && <p role="alert" className="error">{t.failedGrade}</p>}
+      <div className="quiz-actions">
+        {result.pending && <button className="primary" type="button" disabled={busy} onClick={grade}>{busy ? t.grading : t.grade}</button>}
+        <button className="secondary" type="button" disabled={busy} onClick={reset}>{t.again}</button>
+      </div>
     </section>
   );
 }
 
-export function ExamDesk({ accountId, language, subjects }: {
+export function ExamDesk({ accountId, language, subjects, onSource }: {
   accountId: number;
   language: Language;
   subjects: Subject[];
+  onSource: (source: TextbookReference) => void;
 }) {
   const t = examCopy[language];
   const storageKey = `examiner.session.${accountId}`;
@@ -69,6 +98,8 @@ export function ExamDesk({ accountId, language, subjects }: {
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<"saving" | "saved" | "error">();
   const [error, setError] = useState(false);
+  const [reading, setReading] = useState(false);
+  const [ocrError, setOcrError] = useState(false);
   const pending = useRef<Record<number, string>>({});
   const mutating = useRef(false);
   const lastPoll = useRef(0);
@@ -113,7 +144,7 @@ export function ExamDesk({ accountId, language, subjects }: {
   }, [adopt]);
 
   useEffect(() => {
-    if (!exam || exam.status !== "active" || !current || current.type === "mcq") return;
+    if (result || !exam || exam.status !== "active" || !current || current.type === "mcq") return;
     const timer = window.setInterval(() => {
       if (mutating.current || pending.current[current.id] === undefined) return;
       mutating.current = true;
@@ -124,10 +155,10 @@ export function ExamDesk({ accountId, language, subjects }: {
         .finally(() => { mutating.current = false; });
     }, 12000);
     return () => clearInterval(timer);
-  }, [current, exam, saveDraft]);
+  }, [current, exam, result, saveDraft]);
 
   useEffect(() => {
-    if (!snapshot || snapshot.exam.status !== "active") return;
+    if (result || !snapshot || snapshot.exam.status !== "active") return;
     const timer = window.setInterval(() => {
       const currentTime = timeAt(snapshot);
       setNow(currentTime);
@@ -155,7 +186,7 @@ export function ExamDesk({ accountId, language, subjects }: {
       }
     }, 300);
     return () => clearInterval(timer);
-  }, [adopt, current, snapshot, saveDraft]);
+  }, [adopt, current, snapshot, result, saveDraft]);
 
   async function run(action: () => Promise<void>) {
     if (mutating.current) return;
@@ -189,7 +220,10 @@ export function ExamDesk({ accountId, language, subjects }: {
     pending.current = {};
   }
 
-  if (result) return <Results result={result} copy={t} reset={reset} />;
+  if (result) return <Results result={result} copy={t} busy={busy} failed={error} reset={reset} onSource={onSource}
+    grade={() => { if (exam) void run(async () => {
+      setResult(await examRequest<ExamResult>(`/sessions/${exam.id}/grade`, "POST"));
+    }); }} />;
   if (!exam || !current) return (
     <>
       <PaperSetup language={language} subjects={subjects} papers={papers} copy={t} disabled={busy} onStart={start} />
@@ -235,7 +269,33 @@ export function ExamDesk({ accountId, language, subjects }: {
     if (!exam || !current) return;
     void run(async () => {
       await saveDraft(exam.id, current);
-      setResult(await examRequest<ExamResult>(`${path}/submit`, "POST"));
+      const initial = await examRequest<ExamResult>(`${path}/submit`, "POST");
+      setResult(initial);
+      if (initial.pending) setResult(await examRequest<ExamResult>(`${path}/grade`, "POST"));
+    });
+  }
+
+  function addPhoto(file: File) {
+    if (!current || mutating.current) return;
+    const questionId = current.id;
+    setOcrError(false);
+    void run(async () => {
+      setReading(true);
+      try {
+        if (file.size > 8 * 1024 * 1024) throw new Error();
+        const form = new FormData();
+        form.set("image", file);
+        const response = await api(`${path}/answers/${questionId}/handwriting`, { body: form, method: "POST" });
+        if (!response.ok) throw new Error();
+        const result = await response.json() as { text: string };
+        pending.current[questionId] = result.text;
+        setTexts((values) => ({ ...values, [questionId]: result.text }));
+        setStatus(undefined);
+      } catch {
+        setOcrError(true);
+      } finally {
+        setReading(false);
+      }
     });
   }
 
@@ -264,7 +324,7 @@ export function ExamDesk({ accountId, language, subjects }: {
         ) : (
           <div className="stack">
             <label>{t.answer}
-              <textarea rows={9} maxLength={24000} disabled={closed || current.locked} value={answer}
+              <textarea rows={9} maxLength={24000} disabled={closed || current.locked || reading} value={answer}
                 onChange={(event) => {
                   const text = event.target.value.normalize("NFC");
                   pending.current[current.id] = text;
@@ -273,6 +333,14 @@ export function ExamDesk({ accountId, language, subjects }: {
                 }} />
             </label>
             <p className="muted">{words} {t.words} · {t.suggested} {timerLabel(suggestion)}</p>
+            <label>{t.handwritten}<input type="file" accept="image/png,image/jpeg"
+              disabled={closed || current.locked || unavailable} onChange={(event) => {
+                const file = event.target.files?.[0];
+                if (file) addPhoto(file);
+                event.target.value = "";
+              }} /></label>
+            {reading && <p role="status" className="muted">{t.reading}</p>}
+            {ocrError && <p role="alert" className="error">{t.ocrError}</p>}
           </div>
         )}
         {status && <p className={status === "error" ? "error" : "muted"} role="status">

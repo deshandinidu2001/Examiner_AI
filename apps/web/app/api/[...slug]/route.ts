@@ -4,9 +4,39 @@ type Context = { params: Promise<{ slug: string[] }> };
 
 const routes = {
   GET: /^\/(?:auth\/me|subjects|documents\/\d+\/pdf|admin\/documents|exam\/(?:papers|topics)|sessions\/\d+(?:\/result)?)$/,
-  POST: /^\/(?:auth\/(?:register|login|refresh|logout)|ask|sessions(?:\/\d+\/(?:advance|submit))?)$/,
+  POST: /^\/(?:auth\/(?:register|login|refresh|logout)|ask|sessions(?:\/\d+\/(?:advance|submit|grade|answers\/\d+\/handwriting))?)$/,
   PUT: /^\/sessions\/\d+\/answers\/\d+$/,
 };
+
+const bodyLimit = 9 * 1024 * 1024;
+
+async function limitedBody(body: ReadableStream<Uint8Array> | null): Promise<ArrayBuffer | null> {
+  if (!body) return new ArrayBuffer(0);
+  const reader = body.getReader();
+  const parts: Uint8Array[] = [];
+  let size = 0;
+  try {
+    while (true) {
+      const { value, done } = await reader.read();
+      if (done) break;
+      size += value.byteLength;
+      if (size > bodyLimit) {
+        await reader.cancel().catch(() => undefined);
+        return null;
+      }
+      parts.push(value);
+    }
+  } finally {
+    reader.releaseLock();
+  }
+  const result = new Uint8Array(size);
+  let offset = 0;
+  for (const part of parts) {
+    result.set(part, offset);
+    offset += part.byteLength;
+  }
+  return result.buffer;
+}
 
 async function proxy(request: NextRequest, context: Context) {
   const { slug } = await context.params;
@@ -27,15 +57,22 @@ async function proxy(request: NextRequest, context: Context) {
     const value = request.headers.get(header);
     if (value) outbound.set(header, value);
   }
+  if (method !== "GET" && Number(request.headers.get("content-length")) > bodyLimit) {
+    return Response.json({ detail: "Request too large." }, { status: 413 });
+  }
   let upstream: Response;
   try {
     const base = process.env.API_INTERNAL_URL ?? "http://127.0.0.1:8000";
     const url = new URL(path, base);
     url.search = request.nextUrl.search;
+    const body = method !== "GET" ? await limitedBody(request.body) : undefined;
+    if (body === null) {
+      return Response.json({ detail: "Request too large." }, { status: 413 });
+    }
     upstream = await fetch(url, {
       method,
       headers: outbound,
-      body: method !== "GET" ? await request.arrayBuffer() : undefined,
+      body,
       signal: request.signal,
       cache: "no-store",
       redirect: "error",
