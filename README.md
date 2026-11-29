@@ -153,6 +153,20 @@ npm.cmd --prefix apps/web run dev
 
 Start the API and open the web app at `http://127.0.0.1:3000`. Register a student account, choose the language, and select a textbook source to open its cited PDF page. The browser restores a valid session through a same-origin HttpOnly refresh cookie. The default study budget is 40 requests per account per UTC day. Administrator access is assigned in PostgreSQL and is required for the import-status endpoint.
 
+## Run timed practice
+
+Start PostgreSQL and Redis with Compose. Apply the migrations, then run the API and worker in separate terminals.
+
+```powershell
+.\.venv\Scripts\python.exe -m alembic upgrade head
+.\.venv\Scripts\python.exe -m uvicorn app.main:app --reload
+.\.venv\Scripts\arq.exe app.exam.worker.WorkerSettings
+```
+
+Authenticated clients can list eligible papers at `GET /exam/papers` and create a session at `POST /sessions`. Set the paper or practice subject, question count, and timer options when creating the session. `GET /sessions/{id}` restores the recorded answers and deadlines. Saves go to `PUT /sessions/{id}/answers/{qid}`. The `advance`, `submit`, and `result` endpoints control navigation and results.
+
+The total timer allows free navigation. Per-question mode can lock and advance or warn and leave navigation available. The server accepts answer saves within a five-second total grace and a two-second grace for lock-mode questions. A scheduled worker submits expired sessions. Results show MCQ marks, question time, and topic scores. Essay grades are pending until the essay grader is connected.
+
 ## Checks
 
 ```powershell

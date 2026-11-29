@@ -1,0 +1,219 @@
+from datetime import UTC, datetime, timedelta
+from decimal import Decimal
+
+import pytest
+from alembic import command
+from alembic.config import Config
+from fastapi import HTTPException
+from fastapi.testclient import TestClient
+from sqlalchemy import Engine, select
+from sqlalchemy.orm import Session
+
+from app.exam.engine import timer_settings
+from app.main import app
+from app.models import Document, McqOption, Paper, Question, RubricPoint, Subject, Topic, User
+from app.routers.exam import scheduler, utc_now
+from app.schemas.exam import Setup
+from app.services.auth import auth_engine, current_user
+
+START = datetime(2026, 10, 1, tzinfo=UTC)
+
+
+def test_custom_question_time_must_fit_and_meet_minimum() -> None:
+    options = Setup(
+        paper_id=1, timer_mode="per_question", total_seconds=45, per_question_seconds=30
+    )
+    with pytest.raises(HTTPException):
+        timer_settings(options, 2, 1)
+    essay = Setup(paper_id=1, mode="essay", timer_mode="per_question", total_seconds=150)
+    assert timer_settings(essay, 1, 1) == (150, 150, "warn_only")
+    with pytest.raises(HTTPException):
+        timer_settings(essay, 2, 1)
+
+
+@pytest.fixture
+def exam_context(postgres_engine: Engine, migration_config: Config):
+    with postgres_engine.connect() as connection:
+        migration_config.attributes["connection"] = connection
+        command.upgrade(migration_config, "head")
+    with Session(postgres_engine) as session, session.begin():
+        subject = session.scalar(select(Subject.id).where(Subject.slug == "science"))
+        document = Document(
+            subject_id=subject,
+            type="paper",
+            path="synthetic exam",
+            year=2025,
+            sha256="a" * 64,
+        )
+        user = User(email="exam-fixture@example.org", password_hash="unused")
+        topic = Topic(subject_id=subject, slug="water", name="ජලය", language="si")
+        session.add_all([document, user, topic])
+        session.flush()
+        papers = [
+            Paper(
+                subject_id=subject,
+                document_id=document.id,
+                year=2025,
+                type=kind,
+                duration_minutes=10,
+                total_marks=Decimal(4),
+            )
+            for kind in ("mcq", "essay")
+        ]
+        session.add_all(papers)
+        session.flush()
+        for paper in papers:
+            for number in range(1, 4):
+                question = Question(
+                    paper_id=paper.id,
+                    subject_id=subject,
+                    topic_id=topic.id,
+                    type=paper.type,
+                    number=number,
+                    marks=Decimal(1),
+                    language="si",
+                    text="ශ්‍රී ලංකාවේ ජලය ගැන සඳහන් කරන්න.",
+                )
+                session.add(question)
+                session.flush()
+                if paper.type == "mcq":
+                    for position in range(1, 5):
+                        session.add(
+                            McqOption(
+                                question_id=question.id,
+                                position=position,
+                                label=str(position),
+                                text=f"මුල් පිළිතුර {position}",
+                                is_correct=position == 1,
+                            )
+                        )
+                else:
+                    session.add(
+                        RubricPoint(
+                            question_id=question.id, position=1, text="වැසි ජලය", marks=Decimal(1)
+                        )
+                    )
+        user_id = user.id
+        paper_ids = {paper.type: paper.id for paper in papers}
+    clock = [START]
+
+    async def fake_queue(session_id: int, deadline: datetime) -> None:
+        assert deadline > START and session_id > 0
+
+    dependencies = {
+        auth_engine: lambda: postgres_engine,
+        current_user: lambda: User(id=user_id),
+        scheduler: lambda: fake_queue,
+        utc_now: lambda: clock[0],
+    }
+    app.dependency_overrides.update(dependencies)
+    try:
+        with TestClient(app) as client:
+            yield client, paper_ids, clock
+    finally:
+        for dependency in dependencies:
+            del app.dependency_overrides[dependency]
+
+
+@pytest.mark.integration
+def test_total_timer_resume_free_navigation_and_reject_late_save(exam_context) -> None:
+    client, papers, clock = exam_context
+    created = client.post("/sessions", json={"paper_id": papers["mcq"], "total_seconds": 60})
+    assert created.status_code == 201
+    exam = created.json()
+    sid = exam["id"]
+    first = exam["questions"][0]
+    path = f"/sessions/{sid}"
+    answer = f"{path}/answers/{first['id']}"
+    clock[0] = START + timedelta(seconds=12)
+    saved = client.put(answer, json={"option_id": first["options"][0]["id"], "flagged": True})
+    assert saved.status_code == 200
+    assert client.post(f"{path}/advance", json={"position": 3}).status_code == 200
+    resume = client.get(path).json()
+    assert resume["current_position"] == 3
+    assert resume["questions"][0]["time_spent"] == 12
+    assert resume["questions"][0]["flagged"]
+    assert client.post(f"{path}/advance", json={"position": 1}).status_code == 200
+    clock[0] = START + timedelta(seconds=64)
+    assert client.put(answer, json={"flagged": False}).status_code == 200
+    clock[0] = START + timedelta(seconds=66)
+    assert client.put(answer, json={"option_id": None}).status_code == 409
+    result = client.get(f"{path}/result").json()
+    assert result["earned_marks"] == "1.00"
+    assert result["possible_marks"] == "3.00"
+    assert result["topics"][0]["possible"] == "3.00"
+    assert result["topics"][0]["awarded"] == "1.00"
+    assert client.post(f"{path}/submit").json()["attempt_id"] == result["attempt_id"]
+
+
+@pytest.mark.integration
+def test_per_question_lock_advances_after_two_second_grace(exam_context) -> None:
+    client, papers, clock = exam_context
+    exam = client.post(
+        "/sessions",
+        json={
+            "paper_id": papers["mcq"],
+            "timer_mode": "per_question",
+            "total_seconds": 90,
+            "per_question_seconds": 20,
+        },
+    ).json()
+    path = f"/sessions/{exam['id']}"
+    first, second = exam["questions"][:2]
+    assert second["text"] is None and not second["options"]
+    clock[0] = START + timedelta(seconds=21)
+    answer = f"{path}/answers/{first['id']}"
+    assert client.put(answer, json={"option_id": first["options"][0]["id"]}).status_code == 200
+    clock[0] = START + timedelta(seconds=24)
+    assert client.put(answer, json={"flagged": True}).status_code == 409
+    resumed = client.get(path).json()
+    assert resumed["current_position"] == 2
+    assert resumed["questions"][0]["locked"]
+    assert resumed["questions"][1]["question_deadline_at"] == "2026-10-01T00:00:42Z"
+    assert client.post(f"{path}/advance", json={"position": 1}).status_code == 409
+    clock[0] = START + timedelta(seconds=69)
+    assert client.get(path).json()["status"] == "expired"
+    assert client.get(f"{path}/result").json()["earned_marks"] == "1.00"
+
+
+@pytest.mark.integration
+def test_warn_only_preserves_sinhala_answer_and_allows_navigation(exam_context) -> None:
+    client, papers, clock = exam_context
+    exam = client.post(
+        "/sessions",
+        json={
+            "paper_id": papers["essay"],
+            "mode": "essay",
+            "timer_mode": "per_question",
+            "total_seconds": 600,
+            "per_question_seconds": 120,
+        },
+    ).json()
+    path = f"/sessions/{exam['id']}"
+    clock[0] = START + timedelta(seconds=125)
+    text = "ශ්\u200dරී ලංකාවේ වැසි ජලය. cafe\u0301"
+    result = client.put(f"{path}/answers/{exam['questions'][0]['id']}", json={"answer_text": text})
+    assert result.status_code == 200
+    assert result.json()["question_warning"]
+    assert result.json()["questions"][0]["answer_text"] == "ශ්\u200dරී ලංකාවේ වැසි ජලය. café"
+    assert client.post(f"{path}/advance", json={"position": 2}).status_code == 200
+    assert client.post(f"{path}/advance", json={"position": 1}).status_code == 200
+    assert client.post(f"{path}/submit").json()["pending"]
+
+
+@pytest.mark.integration
+def test_full_paper_uses_mcqs_before_essays(exam_context) -> None:
+    client, papers, clock = exam_context
+    supplied = client.get("/exam/papers").json()
+    assert len(supplied) == 2 and all(paper["available_questions"] == 3 for paper in supplied)
+    exam = client.post(
+        "/sessions",
+        json={
+            "paper_id": papers["mcq"],
+            "mode": "full",
+            "question_count": 4,
+        },
+    )
+    assert exam.status_code == 201
+    assert [item["type"] for item in exam.json()["questions"]] == ["mcq", "mcq", "mcq", "essay"]
+    assert exam.json()["deadline_at"] == "2026-10-01T00:20:00Z"

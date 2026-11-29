@@ -41,7 +41,8 @@ Step 0 used file names, sizes, and extensions. Classification below follows name
 - Textbook indexing reads current `document_pages`, splits them by heading or token window, and checkpoints dense vectors in `textbook_chunks`. Model files live under ignored `models/bge-m3/`. CLI spot checks print PDF and printed page references.
 - The MCQ importer pairs extracted paper and scheme documents, reads ordered options and keyed answers, and stores the source page, raw block, and parse confidence. It applies local corrections, supports a source-checked loopback Ollama fallback, and writes metadata-only review reports.
 - Essay ingestion shares the extracted-document pairing and lock. It imports marked Part II questions, stores rubrics with matching totals, and tags MCQ and essay questions using subject textbook chapters. Local rubric and topic corrections are applied on rerun.
-- The study service queries pgvector and the textbook full-text index, fuses both rankings, and reranks candidates. `POST /ask` streams the quote-checked answer and structured citations. The API will manage exam deadlines, grading, attempts, and progress. ARQ will use Redis for expiry jobs.
+- The study service queries pgvector and the textbook full-text index, fuses both rankings, and reranks candidates. `POST /ask` streams the quote-checked answer and structured citations.
+- The exam API stores total and per-question deadlines, navigation, flags, and autosaved responses in PostgreSQL. Session changes use a row lock. Redis and ARQ schedule expiry and sweep overdue exams. Submission creates an attempt and grades MCQs against the answer key.
 - The web shell forwards same-origin requests through Next.js. The API verifies short-lived JWTs, rotates opaque refresh cookies, checks administrator roles, and counts study requests per UTC day. Textbook PDF downloads require an authenticated account.
 - Planned API packages under `apps/api/app/` are `core`, `db`, `models`, `schemas`, `routers`, `services`, `ingest`, `retrieval`, `grading`, `exam`, `agent`, `guardrails`, `voice`, and `llm`.
 - `scripts/` holds tooling. `evals/datasets/`, `evals/reports/`, `experiments/finetune/`, and `sample_data/` reserve space for evaluation, experiments, and original demo materials. `docs/` holds repository and design documentation. `.github/workflows/` holds CI.
@@ -55,7 +56,8 @@ Step 0 used file names, sizes, and extensions. Classification below follows name
 | Web | Node.js 22.13+ (CI on 22), Next.js 16, React 19, TypeScript 5.9, Tailwind CSS 4, local Noto Sans Sinhala |
 | Data services | PostgreSQL 16 via `pgvector/pgvector:pg16`, SQLAlchemy 2.0, Alembic 1.x, Psycopg 3, pgvector Python 0.x, Redis 7.4, Docker Compose |
 | Inventory and extraction | PyMuPDF 1.28, Tesseract 5 `sin+eng`, Python SHA-256 for content identity |
-| Planned backend | ARQ, provider-agnostic LLM adapter, LangGraph |
+| Exam jobs | ARQ 0.28, Redis, PostgreSQL |
+| Planned backend | Provider-agnostic LLM adapter, LangGraph |
 | Textbook indexing | BAAI/bge-m3, Transformers 4.57, PyTorch 2.14, pgvector, PostgreSQL `simple` full-text search |
 | MCQ parsing | Python regex, Pydantic, PyYAML, optional local Ollama structured output |
 | Study Q&A | PostgreSQL vectors and keyword search, reciprocal rank fusion, BGE reranker, Ollama, server-sent events |
@@ -82,7 +84,7 @@ Run from the repository root in PowerShell. Start the API and web app in separat
 | Run lint | `.\.venv\Scripts\python.exe -m ruff check .` and `npm.cmd --prefix apps/web run lint` |
 | Check Git hygiene | `.\.venv\Scripts\python.exe scripts/check_repo_hygiene.py` |
 | Build the web app | `$env:NEXT_TELEMETRY_DISABLED = '1'`, then `npm.cmd --prefix apps/web run build` |
-| Run the worker | Planned for step 10 |
+| Run the worker | `.\.venv\Scripts\arq.exe app.exam.worker.WorkerSettings` |
 | Run evaluation | `.\.venv\Scripts\python.exe -X utf8 -m evals.smoke`. Full harness planned for step 16. |
 | Query the study API | Send `POST /ask` with `question`, optional `subject`, and optional `language`. See [setup](README.md#ask-a-textbook-question). |
 | Configure local accounts | Set `AUTH_JWT_SECRET` in the ignored `.env`, apply Alembic head, and open the web app. See [account setup](README.md#configure-accounts). |
@@ -126,6 +128,7 @@ Run from the repository root in PowerShell. Start the API and web app in separat
 | A5 | Marked essay parts, balanced rubrics, chapter-based question topics, and review reports | partial | 7 |
 | B1 | Hybrid retrieval, reranking, subject filters, quote-checked citations, and bilingual offline smoke cases | done | 8 |
 | K1 | Login and registration, JWT access, rotating refresh, roles, study quota, and bilingual citation viewer | done | 9 |
+| D1 | Server timers, session resume, answer and flag persistence, expiry jobs, and keyed MCQ results | done | 10 |
 
 ## Decisions
 
@@ -155,6 +158,7 @@ Run from the repository root in PowerShell. Start the API and web app in separat
 | 2026-11-29 | Fuse up to 30 vector and keyword candidates, rerank to five, and require a matching passage quote before releasing an answer | Preserves page provenance and allows an insufficient-evidence refusal. The default score threshold of 0.45 awaits calibration. |
 | 2026-11-29 | Use GCP for the planned Step 20 deployment workflow | Cloud target selected by the user. |
 | 2026-11-29 | Keep access tokens in browser memory and store only refresh-token digests in PostgreSQL | A same-origin HttpOnly cookie restores sessions. Only authenticated requests can access private textbook PDFs. |
+| 2026-11-29 | Enforce deadline grace on the server and persist lock-mode transitions under the session row lock | Reconnecting clients recover the correct position. Retries and the expiry worker share one submission path. |
 
 ## Known issues and limits
 
@@ -167,6 +171,7 @@ Run from the repository root in PowerShell. Start the API and web app in separat
 - Essay scans contain tables and alternative-answer allocations that require source review. Topic confidence is a classification heuristic. [History essay review](docs/parse-review-essay-history.md) · [Science essay review](docs/parse-review-essay-science.md)
 - The Q&A smoke fixture checks citation behavior with fake models. Cross-language retrieval accuracy, answer faithfulness, and latency on real textbooks await measured evaluation.
 - One local English Science question produced a quote-checked citation in 103 seconds with the CPU reranker. A latency distribution and Sinhala quality measurements await the evaluation harness.
+- Exam selection uses keyed MCQs and essay parts with a stored rubric. Several local papers supply subsets. Essay grades remain pending until the grading integration in step 12.
 - Project quality, latency, and grading metrics await the corresponding evaluation scripts and real runs.
 - The original commit retains raw PDFs. See the [data policy](docs/data-policy.md) before making the repository public.
 
@@ -183,3 +188,4 @@ Run from the repository root in PowerShell. Start the API and web app in separat
 | 7 | feat(parse): essay parser, rubric points, topic tagging | 2026-11-29 | Added marked part and rubric parsing, chapter-based topic tagging and migration 0005, local corrections, and both essay review reports. |
 | 8 | feat(rag): hybrid retrieval, reranker, cited Q&A | 2026-11-29 | Added hybrid search, a local reranker, verified citation streaming, and five Sinhala plus five English smoke cases. |
 | 9 | feat(auth): JWT auth, roles, usage limits, web shell | 2026-11-29 | Added accounts, refresh rotation, daily quota, and a responsive bilingual study workspace with textbook citation viewing. |
+| 10 | feat(exam): timed session engine and MCQ grading | 2026-11-29 | Added server-owned timer modes, Redis expiry jobs, session saves and navigation, and quiz results with time and topic scores. |

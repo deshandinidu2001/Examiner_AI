@@ -1,0 +1,128 @@
+from datetime import datetime
+from decimal import Decimal
+from typing import Literal
+from unicodedata import normalize
+
+from pydantic import BaseModel, ConfigDict, Field, PositiveInt, field_validator, model_validator
+
+Mode = Literal["mcq", "essay", "full"]
+Timer = Literal["total_only", "per_question"]
+Expiry = Literal["lock_and_advance", "warn_only"]
+
+
+class Setup(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    mode: Mode = "mcq"
+    source: Literal["paper", "topic", "mixed"] = "paper"
+    paper_id: PositiveInt | None = None
+    subject_id: PositiveInt | None = None
+    topic_id: PositiveInt | None = None
+    question_count: int | None = Field(default=None, ge=1, le=100)
+    timer_mode: Timer = "total_only"
+    total_seconds: int | None = Field(default=None, ge=15, le=86400)
+    per_question_seconds: int | None = Field(default=None, ge=15, le=86400)
+    on_expiry: Expiry | None = None
+
+    @model_validator(mode="after")
+    def consistent(self) -> "Setup":
+        if self.source == "paper" and self.paper_id is None:
+            raise ValueError("Select a paper.")
+        if self.source != "paper" and not self.subject_id:
+            raise ValueError("Select a subject for practice.")
+        if self.source == "topic" and not self.topic_id:
+            raise ValueError("Select a topic.")
+        if self.timer_mode == "total_only" and (self.per_question_seconds or self.on_expiry):
+            raise ValueError("Per-question settings require the per-question timer.")
+        return self
+
+
+class SaveAnswer(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    option_id: PositiveInt | None = None
+    answer_text: str | None = Field(default=None, max_length=24000)
+    flagged: bool | None = None
+
+    @field_validator("answer_text")
+    @classmethod
+    def normalize_text(cls, text: str | None) -> str | None:
+        return normalize("NFC", text) if text is not None else None
+
+
+class Advance(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    position: PositiveInt | None = None
+
+
+class OptionInfo(BaseModel):
+    id: int
+    label: str
+    text: str
+
+
+class ExamQuestion(BaseModel):
+    id: int
+    number: int
+    part: str
+    position: int
+    type: Literal["mcq", "structured", "essay"]
+    text: str | None
+    marks: Decimal
+    options: list[OptionInfo]
+    selected_option_id: int | None
+    answer_text: str | None
+    flagged: bool
+    locked: bool
+    question_deadline_at: datetime | None
+    time_spent: int
+
+
+class ExamView(BaseModel):
+    id: int
+    status: Literal["active", "submitted", "expired"]
+    mode: Mode
+    timer_mode: Timer
+    on_expiry: Expiry | None
+    current_position: int
+    started_at: datetime
+    deadline_at: datetime
+    server_now: datetime
+    question_warning: bool
+    questions: list[ExamQuestion]
+
+
+class ResultItem(BaseModel):
+    question_id: int
+    position: int
+    awarded: Decimal | None
+    possible: Decimal
+    selected_option_id: int | None
+    correct_option_id: int | None
+    time_spent: int
+    topic_id: int | None
+    feedback: dict[str, object] | None = None
+
+
+class TopicResult(BaseModel):
+    topic_id: int
+    awarded: Decimal
+    possible: Decimal
+
+
+class ExamResult(BaseModel):
+    session_id: int
+    attempt_id: int
+    earned_marks: Decimal
+    possible_marks: Decimal
+    pending: bool
+    questions: list[ResultItem]
+    topics: list[TopicResult]
+
+
+class PaperOption(BaseModel):
+    id: int
+    subject_id: int
+    year: int
+    type: Literal["mcq", "essay"]
+    status: str | None
+    duration_minutes: int
+    available_questions: int

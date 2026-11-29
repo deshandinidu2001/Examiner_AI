@@ -1,0 +1,116 @@
+from collections.abc import Awaitable, Callable
+from datetime import UTC, datetime
+from typing import Annotated
+
+from fastapi import APIRouter, BackgroundTasks, Depends
+from sqlalchemy import Engine, func, select
+from sqlalchemy.orm import Session
+
+from app.exam.engine import eligibility, lock_exam, start_exam
+from app.exam.worker import enqueue_expiry
+from app.models import Paper, Question, User
+from app.schemas.exam import Advance, ExamResult, ExamView, PaperOption, SaveAnswer, Setup
+from app.services.auth import auth_engine, current_user
+
+router = APIRouter()
+Store = Annotated[Engine, Depends(auth_engine)]
+Actor = Annotated[User, Depends(current_user)]
+
+
+def utc_now() -> datetime:
+    return datetime.now(UTC)
+
+
+def scheduler() -> Callable[[int, datetime], Awaitable[None]]:
+    return enqueue_expiry
+
+
+Clock = Annotated[datetime, Depends(utc_now)]
+Schedule = Annotated[Callable[[int, datetime], Awaitable[None]], Depends(scheduler)]
+
+
+@router.get("/exam/papers")
+def available_papers(engine: Store, user: Actor) -> list[PaperOption]:
+    with Session(engine) as session:
+        rows = session.execute(
+            select(Paper, func.count(Question.id))
+            .join_from(Paper, Question)
+            .where(eligibility("full"))
+            .group_by(Paper.id)
+            .order_by(Paper.subject_id, Paper.year.desc(), Paper.type)
+        )
+        return [
+            PaperOption(
+                id=paper.id,
+                subject_id=paper.subject_id,
+                year=paper.year,
+                type=paper.type,
+                status=paper.parse_status,
+                duration_minutes=paper.duration_minutes,
+                available_questions=count,
+            )
+            for paper, count in rows
+        ]
+
+
+@router.post("/sessions", status_code=201)
+def create_session(
+    setup: Setup,
+    engine: Store,
+    user: Actor,
+    now: Clock,
+    background: BackgroundTasks,
+    queue: Schedule,
+) -> ExamView:
+    with Session(engine) as session, session.begin():
+        exam = start_exam(session, user.id, setup, now)
+        view = exam.public_view(now)
+    background.add_task(queue, view.id, view.deadline_at)
+    return view
+
+
+@router.get("/sessions/{session_id}")
+def view_session(session_id: int, engine: Store, user: Actor, now: Clock) -> ExamView:
+    with Session(engine) as session, session.begin():
+        exam = lock_exam(session, session_id, user.id)
+        exam.synchronize(now)
+        return exam.public_view(now)
+
+
+@router.put("/sessions/{session_id}/answers/{question_id}")
+def save_answer(
+    session_id: int, question_id: int, update: SaveAnswer, engine: Store, user: Actor, now: Clock
+) -> ExamView:
+    with Session(engine) as session, session.begin():
+        exam = lock_exam(session, session_id, user.id)
+        exam.synchronize(now)
+        exam.save(question_id, update, now)
+        return exam.public_view(now)
+
+
+@router.post("/sessions/{session_id}/advance")
+def advance(session_id: int, move: Advance, engine: Store, user: Actor, now: Clock) -> ExamView:
+    with Session(engine) as session, session.begin():
+        exam = lock_exam(session, session_id, user.id)
+        previous = exam.record.current_position
+        exam.synchronize(now)
+        if move.position is not None or previous == exam.record.current_position:
+            exam.advance(move, now)
+        return exam.public_view(now)
+
+
+@router.post("/sessions/{session_id}/submit")
+def submit(session_id: int, engine: Store, user: Actor, now: Clock) -> ExamResult:
+    with Session(engine) as session, session.begin():
+        exam = lock_exam(session, session_id, user.id)
+        exam.synchronize(now)
+        exam.finish(now)
+        return exam.result()
+
+
+@router.get("/sessions/{session_id}/result")
+def result(session_id: int, engine: Store, user: Actor, now: Clock) -> ExamResult:
+    with Session(engine) as session, session.begin():
+        exam = lock_exam(session, session_id, user.id)
+        exam.synchronize(now)
+        return exam.result()

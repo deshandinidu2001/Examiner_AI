@@ -8,6 +8,7 @@ from pydantic import BaseModel
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 from app.routers.auth import router as auth_router
+from app.routers.exam import router as exam_router
 from app.routers.study import router as study_router
 
 
@@ -25,6 +26,7 @@ app.add_middleware(
     allow_headers=["Authorization", "Content-Type", "Range"],
 )
 app.include_router(auth_router)
+app.include_router(exam_router)
 app.include_router(study_router)
 
 

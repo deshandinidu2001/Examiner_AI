@@ -50,6 +50,8 @@ class ExamSession(Base):
         CheckConstraint("on_expiry IN ('lock_and_advance', 'warn_only')", name="on_expiry"),
         CheckConstraint("deadline_at > started_at", name="deadline"),
         CheckConstraint("status IN ('active', 'submitted', 'expired')", name="status"),
+        CheckConstraint("mode IN ('mcq', 'essay', 'full')", name="mode"),
+        CheckConstraint("current_position > 0", name="current_position"),
         Index("ix_exam_sessions_status_deadline", "status", "deadline_at"),
     )
 
@@ -62,6 +64,9 @@ class ExamSession(Base):
     started_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     deadline_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
     status: Mapped[str] = mapped_column(String(9), server_default="active")
+    mode: Mapped[str] = mapped_column(String(5), server_default="mcq")
+    current_position: Mapped[int] = mapped_column(server_default="1")
+    active_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
 
 
 class SessionAnswer(Base):

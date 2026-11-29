@@ -6,6 +6,7 @@ Revision `0003` adds token counts and source, extraction, and embedding provenan
 Revision `0004` adds MCQ import status, the expected paper length, and question parse provenance.
 Revision `0005` stores question topic confidence for chapter-based classification.
 Revision `0006` adds refresh-token digests and atomic per-account daily request counters.
+Revision `0007` records exam mode, the current position, and the active question interval.
 
 ## Entity relationships
 
@@ -154,6 +155,9 @@ erDiagram
         integer user_id FK
         integer paper_id FK
         string timer_mode
+        string mode
+        integer current_position
+        timestamp active_since
         integer per_question_seconds
         string on_expiry
         timestamp started_at
