@@ -44,3 +44,12 @@ class DocumentInfo(BaseModel):
     type: str | None
     year: int | None
     status: str
+
+
+class LibraryDocument(BaseModel):
+    id: int
+    subject_id: int
+    kind: Literal["textbook", "paper"]
+    title: str
+    year: int | None
+    language: Literal["si", "en", "mixed"] | None

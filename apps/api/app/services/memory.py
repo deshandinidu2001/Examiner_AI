@@ -1,4 +1,5 @@
 import logging
+from collections.abc import Sequence
 from functools import cache
 from uuid import UUID
 
@@ -9,6 +10,7 @@ from redis.exceptions import RedisError, WatchError
 from app.exam.worker import QueueSettings
 from app.guardrails.policy import redact
 from app.ingest.textbook_chunks import grapheme_boundaries, grapheme_floor
+from app.schemas.study import Citation
 
 LOGGER = logging.getLogger("uvicorn.error")
 TTL = 3600
@@ -17,6 +19,7 @@ TTL = 3600
 class Turn(BaseModel):
     question: str
     answer: str
+    citations: list[Citation] = Field(default_factory=list)
 
 
 class ConversationState(BaseModel):
@@ -49,9 +52,15 @@ class ConversationMemory:
         except RedisError:
             return ConversationState()
 
-    def append(self, user_id: int, identifier: UUID, question: str, answer: str) -> None:
+    def append(
+        self, user_id: int, identifier: UUID, question: str, answer: str,
+        citations: Sequence[Citation] = (),
+    ) -> None:
         key = key_for(user_id, identifier)
-        turn = Turn(question=truncate(redact(question), 700), answer=truncate(redact(answer), 900))
+        turn = Turn(
+            question=truncate(redact(question), 700), answer=truncate(redact(answer), 900),
+            citations=list(citations),
+        )
         try:
             for _ in range(3):
                 try:

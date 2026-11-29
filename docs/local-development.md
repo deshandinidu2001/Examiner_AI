@@ -29,7 +29,20 @@ $env:NEXT_TELEMETRY_DISABLED = '1'
 npm.cmd --prefix apps/web run dev
 ```
 
-Open the web preview at `http://127.0.0.1:3000`. The API liveness endpoint is `http://127.0.0.1:8000/health`.
+Open the web app at `http://127.0.0.1:3000`. For port 3300, run
+`npm.cmd --prefix apps/web run dev -- --port 3300` in the web terminal.
+Stop the demo web container first if it is using that port.
+The API liveness endpoint is `http://127.0.0.1:8000/health`.
+
+For timed practice, run `.\.venv\Scripts\arq.exe app.exam.worker.WorkerSettings` in another
+terminal. Run Ollama and install the local study models before using chat, question
+generation or essay grading. [Model setup](#ask-a-textbook-question)
+
+Once PDFs are registered and extracted, **Library** lists the textbooks and
+past papers whose files are available under their subject directories. Open a
+document and use the page buttons to browse it. Study replies link directly to
+the cited page. Select a subject or textbook topic in the message composer to
+scope a new question.
 
 ## Inventory local PDFs
 

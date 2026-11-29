@@ -6,6 +6,7 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session
 
+from app.guardrails.policy import ClaimCheck, ScopeCheck, SearchTranslation, StudyPolicy
 from app.ingest.topics import chapter_slug
 from app.main import app
 from app.models import Document, Subject, TextbookChunk, Topic, User
@@ -69,6 +70,35 @@ def test_weak_retrieval_and_an_unverifiable_quote_trigger_refusal() -> None:
     request = AskRequest(question="Where is this claim supported?", subject="science")
     assert StudyService(SourceRetriever(weak), FakeFabrication()).answer(request).refused
     assert StudyService(SourceRetriever(SOURCE), FakeFabrication()).answer(request).refused
+
+
+def test_english_retry_uses_sinhala_and_keeps_subject_and_topic() -> None:
+    en = "How can we collect rainwater?"
+    si = "වැසි ජලය එකතු කරන්නේ කෙසේද?"
+    queries = []
+
+    class Search:
+        def search(self, question, subject, topic_id):
+            assert (subject, topic_id) == ("science", 8)
+            queries.append(question)
+            return [SOURCE] if question == si else []
+
+    class Model(FakeLLM):
+        def request(self, system, text, schema, *, max_output):
+            if schema is ScopeCheck:
+                return schema(allowed=True)
+            if schema is SearchTranslation:
+                return schema(translation=si)
+            if schema is ClaimCheck:
+                assert en in text
+                return schema(grounded=True)
+            return super().request(system, text, schema, max_output=max_output)
+
+    model = Model()
+    service = StudyService(Search(), model, policy=StudyPolicy(model), translate_english=True)
+    answer = service.answer(AskRequest(question=en, subject="science", topic_id=8, language="en"))
+    assert queries == [en, si]
+    assert answer.language == "en" and answer.citations[0].pdf_page == SOURCE.pdf_page
 
 
 def test_rrf_promotes_documents_seen_by_both_retrievers() -> None:

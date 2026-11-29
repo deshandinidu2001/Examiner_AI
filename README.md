@@ -14,6 +14,15 @@ deadlines and attempt history.
 - **Tutor and voice** include a LangGraph tutor, optional microphone
   transcription, interruption and browser speech synthesis.
 
+## Run with your local textbooks and past papers
+
+Use the private local setup for the real retrieval, marking schemes and Ollama
+workflows. Start PostgreSQL, Redis, Ollama, the API, the expiry worker and the web
+app. Open **Library** to browse your registered PDFs or choose a subject below
+the **Study desk** message field to focus a search. Accounts created on the
+private database have their own practice history.
+[Private setup and import commands](docs/local-development.md#local-setup)
+
 ## Run the demo
 
 The Docker demo uses an original two-page school-garden textbook, one bilingual

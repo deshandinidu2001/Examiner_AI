@@ -19,7 +19,10 @@ from app.routers.voice import router as voice_router
 
 class ApiSettings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore")
-    api_cors_origins: list[str] = ["http://127.0.0.1:3000", "http://localhost:3000"]
+    api_cors_origins: list[str] = [
+        "http://127.0.0.1:3000", "http://localhost:3000",
+        "http://127.0.0.1:3300", "http://localhost:3300",
+    ]
 
 
 app = FastAPI(title="Examiner AI")

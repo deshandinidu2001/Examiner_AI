@@ -51,11 +51,26 @@ class StudyService:
         llm: StructuredLLM,
         minimum_relevance: float = 0.45,
         policy: StudyPolicy | None = None,
+        *,
+        translate_english: bool = False,
     ) -> None:
         self.retriever = retriever
         self.llm = llm
         self.minimum_relevance = minimum_relevance
         self.policy = policy
+        self.translate_english = translate_english
+
+    def candidates(self, question: str, request: AskRequest) -> dict[int, Passage]:
+        passages = (
+            self.retriever.search(question, request.subject, request.topic_id)
+            if request.topic_id
+            else self.retriever.search(question, request.subject)
+        )
+        return {
+            item.id: replace(item, text=short_passage(item.text))
+            for item in passages
+            if item.score >= self.minimum_relevance
+        }
 
     def answer(self, request: AskRequest, history: dict[str, object] | None = None) -> StudyAnswer:
         language: Language = (
@@ -72,16 +87,13 @@ class StudyService:
             return refusal
         if history and self.policy:
             question = self.policy.rewrite(question, history)
-        passages = (
-            self.retriever.search(question, request.subject, request.topic_id)
-            if request.topic_id
-            else self.retriever.search(question, request.subject)
-        )
-        candidates = {
-            item.id: replace(item, text=short_passage(item.text))
-            for item in passages
-            if item.score >= self.minimum_relevance
-        }
+        candidates = self.candidates(question, request)
+        if (
+            not candidates and self.translate_english and self.policy
+            and language == "en" and score_text(question, "embedded").language in ("en", None)
+            and (translated := self.policy.sinhala_query(question))
+        ):
+            candidates = self.candidates(translated, request)
         if not candidates:
             return refusal
         started = perf_counter()

@@ -58,7 +58,10 @@ def study_service() -> StudyService:
         create_engine(database.url(), hide_parameters=True), embedder, reranker
     )
     client = gateway(options.study_ollama_model)
-    return StudyService(retriever, client, options.study_minimum_relevance, StudyPolicy(client))
+    return StudyService(
+        retriever, client, options.study_minimum_relevance, StudyPolicy(client),
+        translate_english=True,
+    )
 
 
 def event(name: str, data: object) -> str:
@@ -80,11 +83,11 @@ def study_events(
         if memory and identifier and user_id is not None:
             stored = memory.read(user_id, identifier)
             if stored.turns or stored.summary:
-                history = stored.model_dump()
+                history = stored.model_dump(exclude={"turns": {"__all__": {"citations"}}})
         with llm_actor(user_id), timed("study.answer"):
             result = service.answer(request, history)
         if memory and identifier and user_id is not None and not result.refused:
-            memory.append(user_id, identifier, request.question, result.answer)
+            memory.append(user_id, identifier, request.question, result.answer, result.citations)
     except (SQLAlchemyError, EmbeddingError, LocalModelError, OSError, ValueError, RuntimeError):
         yield event("error", {"message": "The study service is temporarily unavailable."})
         return

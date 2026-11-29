@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { Document, Page, pdfjs } from "react-pdf";
 import { api } from "../lib/api";
 import type { TextbookReference } from "../lib/exam";
@@ -14,6 +14,9 @@ export function PdfPane({ citation, language }: { citation: TextbookReference; l
   const [file, setFile] = useState<string>();
   const [failed, setFailed] = useState(false);
   const [width, setWidth] = useState(400);
+  const [page, setPage] = useState(citation.pdf_page);
+  const [pages, setPages] = useState(0);
+  const viewport = useRef<HTMLDivElement>(null);
   useEffect(() => {
     const controller = new AbortController();
     let url: string | undefined;
@@ -27,23 +30,43 @@ export function PdfPane({ citation, language }: { citation: TextbookReference; l
         }
       })
       .catch(() => { if (!controller.signal.aborted) setFailed(true); });
-    const adapt = () => setWidth(Math.min(720, Math.max(220, window.innerWidth - 65)));
-    adapt();
-    window.addEventListener("resize", adapt);
     return () => {
       controller.abort();
-      window.removeEventListener("resize", adapt);
       if (url) URL.revokeObjectURL(url);
     };
   }, [citation.document_id]);
-  const unavailable = language === "si" ? "පොතේ පිටුව ලබාගත නොහැක." : "The textbook page is unavailable.";
-  const loading = language === "si" ? "පිටුව විවෘත කරමින්…" : "Opening textbook page…";
+  useEffect(() => {
+    const element = viewport.current;
+    if (!element) return;
+    const observer = new ResizeObserver(([entry]) => {
+      setWidth(Math.min(760, Math.floor(entry.contentRect.width)));
+    });
+    observer.observe(element);
+    return () => observer.disconnect();
+  }, [file]);
+  const unavailable = language === "si" ? "ලේඛනය ලබාගත නොහැක." : "The document is unavailable.";
+  const loading = language === "si" ? "පිටුව විවෘත කරමින්…" : "Opening document…";
   if (failed) return <p role="alert">{unavailable}</p>;
   if (!file) return <p role="status">{loading}</p>;
-  return (
-    <Document file={file} loading={loading} error={unavailable}>
-      <Page pageNumber={citation.pdf_page} width={width}
-        renderAnnotationLayer={false} renderTextLayer={false} error={unavailable} />
+  return <div ref={viewport} className="document-viewport">
+    {pages > 0 && <div className="document-pagination">
+      <button className="secondary" type="button" disabled={page <= 1}
+        onClick={() => setPage((current) => current - 1)}>
+        {language === "si" ? "පෙර පිටුව" : "Previous page"}
+      </button>
+      <span role="status">{language === "si" ? "පිටුව" : "Page"} {page} / {pages}</span>
+      <button className="secondary" type="button" disabled={page >= pages}
+        onClick={() => setPage((current) => current + 1)}>
+        {language === "si" ? "ඊළඟ පිටුව" : "Next page"}
+      </button>
+    </div>}
+    <Document file={file} loading={loading} error={unavailable}
+      onLoadSuccess={({ numPages }) => {
+        setPages(numPages);
+        setPage(Math.min(Math.max(citation.pdf_page, 1), numPages));
+      }}>
+      {pages > 0 && width > 0 && <Page pageNumber={page} width={width}
+        renderAnnotationLayer={false} renderTextLayer={false} error={unavailable} />}
     </Document>
-  );
+  </div>;
 }

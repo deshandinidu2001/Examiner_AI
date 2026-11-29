@@ -5,10 +5,11 @@ from alembic import command
 from alembic.config import Config
 from fastapi import HTTPException
 from fastapi.testclient import TestClient
-from sqlalchemy import Engine
+from sqlalchemy import Engine, select
+from sqlalchemy.orm import Session
 
 from app.main import app
-from app.models import User
+from app.models import Document, Subject, User
 from app.routers.auth import textbook_file
 from app.routers.study import study_service
 from app.services.auth import (
@@ -84,3 +85,52 @@ def test_registration_refresh_roles_and_request_limit(
     finally:
         for dependency in (auth_engine, auth_settings, study_service):
             del app.dependency_overrides[dependency]
+
+
+@pytest.mark.integration
+def test_library_serves_registered_books_and_papers_to_signed_in_students(
+    postgres_engine: Engine, migration_config: Config, tmp_path: Path,
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    with postgres_engine.connect() as connection:
+        migration_config.attributes["connection"] = connection
+        command.upgrade(migration_config, "head")
+    monkeypatch.chdir(tmp_path)
+    folder = tmp_path / "Science"
+    folder.mkdir()
+    kinds = {
+        "පෙළපොත": "textbook", "2025_paper": "paper", "2025_answer": "scheme", "missing": "paper",
+    }
+    with Session(postgres_engine) as db, db.begin():
+        science = db.scalar(select(Subject.id).where(Subject.slug == "science"))
+        ids = {}
+        for title, kind in kinds.items():
+            filename = f"{title}.pdf"
+            if title != "missing":
+                (folder / filename).write_bytes(b"%PDF-1.7\nOriginal fixture")
+            row = Document(
+                subject_id=science, type=kind, path=f"Science/{filename}",
+                status="extracted", sha256="a" * 64, language="si",
+            )
+            db.add(row)
+            db.flush()
+            ids[kind, title] = row.id
+    book = ids["textbook", "පෙළපොත"]
+    paper = ids["paper", "2025_paper"]
+    scheme = ids["scheme", "2025_answer"]
+    monkeypatch.setitem(app.dependency_overrides, auth_engine, lambda: postgres_engine)
+    monkeypatch.setitem(app.dependency_overrides, auth_settings, local_settings)
+    with TestClient(app) as client:
+        assert client.get("/library").status_code == 401
+        assert client.get(f"/documents/{paper}/pdf").status_code == 401
+        registration = client.post("/auth/register", json={
+            "email": "library-student@example.com", "password": "LibraryFixture2026",
+        })
+        headers = {"Authorization": "Bearer " + registration.json()["access_token"]}
+        catalog = client.get("/library", headers=headers).json()
+        assert {item["id"] for item in catalog} == {book, paper}
+        assert next(item["title"] for item in catalog if item["id"] == book) == "පෙළපොත"
+        assert all("path" not in item for item in catalog)
+        response = client.get(f"/documents/{paper}/pdf", headers={**headers, "Range": "bytes=0-7"})
+        assert response.status_code == 206 and response.content == b"%PDF-1.7"
+        assert client.get(f"/documents/{scheme}/pdf", headers=headers).status_code == 404

@@ -55,6 +55,7 @@ Step 0 used file names, sizes, and extensions. Classification below follows name
 - The local LoRA experiment exports selected reviewed essay attempts, groups by question text, and compares prompted base and adapter MAE and kappa by language. [LoRA experiment](experiments/finetune/README.md)
 - The isolated Docker demo seeds original bilingual textbook pages, MCQs and essays. A manual GitHub Actions workflow targets Cloud Run and a worker pool. [Deployment](docs/deployment-gcp.md)
 - The full-screen web shell uses desktop navigation and source panes, with stacked navigation and study content on phones. The textbook viewer opens in a keyboard-accessible dialog.
+- Study Desk displays streamed chat turns with subject and topic selection in its composer. An English search with weak evidence can retry in Sinhala under the same filters. The Library lists authenticated textbook and past-paper PDFs with subject filters and page navigation. Recent study citations are stored with the Redis conversation.
 - Planned API packages under `apps/api/app/` are `core`, `db`, `models`, `schemas`, `routers`, `services`, `ingest`, `retrieval`, `grading`, `exam`, `agent`, `guardrails`, `voice`, and `llm`.
 - `scripts/` holds tooling. `evals/datasets/`, `evals/reports/`, `experiments/finetune/`, and `sample_data/` reserve space for evaluation, experiments, and original demo materials. `docs/` holds repository and design documentation. `.github/workflows/` holds CI.
 
@@ -150,6 +151,7 @@ Run from the repository root in PowerShell. The [Docker demo](README.md#run-the-
 | E1 | Evidence-checked essays, stored rubric scores, textbook locators, and image upload OCR | done | 12 |
 | C1 | Topic, year, source, and lecture practice with textbook-grounded generated essays | done | 13 |
 | K2 | Full-screen bilingual sign-in and study, practice, and progress workspace | done | 21 |
+| K3 | Subject-filtered study chat and authenticated textbook and past-paper library | done | 22 |
 
 ## Decisions
 
@@ -228,3 +230,4 @@ Run from the repository root in PowerShell. The [Docker demo](README.md#run-the-
 | 19 | feat(finetune): LoRA experiment | 2026-11-29 | Added a private dataset export, PEFT and TRL training script, and MLflow held-out comparison. Training remains pending. |
 | 20 | feat(ops): deployment, load test, public-ready demo, final docs | 2026-11-29 | Added the original-data demo, container builds, GCP workflow, two measured local load runs and recruiter README. Locked the essay editor during navigation saves. |
 | 21 | feat(web): redesign the full-screen bilingual workspace | 2026-11-29 | Redesigned entry, navigation and study surfaces, and brought textbook citations into a keyboard-accessible viewer. |
+| 22 | feat(study): add subject chat and a PDF library | 2026-11-29 | Added a streamed chat transcript and composer filters, preserved recent turn citations, and opened registered textbooks and past papers in the paged viewer. |

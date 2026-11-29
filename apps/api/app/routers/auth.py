@@ -3,7 +3,7 @@ from typing import Annotated
 
 from fastapi import APIRouter, Cookie, Depends, HTTPException, Response
 from fastapi.responses import FileResponse
-from sqlalchemy import Engine, func, select
+from sqlalchemy import Engine, Select, func, select
 from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
@@ -12,6 +12,7 @@ from app.schemas.auth import (
     Account,
     Credentials,
     DocumentInfo,
+    LibraryDocument,
     Registration,
     SessionToken,
     SubjectInfo,
@@ -144,28 +145,64 @@ def import_status(
         return [DocumentInfo.model_validate(row) for row in rows]
 
 
-def textbook_file(root: Path, subject: str, relative: str) -> Path:
+def pdf_file(root: Path, subject: str, relative: str) -> Path | None:
     from app.services.demo import DEMO_PDF, SLUG, enabled
 
     path = Path(relative)
-    missing = HTTPException(404, "The textbook PDF is unavailable.")
     if enabled() and subject == SLUG and path == DEMO_PDF:
         candidate = root / DEMO_PDF
         if candidate.resolve() == candidate and candidate.is_file():
             return candidate
-        raise missing
-    if path.is_absolute() or not path.parts or path.parts[0].casefold() != subject:
-        raise missing
+        return None
+    if path.is_absolute() or not path.parts or ".." in path.parts:
+        return None
+    if path.parts[0].casefold() != subject:
+        return None
     subject_dir = (root / path.parts[0]).resolve()
     target = (root / path).resolve()
     if (
         subject_dir.parent != root
+        or subject_dir.name.casefold() != subject
         or not target.is_relative_to(subject_dir)
         or target.suffix.casefold() != ".pdf"
         or not target.is_file()
     ):
-        raise missing
+        return None
     return target
+
+
+def textbook_file(root: Path, subject: str, relative: str) -> Path:
+    target = pdf_file(root, subject, relative)
+    if target is None:
+        raise HTTPException(404, "The document PDF is unavailable.")
+    return target
+
+
+def library_rows() -> Select[tuple[int, int, str | None, str, int | None, str | None, str]]:
+    return (
+        select(Document.id, Document.subject_id, Document.type, Document.path,
+               Document.year, Document.language, Subject.slug)
+        .join_from(Document, Subject)
+        .where(Document.type.in_(("textbook", "paper")), Document.status == "extracted")
+    )
+
+
+@router.get("/library")
+def library(engine: EngineDependency, user: AccountDependency) -> list[LibraryDocument]:
+    root = Path.cwd().resolve()
+    with Session(engine) as session:
+        rows = session.execute(library_rows().order_by(
+            Subject.name_en, Document.type.desc(), Document.year.desc().nulls_last(), Document.path,
+        )).all()
+    documents = []
+    for row in rows:
+        path = pdf_file(root, row.slug, row.path)
+        if path is not None:
+            documents.append(LibraryDocument(
+                id=row.id, subject_id=row.subject_id, kind=row.type, title=path.stem,
+                year=row.year, language=row.language,
+            ))
+    return documents
 
 
 @router.get("/documents/{document_id}/pdf", response_class=FileResponse)
@@ -173,17 +210,9 @@ def document_pdf(
     document_id: int, engine: EngineDependency, user: AccountDependency
 ) -> FileResponse:
     with Session(engine) as session:
-        row = session.execute(
-            select(Document.path, Subject.slug)
-            .join_from(Document, Subject)
-            .where(
-                Document.id == document_id,
-                Document.type == "textbook",
-                Document.status == "extracted",
-            )
-        ).one_or_none()
+        row = session.execute(library_rows().where(Document.id == document_id)).one_or_none()
     if row is None:
-        raise HTTPException(404, "The textbook PDF is unavailable.")
+        raise HTTPException(404, "The document PDF is unavailable.")
     path = textbook_file(Path.cwd().resolve(), row.slug, row.path)
     return FileResponse(
         path, media_type="application/pdf", headers={"Cache-Control": "private, no-store"}

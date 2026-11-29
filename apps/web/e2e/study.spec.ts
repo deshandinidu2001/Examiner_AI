@@ -1,0 +1,45 @@
+import { expect, test } from "@playwright/test";
+
+test("a narrow Sinhala composer keeps the send button visible with a topic selected", async ({ page }) => {
+  await page.setViewportSize({ width: 320, height: 740 });
+  const topic = "පාසල් වත්තේ වැසි ජලය එකතු කර ආරක්ෂා කරන ක්‍රම";
+  const text = "වැසි ජලය ගබඩා කරන්නේ කෙසේද?";
+  await page.route("**/api/**", async (route) => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/api/auth/refresh") {
+      return route.fulfill({ json: {
+        access_token: "original-study-fixture-token", expires_in: 600,
+        account: { id: 2, email: "study@example.org", preferred_language: "si", role: "student" },
+      } });
+    }
+    if (path === "/api/subjects") {
+      return route.fulfill({ json: [{ id: 2, slug: "science", name_en: "Science", name_si: "විද්‍යාව" }] });
+    }
+    if (path === "/api/exam/topics") {
+      return route.fulfill({ json: [{ id: 8, name: topic }] });
+    }
+    if (path === "/api/ask") {
+      return route.fulfill({
+        contentType: "text/event-stream",
+        body: "event: delta\ndata: {\"text\":\"ජලය ටැංකියක ගබඩා කරයි.\"}\n\n"
+          + "event: done\ndata: {\"language\":\"si\",\"refused\":false}\n\n",
+      });
+    }
+    return route.fulfill({ json: [] });
+  });
+  await page.goto("/");
+  await page.getByRole("combobox", { name: "විෂය", exact: true }).selectOption("science");
+  await page.getByRole("combobox", { name: "මාතෘකාව", exact: true }).selectOption("8");
+  await page.getByRole("textbox", { name: "ඔබේ ප්‍රශ්නය" }).fill(text);
+
+  const send = page.getByRole("button", { name: "ප්‍රශ්නය යවන්න", exact: true });
+  const bounds = await send.boundingBox();
+  expect(bounds).not.toBeNull();
+  expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(320);
+  const request = page.waitForRequest("**/api/ask");
+  await send.click();
+  expect((await request).postDataJSON()).toMatchObject({
+    question: text, subject: "science", topic_id: 8, language: "si",
+  });
+  await expect(page.getByText("ජලය ටැංකියක ගබඩා කරයි.")).toBeVisible();
+});
