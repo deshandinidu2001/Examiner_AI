@@ -1,0 +1,96 @@
+name: examiner-demo
+
+x-backend-env: &backend-env
+  POSTGRES_HOST: postgres
+  POSTGRES_PORT: 5432
+  POSTGRES_USER: ${DEMO_POSTGRES_USER:-examiner}
+  POSTGRES_PASSWORD: ${DEMO_POSTGRES_PASSWORD:?Set DEMO_POSTGRES_PASSWORD}
+  POSTGRES_DB: ${DEMO_POSTGRES_DB:-examiner_demo}
+  REDIS_HOST: redis
+  REDIS_PORT: 6379
+  AUTH_JWT_SECRET: ${DEMO_AUTH_JWT_SECRET:?Set DEMO_AUTH_JWT_SECRET}
+  AUTH_SECURE_COOKIE: "false"
+  EXAMINER_DEMO_MODE: "true"
+
+services:
+  postgres:
+    image: pgvector/pgvector:pg16
+    environment:
+      POSTGRES_USER: ${DEMO_POSTGRES_USER:-examiner}
+      POSTGRES_PASSWORD: ${DEMO_POSTGRES_PASSWORD:?Set DEMO_POSTGRES_PASSWORD}
+      POSTGRES_DB: ${DEMO_POSTGRES_DB:-examiner_demo}
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U \"$$POSTGRES_USER\" -d \"$$POSTGRES_DB\""]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    volumes:
+      - postgres:/var/lib/postgresql/data
+
+  redis:
+    image: redis:7.4-alpine
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 2s
+      timeout: 3s
+      retries: 30
+    volumes:
+      - redis:/data
+
+  migrate:
+    image: examiner-demo-api
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    environment: *backend-env
+    command: ["sh", "-ec", "alembic upgrade head && python -m sample_data.seed"]
+    depends_on:
+      postgres:
+        condition: service_healthy
+
+  api:
+    image: examiner-demo-api
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile
+    environment: *backend-env
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://127.0.0.1:8000/health', timeout=3).close()"]
+      interval: 3s
+      timeout: 4s
+      retries: 20
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+
+  worker:
+    build:
+      context: .
+      dockerfile: apps/api/Dockerfile.worker
+    environment: *backend-env
+    restart: unless-stopped
+    depends_on:
+      migrate:
+        condition: service_completed_successfully
+      redis:
+        condition: service_healthy
+
+  web:
+    build:
+      context: .
+      dockerfile: apps/web/Dockerfile
+    environment:
+      API_INTERNAL_URL: http://api:8000
+    ports:
+      - "127.0.0.1:${DEMO_WEB_PORT:-3300}:3000"
+    restart: unless-stopped
+    depends_on:
+      api:
+        condition: service_healthy
+
+volumes:
+  postgres:
+  redis:

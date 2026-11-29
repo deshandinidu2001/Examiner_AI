@@ -53,6 +53,7 @@ Step 0 used file names, sizes, and extensions. Classification below follows name
 - Study, tutor, generation, and grading requests use a shared Redis model gateway. OpenTelemetry spans and JSON latency samples cover retrieval and model stages. Ollama token counts and configured estimated cost are stored in PostgreSQL. [Observability](docs/observability.md)
 - The study desk can stream microphone frames to an authenticated WebSocket. Silero marks utterances, faster-whisper transcribes them, and the API streams verified study answers to a browser TTS adapter. [Voice latency and WER](docs/voice-latency.md)
 - The local LoRA experiment exports selected reviewed essay attempts, groups by question text, and compares prompted base and adapter MAE and kappa by language. [LoRA experiment](experiments/finetune/README.md)
+- The isolated Docker demo seeds original bilingual textbook pages, MCQs and essays. A manual GitHub Actions workflow targets Cloud Run and a worker pool. [Deployment](docs/deployment-gcp.md)
 - Planned API packages under `apps/api/app/` are `core`, `db`, `models`, `schemas`, `routers`, `services`, `ingest`, `retrieval`, `grading`, `exam`, `agent`, `guardrails`, `voice`, and `llm`.
 - `scripts/` holds tooling. `evals/datasets/`, `evals/reports/`, `experiments/finetune/`, and `sample_data/` reserve space for evaluation, experiments, and original demo materials. `docs/` holds repository and design documentation. `.github/workflows/` holds CI.
 
@@ -76,7 +77,7 @@ Step 0 used file names, sizes, and extensions. Classification below follows name
 
 ## Commands
 
-Run from the repository root in PowerShell. Start the API and web app in separate terminals.
+Run from the repository root in PowerShell. The [Docker demo](README.md#run-the-demo) starts both apps and seeds the sample corpus. For private local development, start the API and web app in separate terminals.
 
 | Task | PowerShell |
 | --- | --- |
@@ -95,19 +96,20 @@ Run from the repository root in PowerShell. Start the API and web app in separat
 | Build the web app | `$env:NEXT_TELEMETRY_DISABLED = '1'`, then `npm.cmd --prefix apps/web run build` |
 | Run the worker | `.\.venv\Scripts\arq.exe app.exam.worker.WorkerSettings` |
 | Run browser smoke tests | `npm.cmd --prefix apps/web run test:e2e` after installing Playwright Chromium |
-| Grade a submitted essay | `POST /sessions/{id}/grade` or use the Practice results screen. See [essay grading](README.md#grade-essay-answers). |
-| Generate a textbook question | `POST /practice/generate` with a subject, or select Essay and a practice source. See [practice modes](README.md#choose-and-generate-practice-questions). |
+| Grade a submitted essay | `POST /sessions/{id}/grade` or use the Practice results screen. See [essay grading](docs/local-development.md#grade-essay-answers). |
+| Generate a textbook question | `POST /practice/generate` with a subject, or select Essay and a practice source. See [practice modes](docs/local-development.md#choose-and-generate-practice-questions). |
 | View study history and progress | `GET /study/history/{conversation_id}` and `GET /progress` with an access token. |
 | Use the tutor | Select Tutor mode in Study or call `POST /agent/chat`. |
-| Run evaluation | `.\.venv\Scripts\python.exe -X utf8 -m evals.smoke`. Full harness planned for step 16. |
-| Query the study API | Send `POST /ask` with `question`, optional `subject`, and optional `language`. See [setup](README.md#ask-a-textbook-question). |
-| Configure local accounts | Set `AUTH_JWT_SECRET` in the ignored `.env`, apply Alembic head, and open the web app. See [account setup](README.md#configure-accounts). |
+| Run evaluation | `.\.venv\Scripts\python.exe -X utf8 -m evals.runner --check` |
+| Seed the demo | `docker compose --env-file .env.demo -f compose.prod.yml run --rm migrate` |
+| Query the study API | Send `POST /ask` with `question`, optional `subject`, and optional `language`. See [setup](docs/local-development.md#ask-a-textbook-question). |
+| Configure local accounts | Set `AUTH_JWT_SECRET` in the ignored `.env`, apply Alembic head, and open the web app. See [account setup](docs/local-development.md#configure-accounts). |
 | Inventory and register documents | `.\.venv\Scripts\python.exe -X utf8 -m app.ingest.inventory` |
 | Run extraction and OCR | `.\.venv\Scripts\python.exe -X utf8 -m app.ingest.extract` after `alembic upgrade head` and `tesseract --list-langs` |
-| Build the textbook index | `.\.venv\Scripts\python.exe -X utf8 -m app.ingest.index_textbooks` after migration and [model setup](README.md#index-extracted-textbooks) |
+| Build the textbook index | `.\.venv\Scripts\python.exe -X utf8 -m app.ingest.index_textbooks` after migration and [model setup](docs/local-development.md#index-extracted-textbooks) |
 | Sample the textbook index | `.\.venv\Scripts\python.exe -X utf8 -m app.ingest.index_textbooks --spot-check` |
-| Import MCQs and marking keys | `.\.venv\Scripts\python.exe -X utf8 -m app.ingest.parse_mcq` after `alembic upgrade head`. See [MCQ import and corrections](README.md#parse-mcq-papers-and-answer-keys). |
-| Import essay parts, rubrics, and topics | `.\.venv\Scripts\python.exe -X utf8 -m app.ingest.parse_essay` after `alembic upgrade head`. See [essay import and corrections](README.md#parse-essay-papers-rubrics-and-topics). |
+| Import MCQs and marking keys | `.\.venv\Scripts\python.exe -X utf8 -m app.ingest.parse_mcq` after `alembic upgrade head`. See [MCQ import and corrections](docs/local-development.md#parse-mcq-papers-and-answer-keys). |
+| Import essay parts, rubrics, and topics | `.\.venv\Scripts\python.exe -X utf8 -m app.ingest.parse_essay` after `alembic upgrade head`. See [essay import and corrections](docs/local-development.md#parse-essay-papers-rubrics-and-topics). |
 
 ## Conventions
 
@@ -132,7 +134,7 @@ Run from the repository root in PowerShell. Start the API and web app in separat
 | G | Redis rolling memory, Postgres weak-topic profile, attempt history and progress dashboard | done | 2, 10, 12, 14 |
 | H | Streaming voice tutor with mic, VAD, STT/LLM/TTS, barge-in and latency metrics | partial | 18 |
 | I | Prompt-injection defense, PII redaction, out-of-scope refusal and groundedness check | done | 12, 14 |
-| J | Scaffold, hygiene and CI checks, language-split evaluation and regression gate, tracing, gateway/costs, fine-tuning, deployment and load tests | partial | 1, 2, 16, 17, 19, 20 |
+| J | Scaffold, hygiene and CI checks, language-split evaluation and regression gate, tracing, gateway/costs, fine-tuning scripts, demo deployment workflow and load tests | done | 1, 2, 16, 17, 19, 20 |
 | K | JWT accounts and roles, usage limits, responsive bilingual web UI and streaming | partial | 1, 2, 9, 11 |
 | DB | PostgreSQL models, pgvector and keyword indexes, migration, bilingual seeds, and schema ERD | done | 2 |
 | A1 | Read-only file discovery, content sampling, SHA-256 manifest, document registration, and inventory review report | done | 3 |
@@ -195,6 +197,8 @@ Run from the repository root in PowerShell. Start the API and web app in separat
 - One local English Science question produced a quote-checked citation in 103 seconds with the CPU reranker. A latency distribution and Sinhala quality measurements await the evaluation harness.
 - Exam selection uses keyed MCQs and essay parts with a stored rubric. Several local papers supply subsets. Sinhala handwriting accuracy and human agreement await labelled samples.
 - Project quality, latency, and grading metrics await the corresponding evaluation scripts and real runs.
+- Real-model Ragas and human grading agreement, labelled Sinhala and English speech measurements, LoRA training, and the live GCP run remain pending.
+- The 45-second local synthetic load runs recorded no request failures at 50 and 100 users. Aggregate p95 was 150 ms and 1,500 ms respectively. [Load test results](docs/load-test.md)
 - The original commit retains raw PDFs. See the [data policy](docs/data-policy.md) before making the repository public.
 
 ## Change log
@@ -220,3 +224,4 @@ Run from the repository root in PowerShell. Start the API and web app in separat
 | 17 | feat(observability): tracing, cost logs, LLM gateway | 2026-11-29 | Added spans, stage latency reports, model usage persistence, and Redis throttling and scope caching. |
 | 18 | feat(voice): real-time voice tutor | 2026-11-29 | Added microphone WebSocket, streaming structured generation, speech boundaries and interruption, browser TTS, and a local WER command. |
 | 19 | feat(finetune): LoRA experiment | 2026-11-29 | Added a private dataset export, PEFT and TRL training script, and MLflow held-out comparison. Training remains pending. |
+| 20 | feat(ops): deployment, load test, public-ready demo, final docs | 2026-11-29 | Added the original-data demo, container builds, GCP workflow, two measured local load runs and recruiter README. Locked the essay editor during navigation saves. |

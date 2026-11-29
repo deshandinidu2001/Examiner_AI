@@ -1,0 +1,87 @@
+name: Deploy synthetic demo to GCP
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  id-token: write
+
+concurrency:
+  group: examiner-gcp-demo
+  cancel-in-progress: false
+
+jobs:
+  deploy:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    environment: gcp-demo
+    env:
+      PROJECT: ${{ vars.GCP_PROJECT }}
+      REGION: ${{ vars.GCP_REGION }}
+      REGISTRY: ${{ vars.GCP_ARTIFACT_REPOSITORY }}
+      NETWORK: ${{ vars.GCP_VPC_NETWORK }}
+      SUBNET: ${{ vars.GCP_VPC_SUBNET }}
+      RUNTIME_IDENTITY: ${{ vars.GCP_RUNTIME_SERVICE_ACCOUNT }}
+      POSTGRES_HOST: ${{ vars.GCP_POSTGRES_HOST }}
+      POSTGRES_USER: ${{ vars.GCP_POSTGRES_USER }}
+      POSTGRES_DB: ${{ vars.GCP_POSTGRES_DB }}
+      POSTGRES_SECRET: ${{ vars.GCP_POSTGRES_SECRET }}
+      REDIS_SECRET: ${{ vars.GCP_REDIS_URL_SECRET }}
+      AUTH_SECRET: ${{ vars.GCP_AUTH_JWT_SECRET }}
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          persist-credentials: false
+      - name: Build the three containers
+        shell: bash
+        run: |
+          set -euo pipefail
+          image="${REGION:?}-docker.pkg.dev/${PROJECT:?}/${REGISTRY:?}"
+          printf 'IMAGE_PREFIX=%s\n' "$image" >> "$GITHUB_ENV"
+          docker build -f apps/api/Dockerfile -t "$image/api:$GITHUB_SHA" .
+          docker build -f apps/api/Dockerfile.worker -t "$image/worker:$GITHUB_SHA" .
+          docker build -f apps/web/Dockerfile -t "$image/web:$GITHUB_SHA" .
+      - uses: google-github-actions/auth@v3
+        with:
+          project_id: ${{ vars.GCP_PROJECT }}
+          workload_identity_provider: ${{ secrets.GCP_WORKLOAD_IDENTITY_PROVIDER }}
+          service_account: ${{ secrets.GCP_DEPLOY_SERVICE_ACCOUNT }}
+      - uses: google-github-actions/setup-gcloud@v3
+        with:
+          version: ">= 550.0.0"
+      - name: Push images to Artifact Registry
+        shell: bash
+        run: |
+          set -euo pipefail
+          gcloud auth configure-docker "$REGION-docker.pkg.dev" --quiet
+          for service in api worker web; do
+            docker push "$IMAGE_PREFIX/$service:$GITHUB_SHA"
+          done
+      - name: Migrate, seed and deploy
+        shell: bash
+        run: |
+          set -euo pipefail
+          common=(--region "$REGION" --project "$PROJECT" --quiet)
+          runtime=(--network "${NETWORK:?}" --subnet "${SUBNET:?}"
+            --vpc-egress private-ranges-only --service-account "${RUNTIME_IDENTITY:?}")
+          backend="POSTGRES_HOST=${POSTGRES_HOST:?},POSTGRES_PORT=5432,POSTGRES_USER=${POSTGRES_USER:?},POSTGRES_DB=${POSTGRES_DB:?},AUTH_SECURE_COOKIE=true,EXAMINER_DEMO_MODE=true"
+          secrets="POSTGRES_PASSWORD=${POSTGRES_SECRET:?}:latest,REDIS_URL=${REDIS_SECRET:?}:latest,AUTH_JWT_SECRET=${AUTH_SECRET:?}:latest"
+          gcloud run jobs deploy examiner-demo-migrate "${common[@]}" "${runtime[@]}" \
+            --image "$IMAGE_PREFIX/api:$GITHUB_SHA" --set-env-vars "$backend" \
+            --set-secrets "$secrets" --max-retries 1 --command /bin/sh \
+            --args='^@^-ec@alembic upgrade head && python -m sample_data.seed'
+          gcloud run jobs execute examiner-demo-migrate "${common[@]}" --wait
+          gcloud run worker-pools deploy examiner-demo-worker "${common[@]}" "${runtime[@]}" \
+            --image "$IMAGE_PREFIX/worker:$GITHUB_SHA" --instances 1 \
+            --set-env-vars "$backend" --set-secrets "$secrets"
+          gcloud run deploy examiner-demo "${common[@]}" "${runtime[@]}" \
+            --execution-environment gen2 --allow-unauthenticated --max-instances 3 \
+            --container web --image "$IMAGE_PREFIX/web:$GITHUB_SHA" --port 3000 \
+            --set-env-vars API_INTERNAL_URL=http://127.0.0.1:8000 --depends-on api \
+            --container api --image "$IMAGE_PREFIX/api:$GITHUB_SHA" \
+            --set-env-vars "$backend" --set-secrets "$secrets" \
+            --startup-probe 'httpGet.path=/health,httpGet.port=8000'
+          url="$(gcloud run services describe examiner-demo "${common[@]}" --format='value(status.url)')"
+          curl --fail --silent --show-error --retry 3 --max-time 30 "$url/" > /dev/null

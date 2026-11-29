@@ -1,0 +1,23 @@
+{
+  "book": "Water in the School Garden · පාසල් වත්තේ ජලය",
+  "pages": [
+    {
+      "language": "en",
+      "title": "Water in the school garden",
+      "passage": "A covered barrel stores rainwater for the garden. A mesh screen keeps fallen leaves out of the barrel. A cover reduces evaporation.",
+      "mcq": "What keeps fallen leaves out of the rainwater barrel?",
+      "options": ["A mesh screen", "A flag", "A measuring cup", "A stone path"],
+      "essay": "Describe two ways the school garden collects and protects rainwater.",
+      "rubric": ["A covered barrel stores rainwater for the garden.", "A mesh screen keeps fallen leaves out of the barrel."]
+    },
+    {
+      "language": "si",
+      "title": "පාසල් වත්තේ ජලය",
+      "passage": "පියනක් සහිත බැරලයක වැසි ජලය ගබඩා කරයි. දැල් පෙරහනක් මගින් කොළ බැරලයට වැටීම වළක්වයි. පියන වාෂ්පීකරණය අඩු කරයි.",
+      "mcq": "වැසි ජල බැරලයට කොළ වැටීම වළක්වන්නේ කුමක්ද?",
+      "options": ["දැල් පෙරහනක්", "කොඩියක්", "මිනුම් කෝප්පයක්", "ගල් පාරක්"],
+      "essay": "පාසල් වත්තේ වැසි ජලය එකතු කර ආරක්ෂා කරන ක්‍රම දෙකක් විස්තර කරන්න.",
+      "rubric": ["පියනක් සහිත බැරලයක වැසි ජලය ගබඩා කරයි.", "දැල් පෙරහනක් මගින් කොළ බැරලයට වැටීම වළක්වයි."]
+    }
+  ]
+}

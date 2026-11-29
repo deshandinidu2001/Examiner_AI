@@ -1,0 +1,11 @@
+FROM python:3.11-bookworm
+
+ENV PYTHONUNBUFFERED=1 PIP_DISABLE_PIP_VERSION_CHECK=1
+WORKDIR /app
+COPY pyproject.toml README.md ./
+COPY apps/api/app apps/api/app
+RUN --mount=type=secret,id=registry_ca --mount=type=cache,target=/root/.cache/pip \
+    if [ -f /run/secrets/registry_ca ]; then export PIP_CERT=/run/secrets/registry_ca; fi; \
+    python -m pip install .
+USER 10001
+CMD ["arq", "app.exam.worker.WorkerSettings"]

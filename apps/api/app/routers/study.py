@@ -23,6 +23,7 @@ from app.retrieval.rerank import BgeReranker
 from app.retrieval.search import HybridRetriever
 from app.schemas.study import AskRequest
 from app.services.auth import consume_usage, current_user
+from app.services.demo import DemoModel, DemoSearch, enabled
 from app.services.memory import ConversationMemory, ConversationState, conversation_memory
 from app.services.study import StudyService
 
@@ -40,6 +41,10 @@ class StudySettings(BaseSettings):
 
 @cache
 def study_service() -> StudyService:
+    if enabled():
+        model = DemoModel()
+        engine = create_engine(DatabaseSettings().url(), hide_parameters=True)
+        return StudyService(DemoSearch(engine), model, policy=StudyPolicy(model))
     try:
         options = StudySettings()
         database = DatabaseSettings()
@@ -52,8 +57,8 @@ def study_service() -> StudyService:
     retriever = HybridRetriever(
         create_engine(database.url(), hide_parameters=True), embedder, reranker
     )
-    model = gateway(options.study_ollama_model)
-    return StudyService(retriever, model, options.study_minimum_relevance, StudyPolicy(model))
+    client = gateway(options.study_ollama_model)
+    return StudyService(retriever, client, options.study_minimum_relevance, StudyPolicy(client))
 
 
 def event(name: str, data: object) -> str:

@@ -12,6 +12,7 @@ import { VoiceButton } from "./voice-button";
 import type { TextbookReference, Topic } from "../lib/exam";
 
 const PdfPane = dynamic(() => import("./pdf-pane").then(({ PdfPane }) => PdfPane), { ssr: false });
+const demo = process.env.NEXT_PUBLIC_EXAMINER_DEMO === "true";
 type Section = "study" | "practice" | "progress";
 type Turn = { question: string; answer: string };
 
@@ -28,6 +29,7 @@ const copy = {
     passwordHint: "Use at least 10 characters.", accessError: "Check your email and password and try again.",
     duplicate: "An account already uses that email address.", signOut: "Sign out", study: "Study desk",
     practice: "Timed practice",
+    demo: "Synthetic demo · original material and deterministic grading",
     progress: "Progress", newChat: "New conversation", history: "Earlier questions",
     tutor: "Tutor mode",
     subject: "Subject", all: "All subjects", topic: "Topic", allTopics: "All topics", question: "Your question",
@@ -44,6 +46,7 @@ const copy = {
     accessError: "විද්‍යුත් තැපැල් ලිපිනය සහ මුරපදය පරීක්ෂා කර නැවත උත්සාහ කරන්න.",
     duplicate: "මෙම ලිපිනයට දැනටමත් ගිණුමක් ඇත.", signOut: "ඉවත් වන්න", study: "අධ්‍යයන කවුළුව",
     practice: "කාල සීමා සහිත පුහුණුව",
+    demo: "ආදර්ශ අනුවාදය · ආදර්ශ අන්තර්ගතය සහ රීති මත ලකුණු දීම",
     progress: "ප්‍රගතිය", newChat: "නව සංවාදයක්", history: "පෙර ප්‍රශ්න",
     tutor: "උපකාරක ගුරු ප්‍රකාරය",
     subject: "විෂය", all: "සියලු විෂයයන්", topic: "මාතෘකාව", allTopics: "සියලු මාතෘකා",
@@ -245,6 +248,7 @@ export function Workspace() {
           {account && <button type="button" className="secondary" onClick={signOut}>{t.signOut}</button>}
         </div>
       </header>
+      {demo && <p className="muted">{t.demo}</p>}
       {account && <nav className="workspace-nav">
         <button type="button" aria-current={section === "study" ? "page" : undefined} onClick={() => openSection("study")}>{t.study}</button>
         <button type="button" aria-current={section === "practice" ? "page" : undefined} onClick={() => openSection("practice")}>{t.practice}</button>
@@ -308,7 +312,7 @@ export function Workspace() {
                 onChange={(event) => setTutor(event.target.checked)} /> {t.tutor}</label>
               <button type="submit" disabled={busy || voiceActive} className="primary">{busy ? t.searching : t.ask}</button>
             </form>
-            {section === "study" && <VoiceButton key={`${language}/${subject}/${topic ?? ""}`}
+            {!demo && section === "study" && <VoiceButton key={`${language}/${subject}/${topic ?? ""}`}
               language={language} subject={subject} topic={topic} disabled={busy}
               onActive={setVoiceActive}
               onSpeech={() => { setAnswer(""); setCitations([]); }}

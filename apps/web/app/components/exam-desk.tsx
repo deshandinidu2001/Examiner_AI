@@ -325,7 +325,7 @@ export function ExamDesk({ accountId, language, subjects, onSource }: {
         ) : (
           <div className="stack">
             <label>{t.answer}
-              <textarea rows={9} maxLength={24000} disabled={closed || current.locked || reading} value={answer}
+              <textarea rows={9} maxLength={24000} disabled={closed || current.locked || unavailable} value={answer}
                 onChange={(event) => {
                   const text = event.target.value.normalize("NFC");
                   pending.current[current.id] = text;

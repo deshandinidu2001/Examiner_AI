@@ -10,6 +10,7 @@ from app.models import User
 from app.routers.exam import Store
 from app.routers.study import StudySettings
 from app.services.auth import consume_usage
+from app.services.demo import DemoModel, enabled
 from app.services.practice import (
     DraftRejected,
     GeneratedQuestion,
@@ -22,6 +23,8 @@ router = APIRouter()
 
 @cache
 def generator() -> StructuredLLM:
+    if enabled():
+        return DemoModel()
     return gateway(StudySettings().study_ollama_model)
 
 

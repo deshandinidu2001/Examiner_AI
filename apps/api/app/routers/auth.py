@@ -145,8 +145,15 @@ def import_status(
 
 
 def textbook_file(root: Path, subject: str, relative: str) -> Path:
+    from app.services.demo import DEMO_PDF, SLUG, enabled
+
     path = Path(relative)
     missing = HTTPException(404, "The textbook PDF is unavailable.")
+    if enabled() and subject == SLUG and path == DEMO_PDF:
+        candidate = root / DEMO_PDF
+        if candidate.resolve() == candidate and candidate.is_file():
+            return candidate
+        raise missing
     if path.is_absolute() or not path.parts or path.parts[0].casefold() != subject:
         raise missing
     subject_dir = (root / path.parts[0]).resolve()

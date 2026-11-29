@@ -17,6 +17,7 @@ from app.llm.local import LocalModelError
 from app.routers.exam import Actor, Clock, Store
 from app.routers.study import StudySettings, study_service
 from app.schemas.exam import ExamResult
+from app.services.demo import DemoModel, enabled
 
 router = APIRouter()
 RecordId = Annotated[int, Path(gt=0, le=2147483647)]
@@ -44,6 +45,8 @@ class StudyLocator:
 
 @cache
 def grading_service() -> EssayGrader:
+    if enabled():
+        return EssayGrader(DemoModel(), StudyLocator())
     settings = StudySettings()
     return EssayGrader(gateway(settings.study_ollama_model), StudyLocator())
 

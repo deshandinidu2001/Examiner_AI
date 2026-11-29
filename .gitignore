@@ -17,3 +17,4 @@ __pycache__/
 *.tsbuildinfo
 /apps/web/next-env.d.ts
 /output/
+gha-creds-*.json
