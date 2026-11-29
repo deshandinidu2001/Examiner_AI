@@ -17,6 +17,7 @@ from app.llm.local import LocalModelError, LocalStructuredLLM
 from app.retrieval.rerank import BgeReranker
 from app.retrieval.search import HybridRetriever
 from app.schemas.study import AskRequest
+from app.services.auth import consume_usage
 from app.services.study import StudyService
 
 router = APIRouter()
@@ -70,7 +71,7 @@ def study_events(service: StudyService, request: AskRequest) -> Iterator[str]:
     yield event("done", {"language": result.language, "refused": result.refused})
 
 
-@router.post("/ask", response_class=StreamingResponse)
+@router.post("/ask", response_class=StreamingResponse, dependencies=[Depends(consume_usage)])
 def ask(
     request: AskRequest, service: Annotated[StudyService, Depends(study_service)]
 ) -> StreamingResponse:

@@ -6,7 +6,7 @@ The current scaffold provides a FastAPI health endpoint, a bilingual Next.js pre
 
 ## Local setup
 
-Install Python 3.11 or later, Node.js 20.19 or later, Git, and Docker Desktop with Linux containers and Compose. Run these commands from the repository root in PowerShell.
+Install Python 3.11 or later, Node.js 22.13 or later, Git, and Docker Desktop with Linux containers and Compose. Run these commands from the repository root in PowerShell.
 
 ```powershell
 if (-not (Test-Path -LiteralPath '.env')) {
@@ -131,14 +131,27 @@ ollama pull qwen3:4b
 .\.venv\Scripts\python.exe -m uvicorn app.main:app
 ```
 
-Use `POST /ask` with a JSON body containing `question` and an optional `subject` slug or `language` override. Responses arrive as server-sent events with `status`, `citations`, `delta`, and `done`. A citation includes the textbook document ID, PDF page, and printed page when available. The service checks that a cited quote appears in the retrieved passage before streaming the answer.
+Use the web study desk or send an authenticated `POST /ask` with a JSON body containing `question` and an optional `subject` slug or `language` override. Responses arrive as server-sent events with `status`, `citations`, `delta`, and `done`. A citation includes the textbook document ID, PDF page, and printed page when available. The service checks that a cited quote appears in the retrieved passage before streaming the answer.
 
 ```powershell
-curl.exe -N -H "Content-Type: application/json" -d '{"question":"What is evaporation?","subject":"science","language":"en"}' http://127.0.0.1:8000/ask
+curl.exe -N -H "Authorization: Bearer $accessToken" -H "Content-Type: application/json" -d '{"question":"What is evaporation?","subject":"science","language":"en"}' http://127.0.0.1:8000/ask
 .\.venv\Scripts\python.exe -X utf8 -m evals.smoke
 ```
 
 The smoke run uses ten original fixtures and checks five Sinhala and five English citations with fake models.
+
+## Configure accounts
+
+Set `AUTH_JWT_SECRET` to a randomly generated secret of at least 32 bytes in the ignored root `.env`. Keep `AUTH_SECURE_COOKIE=false` for loopback HTTP and set it to `true` for HTTPS deployments.
+
+```powershell
+.\.venv\Scripts\python.exe -m pip install -e '.[dev,index]'
+.\.venv\Scripts\python.exe -m alembic upgrade head
+npm.cmd --prefix apps/web ci --no-audit
+npm.cmd --prefix apps/web run dev
+```
+
+Start the API and open the web app at `http://127.0.0.1:3000`. Register a student account, choose the language, and select a textbook source to open its cited PDF page. The browser restores a valid session through a same-origin HttpOnly refresh cookie. The default study budget is 40 requests per account per UTC day. Administrator access is assigned in PostgreSQL and is required for the import-status endpoint.
 
 ## Checks
 

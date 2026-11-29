@@ -1,6 +1,7 @@
 """Public database models and complete Alembic metadata."""
 
 from app.db.base import Base
+from app.models.auth import DailyUsage, RefreshToken
 from app.models.content import (
     Document,
     DocumentPage,
@@ -18,6 +19,7 @@ from app.models.usage import LlmUsage
 __all__ = [
     "Attempt",
     "Base",
+    "DailyUsage",
     "Document",
     "DocumentPage",
     "ExamSession",
@@ -26,6 +28,7 @@ __all__ = [
     "McqOption",
     "Paper",
     "Question",
+    "RefreshToken",
     "RubricPoint",
     "SessionAnswer",
     "Subject",

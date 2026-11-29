@@ -1,0 +1,237 @@
+"use client";
+
+import dynamic from "next/dynamic";
+import { useEffect, useState, type FormEvent } from "react";
+import {
+  api, events, restoreSession, storeSession, type Account,
+  type AccountSession, type Citation, type Language, type Subject,
+} from "../lib/api";
+
+const PdfPane = dynamic(() => import("./pdf-pane").then(({ PdfPane }) => PdfPane), { ssr: false });
+
+const copy = {
+  en: {
+    tagline: "Exam practice in Sinhala and English",
+    intro: "Find answers in your textbooks and open the cited page.",
+    login: "Sign in", register: "Create account", email: "Email address", password: "Password",
+    passwordHint: "Use at least 10 characters.", accessError: "Check your email and password and try again.",
+    duplicate: "An account already uses that email address.", signOut: "Sign out", study: "Study desk",
+    subject: "Subject", all: "All subjects", question: "Your question",
+    ask: "Ask a question", searching: "Searching textbooks…", sources: "Textbook sources",
+    empty: "Sources appear here when an answer has supporting evidence.", page: "Page",
+    close: "Close textbook", quota: "You’ve used today’s study requests.",
+    unavailable: "The service is unavailable. Try again shortly.", answer: "Answer",
+  },
+  si: {
+    tagline: "සිංහල සහ ඉංග්‍රීසි භාෂාවෙන් විභාග පුහුණුව",
+    intro: "පෙළපොත්වලින් පිළිතුරු සොයා මූලාශ්‍ර පිටුව විවෘත කරන්න.",
+    login: "පිවිසෙන්න", register: "ගිණුමක් සාදන්න", email: "විද්‍යුත් තැපැල් ලිපිනය",
+    password: "මුරපදය", passwordHint: "අවම වශයෙන් අක්ෂර 10ක් භාවිත කරන්න.",
+    accessError: "විද්‍යුත් තැපැල් ලිපිනය සහ මුරපදය පරීක්ෂා කර නැවත උත්සාහ කරන්න.",
+    duplicate: "මෙම ලිපිනයට දැනටමත් ගිණුමක් ඇත.", signOut: "ඉවත් වන්න", study: "අධ්‍යයන කවුළුව",
+    subject: "විෂය", all: "සියලු විෂයයන්", question: "ඔබේ ප්‍රශ්නය", ask: "ප්‍රශ්නයක් අසන්න",
+    searching: "පෙළපොත් සොයමින්…", sources: "පෙළපොත් මූලාශ්‍ර",
+    empty: "පිළිතුරට මූලාශ්‍ර තිබේ නම් ඒවා මෙහි පෙන්වයි.", page: "පිටුව",
+    close: "පෙළපොත වසන්න", quota: "අද අධ්‍යයන ඉල්ලීම් සීමාව අවසන්.",
+    unavailable: "සේවාව දැන් ලබාගත නොහැක. මඳකින් නැවත උත්සාහ කරන්න.", answer: "පිළිතුර",
+  },
+};
+
+export function Workspace() {
+  const [language, setLanguage] = useState<Language>("en");
+  const [account, setAccount] = useState<Account | null>(null);
+  const [subjects, setSubjects] = useState<Subject[]>([]);
+  const [subject, setSubject] = useState("");
+  const [question, setQuestion] = useState("");
+  const [answer, setAnswer] = useState("");
+  const [citations, setCitations] = useState<Citation[]>([]);
+  const [source, setSource] = useState<Citation>();
+  const [create, setCreate] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  const t = copy[language];
+
+  useEffect(() => {
+    let active = true;
+    restoreSession().then((session) => {
+      if (active && session) {
+        setAccount(session.account);
+        setLanguage(session.account.preferred_language);
+      }
+    }).catch(() => undefined);
+    return () => { active = false; };
+  }, []);
+
+  useEffect(() => {
+    if (!account) return;
+    const controller = new AbortController();
+    api("/subjects", { signal: controller.signal })
+      .then(async (response) => { if (response.ok) setSubjects(await response.json() as Subject[]); })
+      .catch(() => undefined);
+    return () => controller.abort();
+  }, [account]);
+
+  async function signIn(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    const data = new FormData(event.currentTarget);
+    try {
+      const credentials = { email: data.get("email"), password: data.get("password") };
+      const response = await fetch(create ? "/api/auth/register" : "/api/auth/login", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(create ? { ...credentials, preferred_language: language } : credentials),
+      });
+      if (response.ok) {
+        const session = await response.json() as AccountSession;
+        storeSession(session);
+        setAccount(session.account);
+        setLanguage(session.account.preferred_language);
+      } else {
+        setError(response.status === 409 ? t.duplicate : response.status >= 500 ? t.unavailable : t.accessError);
+      }
+    } catch {
+      setError(t.unavailable);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function signOut() {
+    try {
+      const response = await fetch("/api/auth/logout", { method: "POST" });
+      if (!response.ok) {
+        setError(t.unavailable);
+        return;
+      }
+      storeSession(null);
+      setAccount(null);
+      setQuestion("");
+      setAnswer("");
+      setCitations([]);
+      setSource(undefined);
+    } catch {
+      setError(t.unavailable);
+    }
+  }
+
+  async function ask(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    setBusy(true);
+    setError("");
+    setAnswer("");
+    setCitations([]);
+    setSource(undefined);
+    try {
+      const response = await api("/ask", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ question, subject: subject || null, language }),
+      });
+      if (response.status === 429) {
+        setError(t.quota);
+        return;
+      }
+      for await (const frame of events(response)) {
+        if (frame.name === "error") setError(t.unavailable);
+        if (frame.name === "citations") setCitations((frame.data as { items: Citation[] }).items);
+        if (frame.name === "delta") {
+          const text = (frame.data as { text: string }).text;
+          setAnswer((existing) => existing + text);
+        }
+      }
+    } catch {
+      setError(t.unavailable);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  return (
+    <main className="workspace" lang={language}>
+      <header className="workspace-bar">
+        <h1>Examiner AI</h1>
+        <div className="bar-actions">
+          <div className="language-picker">
+            <button type="button" lang="en" aria-pressed={language === "en"} onClick={() => setLanguage("en")}>English</button>
+            <button type="button" lang="si" aria-pressed={language === "si"} onClick={() => setLanguage("si")}>සිංහල</button>
+          </div>
+          {account && <button type="button" className="secondary" onClick={signOut}>{t.signOut}</button>}
+        </div>
+      </header>
+      {!account ? (
+        <div className="auth-layout">
+          <section className="study-cover">
+            <h2>{t.tagline}</h2>
+            <p lang="si">ශ්‍රී ලංකාවේ සිසුන් සඳහා විභාග පුහුණුව</p>
+            <p>{t.intro}</p>
+          </section>
+          <section className="panel">
+            <h2>{create ? t.register : t.login}</h2>
+            <form className="stack" onSubmit={signIn}>
+              <label>{t.email}<input name="email" type="email" autoComplete="email" required /></label>
+              <label>
+                {t.password}
+                <input name="password" type="password" minLength={create ? 10 : 1} maxLength={128}
+                  autoComplete={create ? "new-password" : "current-password"} required />
+              </label>
+              {create && <p className="muted">{t.passwordHint}</p>}
+              {error && <p role="alert" className="error">{error}</p>}
+              <button type="submit" className="primary" disabled={busy}>{create ? t.register : t.login}</button>
+              <button type="button" className="secondary" onClick={() => { setError(""); setCreate(!create); }}>
+                {create ? t.login : t.register}
+              </button>
+            </form>
+          </section>
+        </div>
+      ) : (
+        <div className="study-layout">
+          <section className="panel">
+            <h2>{t.study}</h2>
+            <form onSubmit={ask} className="stack">
+              <label>
+                {t.subject}
+                <select value={subject} onChange={(event) => setSubject(event.target.value)}>
+                  <option value="">{t.all}</option>
+                  {subjects.map((item) => <option key={item.id} value={item.slug}>
+                    {language === "si" ? item.name_si : item.name_en}
+                  </option>)}
+                </select>
+              </label>
+              <label>
+                {t.question}
+                <textarea value={question} onChange={(event) => setQuestion(event.target.value)}
+                  rows={4} minLength={3} maxLength={900} required />
+              </label>
+              <button type="submit" disabled={busy} className="primary">{busy ? t.searching : t.ask}</button>
+            </form>
+            {error && <p role="alert" className="error">{error}</p>}
+            {answer && <section className="answer"><h3>{t.answer}</h3><p aria-live="polite">{answer}</p></section>}
+          </section>
+          <aside className="panel source-list">
+            <h2>{t.sources}</h2>
+            {citations.length ? citations.map((citation) => (
+              <button key={citation.chunk_id} type="button" className="citation" onClick={() => setSource(citation)}>
+                <strong>{citation.book}</strong>
+                <span>{t.page} {citation.printed_page || citation.pdf_page}</span>
+                <span>{citation.quote}</span>
+              </button>
+            )) : <p className="muted">{t.empty}</p>}
+          </aside>
+        </div>
+      )}
+      {source && (
+        <section className="viewer panel" aria-label={t.sources}>
+          <div className="viewer-title">
+            <h2>{source.book}</h2>
+            <button type="button" className="secondary" onClick={() => setSource(undefined)}>{t.close}</button>
+          </div>
+          <div className="pdf-scroll">
+            <PdfPane key={source.chunk_id} citation={source} language={language} />
+          </div>
+        </section>
+      )}
+    </main>
+  );
+}

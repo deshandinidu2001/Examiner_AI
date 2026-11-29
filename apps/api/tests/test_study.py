@@ -11,6 +11,7 @@ from app.models import Document, Subject, TextbookChunk
 from app.retrieval.search import HybridRetriever, Passage, fuse, word_query
 from app.routers.study import study_service
 from app.schemas.study import AskRequest
+from app.services.auth import consume_usage
 from app.services.study import StudyService
 from evals.smoke import FakeLLM, run_smoke
 
@@ -32,6 +33,7 @@ def test_stream_emits_verified_citations_and_nfc_deltas() -> None:
     app.dependency_overrides[study_service] = lambda: StudyService(
         SourceRetriever(SOURCE), FakeLLM()
     )
+    app.dependency_overrides[consume_usage] = lambda: None
     try:
         with TestClient(app) as client:
             response = client.post(
@@ -48,6 +50,7 @@ def test_stream_emits_verified_citations_and_nfc_deltas() -> None:
             assert '"refused": false' in response.text
     finally:
         del app.dependency_overrides[study_service]
+        del app.dependency_overrides[consume_usage]
 
 
 def test_weak_retrieval_and_an_unverifiable_quote_trigger_refusal() -> None:

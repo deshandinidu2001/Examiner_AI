@@ -5,6 +5,7 @@ Revision `0002` adds `document_pages` for page text, extraction provenance, and 
 Revision `0003` adds token counts and source, extraction, and embedding provenance to `textbook_chunks`.
 Revision `0004` adds MCQ import status, the expected paper length, and question parse provenance.
 Revision `0005` stores question topic confidence for chapter-based classification.
+Revision `0006` adds refresh-token digests and atomic per-account daily request counters.
 
 ## Entity relationships
 
@@ -24,6 +25,8 @@ erDiagram
     QUESTIONS ||..o{ MCQ_OPTIONS : lists
     QUESTIONS ||..o{ RUBRIC_POINTS : defines
     USERS ||..o{ EXAM_SESSIONS : starts
+    USERS ||..o{ REFRESH_TOKENS : rotates
+    USERS ||..o{ DAILY_USAGE : consumes
     USERS o|..o{ LLM_USAGE : incurs
     PAPERS o|..o{ EXAM_SESSIONS : supplies
     EXAM_SESSIONS ||..o{ SESSION_ANSWERS : orders
@@ -135,6 +138,16 @@ erDiagram
         string preferred_language
         string role
         timestamp created_at
+    }
+    REFRESH_TOKENS {
+        string digest PK
+        integer user_id FK
+        timestamp expires_at
+    }
+    DAILY_USAGE {
+        integer user_id PK, FK
+        date day PK
+        integer requests
     }
     EXAM_SESSIONS {
         integer id PK

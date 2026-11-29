@@ -1,12 +1,44 @@
 from typing import Literal
 
-from fastapi import FastAPI
+from fastapi import FastAPI, Request
+from fastapi.exceptions import RequestValidationError
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse
 from pydantic import BaseModel
+from pydantic_settings import BaseSettings, SettingsConfigDict
 
+from app.routers.auth import router as auth_router
 from app.routers.study import router as study_router
 
+
+class ApiSettings(BaseSettings):
+    model_config = SettingsConfigDict(env_file=".env", extra="ignore")
+    api_cors_origins: list[str] = ["http://127.0.0.1:3000", "http://localhost:3000"]
+
+
 app = FastAPI(title="Examiner AI")
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=ApiSettings().api_cors_origins,
+    allow_credentials=True,
+    allow_methods=["GET", "POST", "PUT"],
+    allow_headers=["Authorization", "Content-Type", "Range"],
+)
+app.include_router(auth_router)
 app.include_router(study_router)
+
+
+@app.exception_handler(RequestValidationError)
+async def invalid_request(request: Request, error: RequestValidationError) -> JSONResponse:
+    return JSONResponse(
+        status_code=422,
+        content={
+            "detail": [
+                {"loc": entry["loc"], "msg": entry["msg"], "type": entry["type"]}
+                for entry in error.errors()
+            ]
+        },
+    )
 
 
 class HealthResponse(BaseModel):
