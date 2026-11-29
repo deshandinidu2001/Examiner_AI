@@ -14,6 +14,7 @@ from app.routers.grading import router as grading_router
 from app.routers.practice import router as practice_router
 from app.routers.progress import router as progress_router
 from app.routers.study import router as study_router
+from app.routers.voice import router as voice_router
 
 
 class ApiSettings(BaseSettings):
@@ -22,6 +23,7 @@ class ApiSettings(BaseSettings):
 
 
 app = FastAPI(title="Examiner AI")
+app.state.voice_origins = ApiSettings().api_cors_origins
 app.add_middleware(
     CORSMiddleware,
     allow_origins=ApiSettings().api_cors_origins,
@@ -36,6 +38,7 @@ app.include_router(grading_router)
 app.include_router(practice_router)
 app.include_router(progress_router)
 app.include_router(study_router)
+app.include_router(voice_router)
 
 
 @app.exception_handler(RequestValidationError)

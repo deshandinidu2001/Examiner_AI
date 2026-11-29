@@ -8,6 +8,7 @@ import {
 } from "../lib/api";
 import { ExamDesk } from "./exam-desk";
 import { ProgressDesk } from "./progress-desk";
+import { VoiceButton } from "./voice-button";
 import type { TextbookReference, Topic } from "../lib/exam";
 
 const PdfPane = dynamic(() => import("./pdf-pane").then(({ PdfPane }) => PdfPane), { ssr: false });
@@ -70,6 +71,7 @@ export function Workspace() {
   const [source, setSource] = useState<TextbookReference>();
   const [create, setCreate] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [voiceActive, setVoiceActive] = useState(false);
   const [error, setError] = useState("");
   const t = copy[language];
   const earlierTurns = turns.at(-1)?.answer === answer ? turns.slice(0, -1) : turns;
@@ -304,8 +306,15 @@ export function Workspace() {
               </label>
               <label className="inline-check"><input type="checkbox" checked={tutor}
                 onChange={(event) => setTutor(event.target.checked)} /> {t.tutor}</label>
-              <button type="submit" disabled={busy} className="primary">{busy ? t.searching : t.ask}</button>
+              <button type="submit" disabled={busy || voiceActive} className="primary">{busy ? t.searching : t.ask}</button>
             </form>
+            {section === "study" && <VoiceButton key={`${language}/${subject}/${topic ?? ""}`}
+              language={language} subject={subject} topic={topic} disabled={busy}
+              onActive={setVoiceActive}
+              onSpeech={() => { setAnswer(""); setCitations([]); }}
+              onTranscript={setQuestion}
+              onDelta={(text) => setAnswer((current) => current + text)}
+              onCitations={setCitations} />}
             {error && <p role="alert" className="error">{error}</p>}
             {answer && <section className="answer"><h3>{t.answer}</h3><p aria-live="polite">{answer}</p></section>}
             {earlierTurns.length > 0 && <details className="study-history">
