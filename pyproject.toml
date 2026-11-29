@@ -32,6 +32,7 @@ dependencies = [
 
 [project.optional-dependencies]
 index = ["transformers>=4.57,<5"]
+eval = ["openai>=2,<3", "ragas>=0.4,<1", "scikit-learn>=1.6,<2", "pandas>=2.2,<4"]
 dev = [
     "httpx2>=2.16,<3",
     "pytest>=8,<10",

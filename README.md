@@ -209,3 +209,25 @@ npm.cmd --prefix apps/web run build
 ```
 
 CI installs dependencies and runs the offline checks on synthetic inputs. To also test migrations and model round trips against the local Compose PostgreSQL service, run `.\.venv\Scripts\python.exe -m pytest --run-postgres` from the repository root. The integration tests create and remove temporary databases.
+
+## Reproduce the evaluation
+
+The offline fixture uses fake models and original passages. It gates regressions above
+0.05 per language and metric. Run `python -X utf8 -m evals.runner --check` from the
+repository root. The [offline report](evals/reports/offline.json) records the sample sizes.
+
+| Metric | Sinhala | English | Mixed |
+| --- | ---: | ---: | ---: |
+| Synthetic study cases | 5 | 5 | 3 |
+| Recall@5 / MRR / correct citation rate | 1.00 | 1.00 | 1.00 |
+| Synthetic grading MAE / Cohen’s kappa | 0.00 / 1.00 | 0.00 / 1.00 | 0.00 / 1.00 |
+| Synthetic guardrail pass rate | 1.00 | 1.00 | 1.00 |
+| Ragas faithfulness / answer relevancy | TBD | TBD | TBD |
+| Human grading MAE / Cohen’s kappa | TBD | TBD | TBD |
+
+The manual Real-model evaluation workflow uses the `OPENAI_API_KEY` Actions secret and
+the `EVAL_ANSWER_MODEL`, `EVAL_JUDGE_MODEL`, and `EVAL_EMBEDDING_MODEL` repository variables.
+It uploads aggregate metrics from the original fixture. For human agreement, install
+`.[eval]`, fill the [CSV template](evals/datasets/grading_human.csv) in ignored `data/`,
+then run `python -X utf8 -m evals.runner --human data/grading_human.csv`. Each row must
+match an existing graded question in the local database.

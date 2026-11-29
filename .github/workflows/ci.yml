@@ -31,6 +31,8 @@ jobs:
         run: python -m ruff check .
       - name: Test Python
         run: python -m pytest --disable-socket --allow-unix-socket
+      - name: Check offline evaluation baseline
+        run: python -m evals.runner --check
       - uses: actions/setup-node@v6
         with:
           node-version: "22"

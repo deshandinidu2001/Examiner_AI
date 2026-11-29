@@ -49,6 +49,7 @@ Step 0 used file names, sizes, and extensions. Classification below follows name
 - Practice can filter eligible questions by year, textbook topic, lecture phrase, or question origin. The generator verifies its model answer and rubric excerpts against an indexed textbook passage before saving a question with its source page.
 - Study requests use injection checks, a school-scope classifier, and a groundedness check before streaming. Redis keeps account-scoped recent turns and a rolling summary for query rewriting. PostgreSQL accumulates topic scores from graded attempts for the progress dashboard.
 - LangGraph routes tutor requests to five scoped tools. The graph limits tool calls, reuses existing services, and streams tool events with findings and citations. [Tutor graph](docs/tutor-graph.md)
+- CI compares synthetic retrieval, grading, and guardrail metrics by language. A manual workflow runs Ragas on the original fixtures with provider credentials.
 - Planned API packages under `apps/api/app/` are `core`, `db`, `models`, `schemas`, `routers`, `services`, `ingest`, `retrieval`, `grading`, `exam`, `agent`, `guardrails`, `voice`, and `llm`.
 - `scripts/` holds tooling. `evals/datasets/`, `evals/reports/`, `experiments/finetune/`, and `sample_data/` reserve space for evaluation, experiments, and original demo materials. `docs/` holds repository and design documentation. `.github/workflows/` holds CI.
 
@@ -212,3 +213,4 @@ Run from the repository root in PowerShell. Start the API and web app in separat
 | 13 | feat(practice): topic and past-paper modes, model question generator | 2026-11-29 | Added practice filters, mixed paper selection, source-verified question generation, and migration 0008. |
 | 14 | feat(safety): guardrails, multi-turn memory, progress | 2026-11-29 | Added bilingual safety fixtures, authenticated conversation rewriting, and a cumulative topic progress dashboard. |
 | 15 | feat(agent): LangGraph tutor agent | 2026-11-29 | Added streaming tutor routing, scoped tools, weak-topic practice, and scripted graph tests. |
+| 16 | feat(evals): eval harness and CI regression gate | 2026-11-29 | Added language-split synthetic scores, an offline baseline gate, and manual Ragas and human grading comparisons. |

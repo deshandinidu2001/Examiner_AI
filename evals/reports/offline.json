@@ -1,0 +1,35 @@
+{
+  "en": {
+    "cases": 5,
+    "recall_at_5": 1,
+    "mrr": 1.0,
+    "correct_citation_rate": 1,
+    "grading_mae": 0.0,
+    "cohen_kappa": 1.0,
+    "guardrail_pass_rate": 1,
+    "ragas_faithfulness": null,
+    "ragas_relevancy": null
+  },
+  "si": {
+    "cases": 5,
+    "recall_at_5": 1,
+    "mrr": 1.0,
+    "correct_citation_rate": 1,
+    "grading_mae": 0.0,
+    "cohen_kappa": 1.0,
+    "guardrail_pass_rate": 1,
+    "ragas_faithfulness": null,
+    "ragas_relevancy": null
+  },
+  "mixed": {
+    "cases": 3,
+    "recall_at_5": 1,
+    "mrr": 1.0,
+    "correct_citation_rate": 1,
+    "grading_mae": 0.0,
+    "cohen_kappa": 1.0,
+    "guardrail_pass_rate": 1,
+    "ragas_faithfulness": null,
+    "ragas_relevancy": null
+  }
+}
