@@ -16,5 +16,6 @@ __pycache__/
 .ruff_cache/
 *.tsbuildinfo
 /apps/web/next-env.d.ts
+/apps/web/public/pdf-assets/
 /output/
 gha-creds-*.json

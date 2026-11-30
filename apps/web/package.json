@@ -6,7 +6,9 @@
     "node": ">=22.13.0"
   },
   "scripts": {
+    "predev": "node scripts/copy-pdf-assets.mjs",
     "dev": "next dev --hostname 127.0.0.1",
+    "prebuild": "node scripts/copy-pdf-assets.mjs",
     "build": "next build",
     "lint": "eslint . --max-warnings 0",
     "test": "tsx --test tests/page.test.tsx",

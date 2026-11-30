@@ -253,6 +253,10 @@ export function ExamDesk({ accountId, active, language, subjects, onSource }: {
   const suggestion = Math.round(allowedSeconds * Number(current.marks) / allMarks);
   const closed = exam.status !== "active";
   const unavailable = busy || status === "saving";
+  const sourceDocument = current.type === "mcq" ? current.source_document_id : null;
+  const paperSource = sourceDocument ? {
+    document_id: sourceDocument, pdf_page: current.source_pdf_page ?? 1, book: t.paper,
+  } : undefined;
 
   function update(fields: object, optionId?: number) {
     if (mutating.current || !exam || !current) return;
@@ -309,34 +313,35 @@ export function ExamDesk({ accountId, active, language, subjects, onSource }: {
     });
   }
 
+  const palette = <div className="quiz-numbers">{exam.questions.map((item) => (
+    <button key={item.id} type="button" aria-label={`${t.goto} ${item.position}`}
+      aria-current={item.position === current.position ? "step" : undefined}
+      data-answered={Boolean(item.selected_option_id || item.answer_text)}
+      data-flagged={item.flagged}
+      disabled={closed || unavailable || (forwardOnly && item.position !== current.position)}
+      onClick={() => move(item.position)}>{item.position}</button>
+  ))}</div>;
+
   return (
-    <div className="quiz-layout">
+    <div className={paperSource ? "quiz-layout quiz-with-paper" : "quiz-layout"}>
+      {paperSource && <section className="quiz-paper" aria-label={t.originalPaper}>
+        <PdfPane key={paperSource.document_id} citation={paperSource} language={language} anchor={current.id} />
+      </section>}
       <section className="panel quiz-main">
-        {exam.paper && <p className="exam-paper-title">
-          {t.paper} · {exam.paper.year}
-        </p>}
-        <button className="secondary" type="button" disabled={unavailable} onClick={reset}>{t.leave}</button>
-        <div className="exam-timers">
-          <TimerBox title={t.totalLeft} seconds={total} />
-          {per !== null && <TimerBox title={t.questionLeft} seconds={per} />}
+        <div className="exam-session">
+          {exam.paper && <p className="exam-paper-title">{t.paper} · {exam.paper.year}</p>}
+          <button className="secondary" type="button" disabled={unavailable} onClick={reset}>{t.leave}</button>
+          <div className="exam-timers">
+            <TimerBox title={t.totalLeft} seconds={total} />
+            {per !== null && <TimerBox title={t.questionLeft} seconds={per} />}
+          </div>
         </div>
         {isWarn && <p role="status" className="exam-warning">{t.elapsed}</p>}
         <div className="quiz-heading"><h2>{t.goto} {current.position} / {exam.questions.length}</h2>
           <span>{Number(current.marks)} {t.points}</span>
         </div>
         {current.text && <p className="exam-question">{current.text}</p>}
-        {current.type === "mcq" && current.source_document_id && current.source_pdf_page && (
-          current.text ? <button type="button" className="secondary" onClick={() => onSource({
-            document_id: current.source_document_id!, pdf_page: current.source_pdf_page!, book: t.paper,
-          })}>{t.openPaper} · {t.page} {current.source_pdf_page}</button> : (
-            <div className="exam-source">
-              <p className="exam-question">{t.goto} {current.number}. {t.readChoices}</p>
-              <PdfPane key={current.source_document_id} language={language} citation={{
-                document_id: current.source_document_id, pdf_page: current.source_pdf_page, book: t.paper,
-              }} />
-            </div>
-          )
-        )}
+        {paperSource && !current.text && <p className="exam-question muted">{t.readChoices(current.number)}</p>}
         {current.source === "generated" && <p className="muted">{t.generated}</p>}
         {current.type === "mcq" ? (
           <fieldset className="quiz-options" disabled={closed || current.locked || unavailable}>
@@ -384,18 +389,15 @@ export function ExamDesk({ accountId, active, language, subjects, onSource }: {
             onClick={() => move(current.position + 1)}>{t.next}</button>}
           <button className="primary" type="button" disabled={unavailable} onClick={submit}>{t.submit}</button>
         </div>
+        {paperSource && <section className="quiz-palette quiz-palette-inline" aria-label={t.count}>
+          <h2>{t.count}</h2>
+          {palette}
+        </section>}
       </section>
-      <aside className="panel quiz-palette">
+      {!paperSource && <aside className="panel quiz-palette">
         <h2>{t.count}</h2>
-        <div className="quiz-numbers">{exam.questions.map((item) => (
-          <button key={item.id} type="button" aria-label={`${t.goto} ${item.position}`}
-            aria-current={item.position === current.position ? "step" : undefined}
-            data-answered={Boolean(item.selected_option_id || item.answer_text)}
-            data-flagged={item.flagged}
-            disabled={closed || unavailable || (forwardOnly && item.position !== current.position)}
-            onClick={() => move(item.position)}>{item.position}</button>
-        ))}</div>
-      </aside>
+        {palette}
+      </aside>}
     </div>
   );
 }

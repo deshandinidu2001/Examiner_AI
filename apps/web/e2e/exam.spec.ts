@@ -1,7 +1,8 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { ExamMode, ExamView, QuizItem, TimerRule } from "../app/lib/exam";
+import { sourcePdf } from "./fixtures/source-pdf";
 
-async function fixtureApi(page: Page) {
+async function fixtureApi(page: Page, withSource = false) {
   const subject = { id: 2, slug: "science", name_en: "Science", name_si: "විද්‍යාව" };
   const papers = [
     { id: 10, document_id: 11, year: 2025, type: "mcq", available_questions: 2 },
@@ -23,6 +24,9 @@ async function fixtureApi(page: Page) {
       await route.fulfill({ json: path.endsWith("subjects") ? [subject] : papers });
       return;
     }
+    if (path === "/api/documents/11/pdf") {
+      return route.fulfill({ contentType: "application/pdf", body: sourcePdf() });
+    }
     if (path === "/api/sessions" && method === "POST") {
       const settings = request.postDataJSON() as {
         mode: ExamMode;
@@ -33,12 +37,13 @@ async function fixtureApi(page: Page) {
       const quiz = settings.mode === "mcq";
       const questions: QuizItem[] = [1, 2].map((position) => ({
         id: position, number: position, part: "", position, type: quiz ? "mcq" : "essay", source: "past_paper",
-        text: quiz ? "Which container holds rainwater?" : "වැසි ජලය රැස් කිරීම විස්තර කරන්න.",
+        text: quiz ? withSource && position === 2 ? "" : "Which container holds rainwater?" : "වැසි ජලය රැස් කිරීම විස්තර කරන්න.",
+        ...(quiz && withSource ? { source_document_id: 11, source_pdf_page: 1 } : {}),
         marks: "1", selected_option_id: null, answer_text: null, flagged: false, locked: false,
         options: quiz ? [
           { id: position * 10 + 1, label: "A", text: "A water tank" },
           { id: position * 10 + 2, label: "B", text: "A sheet of paper" },
-        ] : [],
+        ].map((option) => withSource && position === 2 ? { ...option, text: "" } : option) : [],
         question_deadline_at: settings.timer_mode === "per_question" && position === 1
           ? new Date(now + 150000).toISOString() : null,
         time_spent: 0,
@@ -109,6 +114,38 @@ test("a student can set up, flag, and submit a timed MCQ", async ({ page }) => {
   await page.getByRole("button", { name: "Submit practice" }).click();
   await expect(page.getByRole("heading", { name: "Practice results" })).toBeVisible();
   await expect(page.getByText("1 / 2 marks")).toBeVisible();
+});
+
+test("MCQ practice puts answers beside the original PDF and follows the selected question", async ({ page }) => {
+  await page.setViewportSize({ width: 1366, height: 768 });
+  const snapshot = await fixtureApi(page, true);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Timed practice", exact: true }).click();
+  await page.getByRole("button", { name: "Start practice" }).click();
+  const paper = page.getByRole("region", { name: "Original paper" });
+  const canvas = paper.locator("canvas");
+  const radio = page.getByRole("radio", { name: /A water tank/ });
+  await expect(canvas).toBeVisible({ timeout: 15000 });
+  const paperBox = (await paper.boundingBox())!;
+  const radioBox = (await radio.boundingBox())!;
+  expect(paperBox.x + paperBox.width).toBeLessThan(radioBox.x);
+  expect(radioBox.y + radioBox.height).toBeLessThan(768);
+  await radio.check();
+  await expect.poll(() => snapshot()?.questions[0].selected_option_id).toBe(11);
+  await paper.getByRole("button", { name: "Next page" }).click();
+  await expect(paper.getByRole("status")).toHaveText("Page 2 / 2");
+  await page.getByRole("button", { name: "Next question" }).click();
+  await expect(paper.getByRole("status")).toHaveText("Page 1 / 2");
+  await expect(page.getByRole("radio", { name: "Printed option A" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Hide sidebar" }).click();
+  expect((await paper.boundingBox())!.width).toBeGreaterThan(paperBox.width);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(canvas).toBeVisible();
+  const mobilePaper = (await paper.boundingBox())!;
+  const mobileChoice = (await page.getByRole("radio", { name: "Printed option A" }).boundingBox())!;
+  expect(mobilePaper.y + mobilePaper.height).toBeLessThan(mobileChoice.y);
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
 
 test("a Sinhala essay answer survives autosave and browser reload", async ({ page }) => {

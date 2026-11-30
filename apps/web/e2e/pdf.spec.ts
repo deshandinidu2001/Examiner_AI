@@ -10,7 +10,10 @@ async function canvasFits(stage: Locator) {
   });
 }
 
-test("the library fits portrait and landscape PDF pages in the available viewport", async ({ page }) => {
+test("the library fits portrait and landscape PDF pages in the available viewport", async ({ page, request }) => {
+  const decoder = await request.get("/pdf-assets/wasm/jbig2.wasm");
+  expect(decoder.ok()).toBe(true);
+  expect((await decoder.body()).subarray(0, 4)).toEqual(Buffer.from([0, 97, 115, 109]));
   await page.setViewportSize({ width: 1280, height: 780 });
   await page.route("**/api/**", async (route) => {
     const path = new URL(route.request().url()).pathname;

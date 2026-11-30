@@ -13,6 +13,9 @@
 !apps/web/app/**
 !apps/web/public/
 !apps/web/public/**
+apps/web/public/pdf-assets/
+!apps/web/scripts/
+!apps/web/scripts/copy-pdf-assets.mjs
 !apps/web/package.json
 !apps/web/package-lock.json
 !apps/web/tsconfig.json

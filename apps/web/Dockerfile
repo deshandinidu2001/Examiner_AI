@@ -13,6 +13,7 @@ RUN --mount=type=secret,id=registry_ca \
 COPY apps/web/next.config.ts apps/web/tsconfig.json apps/web/postcss.config.mjs ./
 COPY apps/web/app ./app
 COPY apps/web/public ./public
+COPY apps/web/scripts ./scripts
 RUN npm run build
 
 FROM node:22-bookworm AS runtime

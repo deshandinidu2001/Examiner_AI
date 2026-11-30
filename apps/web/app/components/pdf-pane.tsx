@@ -11,6 +11,13 @@ pdfjs.GlobalWorkerOptions.workerSrc = new URL(
   import.meta.url,
 ).toString();
 
+const pdfOptions = {
+  wasmUrl: "/pdf-assets/wasm/",
+  cMapUrl: "/pdf-assets/cmaps/",
+  iccUrl: "/pdf-assets/iccs/",
+  standardFontDataUrl: "/pdf-assets/standard_fonts/",
+};
+
 const copy = {
   en: {
     unavailable: "The document is unavailable.", loading: "Opening document…",
@@ -79,9 +86,12 @@ export function PdfPane({ citation, language, anchor }: {
     return () => { active = false; };
   }, [pdf, page]);
 
+  useEffect(() => {
+    if (stage.current) stage.current.scrollTop = 0;
+  }, [page, anchor]);
+
   function move(by: number) {
     setSelection({ anchor, source: citation.pdf_page, page: page + by });
-    if (stage.current) stage.current.scrollTop = 0;
   }
 
   return <div className="document-viewport">
@@ -103,7 +113,8 @@ export function PdfPane({ citation, language, anchor }: {
     <div ref={stage} className="document-stage" data-fit-width={fitWidth}>
       {failed && <p role="alert">{t.unavailable}</p>}
       {!failed && !file && <p role="status">{t.loading}</p>}
-      {file && <Document file={file} suspense={false} loading={t.loading} error={t.unavailable} onLoadSuccess={setPdf}>
+      {file && <Document file={file} options={pdfOptions} suspense={false}
+        loading={t.loading} error={t.unavailable} onLoadSuccess={setPdf}>
         {pageError === page && <p role="alert">{t.unavailable}</p>}
         {pageWidth > 0 && <Page pageNumber={page} width={pageWidth} suspense={false}
           onRenderError={() => setPageError(page)} renderAnnotationLayer={false}
