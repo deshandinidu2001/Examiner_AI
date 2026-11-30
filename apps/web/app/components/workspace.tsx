@@ -108,7 +108,7 @@ function TextbookDialog({ source, language, onClose }: {
         </div>
         <button type="button" className="secondary" onClick={() => dialog.current?.close()}>{source.kind === "paper" ? t.document : t.close}</button>
       </div>
-      <div className="pdf-scroll">
+      <div className="viewer-body">
         <PdfPane key={`${source.document_id}/${source.pdf_page}`} citation={source} language={language} />
       </div>
     </dialog>

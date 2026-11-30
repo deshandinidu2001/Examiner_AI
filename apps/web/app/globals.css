@@ -414,23 +414,42 @@ button:disabled { opacity: .65; cursor: default; }
   position: fixed;
   inset: 0;
   margin: auto;
-  width: min(890px, calc(100vw - 24px));
-  max-height: calc(100dvh - 24px);
+  width: min(1240px, calc(100vw - 16px));
+  height: calc(100dvh - 16px);
+  max-width: none;
+  max-height: none;
   padding: 0;
+  overflow: hidden;
   border: 1px solid var(--border);
   border-radius: 15px;
   background: #fff;
   color: var(--ink);
 }
+.viewer[open] { display: flex; flex-direction: column; }
 .viewer::backdrop { background: #241936a8; }
-.viewer-title { position: sticky; top: 0; z-index: 1; justify-content: space-between; flex-wrap: wrap; padding: 13px 18px; background: #fff; border-bottom: 1px solid var(--border); }
-.viewer-title h2 { font-weight: 670; }
-.pdf-scroll { overflow: auto; padding: 12px; background: var(--paper); }
-.document-viewport { min-width: 0; }
-.document-viewport .react-pdf__Document { display: grid; justify-items: center; }
-.document-pagination { display: flex; flex-wrap: wrap; justify-content: center; align-items: center; gap: 8px 14px; margin-bottom: 12px; }
-.document-pagination span { font-size: .86rem; font-variant-numeric: tabular-nums; }
-.document-pagination .secondary { min-height: 36px; padding: 6px 10px; font-size: .82rem; }
+.viewer-title { justify-content: space-between; flex-wrap: wrap; padding: 8px 12px; border-bottom: 1px solid var(--border); }
+.viewer-title h2 { font-weight: 670; overflow-wrap: anywhere; }
+.viewer-title .secondary { min-height: 36px; padding: 6px 10px; }
+.viewer-body { flex: 1; min-height: 0; min-width: 0; }
+.document-viewport { display: flex; flex-direction: column; height: 100%; min-width: 0; }
+.document-stage {
+  flex: 1 1 0;
+  min-width: 0;
+  min-height: 0;
+  overflow: auto;
+  padding: 8px;
+  background: #ece9ef;
+}
+.document-stage > p { padding: 8px; }
+.document-stage .react-pdf__Document { display: grid; place-items: center; min-height: 100%; }
+.document-stage[data-fit-width="true"] .react-pdf__Document { align-items: start; }
+.document-stage .react-pdf__Page { box-shadow: 0 1px 5px #251d351a; }
+.document-pagination { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 5px 10px; background: #fff; padding: 6px 9px; border-bottom: 1px solid var(--border); }
+.page-navigation { display: flex; align-items: center; gap: 8px; }
+.page-navigation > span { min-width: 9ch; text-align: center; font-size: .84rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
+.document-pagination .secondary { min-height: 34px; padding: 4px 9px; font-size: .82rem; }
+.document-pagination .page-step { min-width: 34px; font-size: 1.22rem; line-height: 1; }
+.document-pagination .fit-width[aria-pressed="true"] { background: var(--accent-wash); color: var(--accent-ink); }
 .section-heading h2 { margin: 0 0 8px; font-size: clamp(1.8rem, 3.2vw, 3rem); font-weight: 680; letter-spacing: -.055em; }
 .admin-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 16px; }
 .admin-grid .primary { justify-self: start; }
@@ -486,7 +505,7 @@ button:disabled { opacity: .65; cursor: default; }
 .exam-timers, .quiz-actions, .quiz-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .exam-paper-title { color: var(--ink); font-size: 1.12rem; font-weight: 680; margin: 0 0 12px; }
 .exam-source { min-width: 0; margin-bottom: 16px; }
-.exam-source .document-viewport { max-height: 54vh; overflow: auto; border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
+.exam-source .document-viewport { height: clamp(280px, 60dvh, 700px); overflow: hidden; border: 1px solid var(--border); border-radius: 10px; }
 .exam-clock { padding: 8px 12px; border: 1px solid var(--border); border-radius: 7px; background: #f5f1fa; display: grid; }
 .exam-clock span { font-size: .82rem; color: var(--muted); }
 .exam-clock strong { font-size: 1.35rem; font-variant-numeric: tabular-nums; }
