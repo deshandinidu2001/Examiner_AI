@@ -135,7 +135,9 @@ Topic tagging uses textbook chapters supported by at least two pages and compare
 
 ## Ask a textbook question
 
-Build the textbook index first. Download the pinned reranker and start the local Ollama model. The API reads these models from disk and sends structured requests to loopback Ollama. [BAAI reranker model card](https://huggingface.co/BAAI/bge-reranker-v2-m3)
+Build the textbook index first and download the pinned reranker. Study Desk searches the local index regardless of the selected answer model. The **AI model** menu is shared by Study Desk, Tutor mode and textbook question generation.
+
+Set `GEMINI_API_KEY` in the ignored `.env` to enable the Gemini models. The default is `gemini-3.5-flash-lite` when the key is configured. You can set `GEMINI_STUDY_MODEL` to another listed Gemini model or select **Local (Ollama)** in the app for private local inference. Restart the API after changing your key. Gemini requests send the redacted study question and relevant textbook excerpts to Google's API. Textbook question generation also validates the drafted answer and rubric before it saves the question. [Google model catalog](https://aistudio.google.com/docs/models) · [BAAI reranker model card](https://huggingface.co/BAAI/bge-reranker-v2-m3)
 
 ```powershell
 .\.venv\Scripts\hf.exe download BAAI/bge-reranker-v2-m3 config.json model.safetensors sentencepiece.bpe.model special_tokens_map.json tokenizer.json tokenizer_config.json --revision 953dc6f6f85a1b2dbfca4c34a2796e7dde08d41e --local-dir 'models/bge-reranker-v2-m3'
@@ -143,7 +145,7 @@ ollama pull qwen3:4b
 .\.venv\Scripts\python.exe -m uvicorn app.main:app
 ```
 
-Use the web study desk or send an authenticated `POST /ask` with a JSON body containing `question` and an optional `subject` slug or `language` override. Responses arrive as server-sent events with `status`, `citations`, `delta`, and `done`. A citation includes the textbook document ID, PDF page, and printed page when available. The service checks that a cited quote appears in the retrieved passage before streaming the answer.
+Use the web study desk or send an authenticated `POST /ask` with `question` and optional `subject`, `language`, and `model` fields. Responses arrive as server-sent events with `status`, `citations`, `delta`, and `done`. A citation includes the textbook document ID, PDF page, and printed page when available. The service checks that a cited quote appears in the retrieved passage before streaming the answer.
 
 ```powershell
 curl.exe -N -H "Authorization: Bearer $accessToken" -H "Content-Type: application/json" -d '{"question":"What is evaporation?","subject":"science","language":"en"}' http://127.0.0.1:8000/ask
@@ -203,6 +205,8 @@ npm.cmd --prefix apps/web run test:e2e
 The browser smoke uses original questions and a deterministic API fixture. PostgreSQL integration tests exercise the live server-side clocks and saved response logic.
 
 ## Grade essay answers
+
+Timed MCQ and essay papers open on the left with the answer controls on the right. On phones, the paper sits above the answers. After submission, **Review answer** shows the accepted MCQ choices and opens the matching textbook page when retrieval finds a supporting quotation. If the scan is the only source for the printed choices, the review can open the original paper page. Essay feedback shows missed rubric points and links to the available textbook locations.
 
 Start the local Ollama model and install Tesseract with `sin` and `eng`. Upload a PNG or JPEG under 8 MB from the essay editor. Review the transcribed text and edit it before submission. The original image is handled for this request, and the editor saves the resulting text as the answer.
 

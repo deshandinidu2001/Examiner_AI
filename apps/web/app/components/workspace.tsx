@@ -11,6 +11,7 @@ import { ProgressDesk } from "./progress-desk";
 import { LibraryDesk, type ViewerSource } from "./library-desk";
 import { StudyDesk } from "./study-desk";
 import { AdminDesk } from "./admin-desk";
+import type { StudyModels } from "./model-picker";
 
 const PdfPane = dynamic(() => import("./pdf-pane").then(({ PdfPane }) => PdfPane), { ssr: false });
 const demo = process.env.NEXT_PUBLIC_EXAMINER_DEMO === "true";
@@ -120,6 +121,8 @@ export function Workspace() {
   const [section, setSection] = useState<Section>("study");
   const [account, setAccount] = useState<Account | null>(null);
   const [subjects, setSubjects] = useState<Subject[]>([]);
+  const [modelOptions, setModelOptions] = useState<StudyModels>();
+  const [modelPreference, setModelPreference] = useState("");
   const [source, setSource] = useState<ViewerSource>();
   const [create, setCreate] = useState(false);
   const [busy, setBusy] = useState(false);
@@ -139,6 +142,7 @@ export function Workspace() {
         setLanguage(session.account.preferred_language);
         setSection(restoredSection(session.account));
         setSidebarPreference(localStorage.getItem(`examiner.sidebar.${session.account.id}`) !== "hidden");
+        setModelPreference(localStorage.getItem(`examiner.model.${session.account.id}`) ?? "");
       }
     }).catch(() => undefined);
     return () => { active = false; };
@@ -150,6 +154,12 @@ export function Workspace() {
     api("/subjects", { signal: controller.signal })
       .then(async (response) => { if (response.ok) setSubjects(await response.json() as Subject[]); })
       .catch(() => undefined);
+    api("/study/models", { signal: controller.signal })
+      .then(async (response) => {
+        if (!response.ok) return;
+        const data = await response.json() as StudyModels;
+        if (!controller.signal.aborted && Array.isArray(data.models)) setModelOptions(data);
+      }).catch(() => undefined);
     return () => controller.abort();
   }, [account]);
 
@@ -172,6 +182,7 @@ export function Workspace() {
         setLanguage(session.account.preferred_language);
         setSection(restoredSection(session.account));
         setSidebarPreference(localStorage.getItem(`examiner.sidebar.${session.account.id}`) !== "hidden");
+        setModelPreference(localStorage.getItem(`examiner.model.${session.account.id}`) ?? "");
       } else {
         setError(response.status === 409 ? t.duplicate : response.status >= 500 ? t.unavailable : t.accessError);
       }
@@ -191,6 +202,8 @@ export function Workspace() {
       }
       storeSession(null);
       setAccount(null);
+      setModelOptions(undefined);
+      setModelPreference("");
       setCreate(false);
       setMobileSidebar(false);
       setSource(undefined);
@@ -219,6 +232,16 @@ export function Workspace() {
       localStorage.setItem(`examiner.sidebar.${account.id}`, sidebarOpen ? "hidden" : "shown");
     }
   }
+
+  const modelSelection = {
+    options: modelOptions,
+    value: modelOptions?.models.find(({ id, available }) => id === modelPreference && available)?.id
+      ?? modelOptions?.default,
+    select: (value: string) => {
+      if (account) localStorage.setItem(`examiner.model.${account.id}`, value);
+      setModelPreference(value);
+    },
+  };
 
   return (
     <div className="workspace" lang={language}>
@@ -296,11 +319,12 @@ export function Workspace() {
           </aside>
           <main className={`workspace-main workspace-${section}`}>
             <StudyDesk key={account.id} accountId={account.id} language={language} subjects={subjects}
-              active={section === "study"} voiceEnabled={!demo}
+              active={section === "study"} voiceEnabled={!demo} modelSelection={modelSelection}
               onSource={setSource} onLibrary={() => openSection("library")} />
             {section === "library" && <LibraryDesk language={language} subjects={subjects} onOpen={setSource} />}
             <div hidden={section !== "practice"}>
-              <ExamDesk accountId={account.id} active={section === "practice"} language={language} subjects={subjects} onSource={setSource} />
+              <ExamDesk accountId={account.id} active={section === "practice"} language={language}
+                subjects={subjects} modelSelection={modelSelection} onSource={setSource} />
             </div>
             {section === "progress" && <ProgressDesk language={language} />}
             {account.role === "admin" &&

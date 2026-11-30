@@ -60,6 +60,13 @@ class StudyService:
         self.policy = policy
         self.translate_english = translate_english
 
+    def with_model(self, model: StructuredLLM) -> "StudyService":
+        return StudyService(
+            self.retriever, model, self.minimum_relevance,
+            StudyPolicy(model) if self.policy else None,
+            translate_english=self.translate_english,
+        )
+
     def candidates(self, question: str, request: AskRequest) -> dict[int, Passage]:
         passages = (
             self.retriever.search(question, request.subject, request.topic_id)

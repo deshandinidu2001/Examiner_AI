@@ -76,7 +76,7 @@ def test_registration_refresh_roles_and_request_limit(
             assert refreshed.status_code == 200 and client.cookies.get(COOKIE) != first
             with TestClient(app, cookies={COOKIE: first}) as replay:
                 assert replay.post("/auth/refresh").status_code == 401
-            payload = {"question": "Original fixture query?"}
+            payload = {"question": "Original fixture query?", "model": "local"}
             assert client.post("/ask", headers=signed, json=payload).status_code == 200
             assert client.post("/ask", headers=signed, json=payload).status_code == 429
             assert client.post("/auth/logout").status_code == 204

@@ -37,6 +37,7 @@ class Location(BaseModel):
     section: str | None
     pdf_page: int
     printed_page: str | None
+    quote: str | None = None
 
 
 class PointResult(BaseModel):
@@ -63,7 +64,7 @@ class Criterion:
 
 
 class Locator(Protocol):
-    def locate(self, text: str, subject: str) -> Location | None: ...
+    def locate(self, question: str, criterion: str, subject: str) -> Location | None: ...
 
 
 class EssayGrader:
@@ -126,6 +127,8 @@ class EssayGrader:
         rubric: Sequence[Criterion],
         cap: Decimal,
         subject: str,
+        *,
+        reference: Location | None = None,
     ) -> EssayGrade:
         evidence = self.evidence(normalize("NFC", student), rubric, question)
         points = []
@@ -134,9 +137,11 @@ class EssayGrader:
             quote = evidence.get(item.position)
             awarded = min(item.marks, cap - total) if quote else Decimal()
             total += awarded
-            location = (
-                self.locator.locate(item.text, subject) if not quote and self.locator else None
-            )
+            location = None
+            if not quote:
+                location = reference or (
+                    self.locator.locate(question, item.text, subject) if self.locator else None
+                )
             points.append(
                 PointResult(
                     position=item.position,

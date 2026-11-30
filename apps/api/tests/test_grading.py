@@ -27,8 +27,9 @@ class FakeLLM:
 
 
 class FakeLocator:
-    def locate(self, text: str, subject: str) -> Location:
+    def locate(self, question: str, criterion: str, subject: str) -> Location:
         assert subject == "science"
+        assert question == "Explain rainwater collection." and criterion == "Describe filtration."
         return Location(
             document_id=2,
             book="Original fixture",

@@ -6,8 +6,8 @@ from sqlalchemy import Engine, func, select
 from sqlalchemy.orm import Session
 
 from app.exam.engine import lock_exam
-from app.grading.essay import Criterion, EssayGrader, GradingUnavailable
-from app.models import Attempt, Grade, RubricPoint, Subject
+from app.grading.essay import Criterion, EssayGrader, GradingUnavailable, Location
+from app.models import Attempt, Document, Grade, RubricPoint, Subject, TextbookChunk
 from app.schemas.exam import ExamResult
 from app.services.progress import record_topic
 
@@ -24,6 +24,7 @@ class EssayInput:
     rubric: tuple[Criterion, ...]
     model_answer: str | None
     topic_id: int | None
+    reference: Location | None
 
 
 def pending_inputs(stored: Session, session_id: int, user_id: int) -> list[EssayInput]:
@@ -47,6 +48,22 @@ def pending_inputs(stored: Session, session_id: int, user_id: int) -> list[Essay
         if not points or sum(point.marks for point in points) != question.marks:
             raise GradingUnavailable("The marking rubric needs review.")
         slug = stored.scalar(select(Subject.slug).where(Subject.id == question.subject_id))
+        reference = None
+        if question.reference_chunk_id and question.model_answer:
+            source = stored.scalar(
+                select(TextbookChunk).join(Document).where(
+                    TextbookChunk.id == question.reference_chunk_id,
+                    Document.subject_id == question.subject_id,
+                    Document.status == "extracted",
+                    TextbookChunk.source_sha256 == Document.sha256,
+                )
+            )
+            if source:
+                reference = Location(
+                    document_id=source.document_id, book=source.book, chapter=source.chapter,
+                    section=source.section, pdf_page=source.pdf_page,
+                    printed_page=source.printed_page,
+                )
         inputs.append(
             EssayInput(
                 answer.id,
@@ -57,6 +74,7 @@ def pending_inputs(stored: Session, session_id: int, user_id: int) -> list[Essay
                 points,
                 question.model_answer,
                 question.topic_id,
+                reference,
             )
         )
     return inputs
@@ -77,7 +95,8 @@ def grade_attempt(
                 (
                     item,
                     service.grade(
-                        item.question, item.response, item.rubric, item.cap, item.subject
+                        item.question, item.response, item.rubric, item.cap, item.subject,
+                        reference=item.reference,
                     ),
                 )
                 for item in items

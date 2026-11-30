@@ -4,7 +4,20 @@ from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, Field, field_validator
 
+from app.llm.gemini import ModelChoice
+
 Language = Literal["si", "en", "mixed"]
+
+
+class StudyModelOption(BaseModel):
+    id: ModelChoice
+    name: str
+    available: bool
+
+
+class StudyModels(BaseModel):
+    default: ModelChoice
+    models: list[StudyModelOption]
 
 
 class AskRequest(BaseModel):
@@ -14,6 +27,7 @@ class AskRequest(BaseModel):
     topic_id: int | None = Field(default=None, gt=0)
     conversation_id: UUID | None = None
     language: Literal["en", "si"] | None = None
+    model: ModelChoice | None = None
 
     @field_validator("question")
     @classmethod

@@ -10,7 +10,7 @@ from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session
 
 from app.exam.engine import timer_settings
-from app.grading.essay import EssayGrader
+from app.grading.essay import EssayGrader, Location
 from app.main import app
 from app.models import Document, McqOption, Paper, Question, RubricPoint, Subject, Topic, User
 from app.routers.exam import scheduler, utc_now
@@ -73,6 +73,7 @@ def exam_context(postgres_engine: Engine, migration_config: Config):
                     type=paper.type,
                     number=number,
                     marks=Decimal(1),
+                    source_pdf_page=2 if paper.type == "essay" else 1,
                     language="si",
                     text="ශ්‍රී ලංකාවේ ජලය ගැන සඳහන් කරන්න.",
                 )
@@ -226,6 +227,42 @@ def test_full_paper_uses_mcqs_before_essays(exam_context) -> None:
 
 
 @pytest.mark.integration
+def test_missed_mcq_review_requires_submission_and_uses_stored_key(
+    exam_context, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    class Service:
+        llm = object()
+
+        def with_model(self, model):
+            return self
+
+    def locate(service, subject, stem, accepted):
+        assert subject == "science"
+        assert accepted == ["මුල් පිළිතුර 1"]
+        return Location(
+            document_id=20, book="Original textbook", chapter=None, section=None,
+            pdf_page=7, printed_page="5", quote="මුල් පිළිතුර 1",
+        )
+
+    monkeypatch.setattr("app.routers.grading.study_service", Service)
+    monkeypatch.setattr("app.routers.grading.locate_answer", locate)
+    client, papers, _ = exam_context
+    record = client.post("/sessions", json={"paper_id": papers["mcq"], "question_count": 1}).json()
+    question = record["questions"][0]
+    path = f"/sessions/{record['id']}"
+    review = f"{path}/review/{question['id']}?model=local"
+    assert client.get(review).status_code == 409
+    client.put(f"{path}/answers/{question['id']}", json={"option_id": question["options"][1]["id"]})
+    assert client.post(f"{path}/submit").status_code == 200
+    response = client.get(review)
+    assert response.status_code == 200
+    assert response.json()["correct_options"] == [question["options"][0]]
+    assert response.json()["paper"]["pdf_page"] == 1
+    assert response.json()["location"]["pdf_page"] == 7
+    assert client.get(f"{path}/review/99999").status_code == 404
+
+
+@pytest.mark.integration
 def test_evidence_feedback_is_saved_once_for_a_submitted_essay(exam_context) -> None:
     client, papers, _ = exam_context
     text = "ශ්‍රී ලංකාවේ වැසි ජලය බඳුනක රැස් කරයි."
@@ -246,6 +283,8 @@ def test_evidence_feedback_is_saved_once_for_a_submitted_essay(exam_context) -> 
                 "question_count": 1,
             },
         ).json()
+        assert record["questions"][0]["source_document_id"] == record["paper"]["document_id"]
+        assert record["questions"][0]["source_pdf_page"] == 2
         path = f"/sessions/{record['id']}"
         response = client.put(
             f"{path}/answers/{record['questions'][0]['id']}",

@@ -4,11 +4,13 @@ import { useEffect, useState, type FormEvent } from "react";
 import type { Language, Subject } from "../lib/api";
 import { examRequest, timerLabel, type ExamMode, type GeneratedQuestion, type Paper, type TextbookReference, type TimerRule, type Topic } from "../lib/exam";
 import type { ExamCopy } from "./exam-copy";
+import { ModelPicker, type ModelSelection } from "./model-picker";
 
-export function PaperSetup({ language, subjects, papers, copy: t, disabled, onStart, onSource }: {
+export function PaperSetup({ language, subjects, papers, modelSelection, copy: t, disabled, onStart, onSource }: {
   language: Language;
   subjects: Subject[];
   papers: Paper[];
+  modelSelection: ModelSelection;
   copy: ExamCopy;
   disabled: boolean;
   onStart: (setup: object) => Promise<void>;
@@ -86,6 +88,7 @@ export function PaperSetup({ language, subjects, papers, copy: t, disabled, onSt
     try {
       const question = await examRequest<GeneratedQuestion>("/practice/generate", "POST", {
         subject_id: subjectId,
+        model: modelSelection.value,
         topic_id: source === "topic" ? chosenTopic?.id : undefined,
         lecture_topic: source === "lecture" ? lecture.trim() : undefined,
       });
@@ -192,9 +195,13 @@ export function PaperSetup({ language, subjects, papers, copy: t, disabled, onSt
         <button className="primary" disabled={disabled || generating || invalidTimer || !subjectId || (source === "paper" && !selected) || (source === "topic" && !chosenTopic)} type="submit">
           {t.start}
         </button>
-        {mode !== "mcq" && source !== "paper" && <button className="secondary" type="button" disabled={
-          disabled || generating || !subjectId || (source === "topic" && !chosenTopic) || (source === "lecture" && lecture.trim().length < 2)
-        } onClick={() => void generate()}>{generating ? t.generating : t.generate}</button>}
+        {mode !== "mcq" && source !== "paper" && <div className="generation-actions">
+          <ModelPicker selection={modelSelection} language={language} />
+          <button className="secondary" type="button" disabled={
+            disabled || generating || !subjectId || (source === "topic" && !chosenTopic)
+            || (source === "lecture" && lecture.trim().length < 2)
+          } onClick={() => void generate()}>{generating ? t.generating : t.generate}</button>
+        </div>}
         {generationError && <p className="error" role="alert">{t.generationError}</p>}
         {generated && <button className="secondary" type="button" onClick={() => onSource(generated)}>
           {t.generatedSaved} · {generated.book} ({t.page} {generated.pdf_page})

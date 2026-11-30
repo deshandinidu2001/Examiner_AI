@@ -165,7 +165,9 @@ Run from the repository root in PowerShell. The [Docker demo](README.md#run-the-
 | K4 | Bilingual Admin panel for subjects, PDF uploads and background import results | done | 27 |
 | K5 | Collapsible sidebar with navigation, language and sign-out | done | 28 |
 | K6 | Viewport-fitted PDF pages with a fit-width control | done | 29 |
-| D3 | Side-by-side MCQ paper and answer workspace | done | 30 |
+| D4 | Side-by-side MCQ paper and answer workspace | done | 30 |
+| K7 | Selectable Gemini models for Study Desk, Tutor and essay generation | done | 31 |
+| E2 | Missed MCQ review with textbook quotes and essay paper beside the editor | done | 31 |
 
 ## Decisions
 
@@ -253,3 +255,4 @@ Run from the repository root in PowerShell. The [Docker demo](README.md#run-the-
 | 28 | feat(web): move workspace controls into a collapsible sidebar | 2026-11-30 | Removed the global header, persisted desktop sidebar visibility and added a compact mobile menu. |
 | 29 | fix(web): fit PDF pages to the available viewer | 2026-11-30 | Fit PDF pages to both dimensions on resize and added a fit-width reading mode. |
 | 30 | feat(exam): place the original MCQ paper beside the answer panel | 2026-11-30 | Synced the source page to each question, stacked the panels on phones and bundled the local PDF.js scan decoders. |
+| 31 | feat(study): add Gemini selection and textbook-linked practice review | 2026-11-30 | Added configurable Gemini study and generated essay models, draft validation, missed MCQ review and the split essay workspace. |

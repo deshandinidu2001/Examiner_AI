@@ -18,6 +18,7 @@ from sqlalchemy.orm import Session
 
 from app.core.telemetry import timed
 from app.exam.worker import QueueSettings
+from app.llm.gemini import GeminiModel, GeminiSettings, GeminiStructuredLLM
 from app.llm.local import LocalModelError, LocalStructuredLLM, token_usage
 from app.models import LlmUsage
 from app.services.auth import auth_engine
@@ -58,17 +59,20 @@ def save_usage(usage: LlmUsage) -> None:
 class Gateway:
     def __init__(
         self,
-        primary: LocalStructuredLLM,
+        primary: LocalStructuredLLM | GeminiStructuredLLM,
         settings: GatewaySettings,
         redis: Redis,
         fallback: LocalStructuredLLM | None = None,
         record: Callable[[LlmUsage], None] = save_usage,
+        *,
+        provider_name: str = "ollama",
     ) -> None:
         self.primary = primary
         self.fallback = fallback
         self.settings = settings
         self.redis = redis
         self.record = record
+        self.provider_name = provider_name
 
     def allow_request(self) -> None:
         key = f"examiner:llm:rate:{int(time()) // 60}"
@@ -88,7 +92,8 @@ class Gateway:
         key = None
         if schema.__name__ == "ScopeCheck":
             body = json.dumps([
-                self.primary.model, schema.model_json_schema(), system, text, max_output
+                self.provider_name, self.primary.model, schema.model_json_schema(),
+                system, text, max_output,
             ], sort_keys=True)
             key = "examiner:llm:scope:" + hashlib.sha256(body.encode()).hexdigest()
             try:
@@ -116,7 +121,7 @@ class Gateway:
         return result
 
     def call(
-        self, provider: LocalStructuredLLM, system: str, text: str,
+        self, provider: LocalStructuredLLM | GeminiStructuredLLM, system: str, text: str,
         schema: type[Response], max_output: int,
     ) -> Response | None:
         marker = token_usage.set(None)
@@ -134,24 +139,34 @@ class Gateway:
                 if provider is self.primary and input_rate is not None and output_rate is not None:
                     cost = (counts[0] * input_rate + counts[1] * output_rate) / 1_000_000
                 self.record(LlmUsage(
-                    user_id=ACTOR.get(), provider="ollama", model=provider.model,
+                    user_id=ACTOR.get(), provider=self.provider_name, model=provider.model,
                     operation=schema.__name__, input_tokens=counts[0], output_tokens=counts[1],
                     latency_ms=round((perf_counter() - start) * 1000), cost_usd=cost,
                 ))
 
 
 @cache
-def gateway(model: str) -> Gateway:
-    settings = GatewaySettings()
+def gateway_redis() -> Redis:
     queue = QueueSettings()
     options = {"socket_connect_timeout": 0.5, "socket_timeout": 1}
     if queue.redis_url:
-        redis = Redis.from_url(queue.redis_url.get_secret_value(), **options)
-    else:
-        redis = Redis(host=queue.redis_host, port=queue.redis_port, **options)
+        return Redis.from_url(queue.redis_url.get_secret_value(), **options)
+    return Redis(host=queue.redis_host, port=queue.redis_port, **options)
+
+
+@cache
+def gateway(model: str) -> Gateway:
+    settings = GatewaySettings()
     primary = LocalStructuredLLM(model, settings.llm_ollama_host, settings.llm_ollama_port)
     fallback = (
         LocalStructuredLLM(settings.llm_fallback_model, primary.host, primary.port)
         if settings.llm_fallback_model and settings.llm_fallback_model != model else None
     )
-    return Gateway(primary, settings, redis, fallback)
+    return Gateway(primary, settings, gateway_redis(), fallback)
+
+
+@cache
+def gemini_gateway(model: GeminiModel) -> Gateway:
+    provider = GeminiStructuredLLM(model, GeminiSettings().gemini_api_key)
+    settings = GatewaySettings(llm_input_usd_per_million=None, llm_output_usd_per_million=None)
+    return Gateway(provider, settings, gateway_redis(), provider_name="gemini")

@@ -3,6 +3,7 @@
 import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api, events, type Citation, type Language, type Subject } from "../lib/api";
 import type { TextbookReference, Topic } from "../lib/exam";
+import { ModelPicker, type ModelSelection } from "./model-picker";
 import { VoiceButton } from "./voice-button";
 
 type StoredTurn = { question: string; answer: string; citations?: Citation[] };
@@ -44,12 +45,15 @@ function pageLabel(source: Citation, label: string) {
   return `${label} ${source.printed_page || source.pdf_page}`;
 }
 
-export function StudyDesk({ accountId, language, subjects, active, voiceEnabled, onSource, onLibrary }: {
+export function StudyDesk({
+  accountId, language, subjects, active, voiceEnabled, modelSelection, onSource, onLibrary,
+}: {
   accountId: number;
   language: Language;
   subjects: Subject[];
   active: boolean;
   voiceEnabled: boolean;
+  modelSelection: ModelSelection;
   onSource: (source: TextbookReference) => void;
   onLibrary: () => void;
 }) {
@@ -137,7 +141,7 @@ export function StudyDesk({ accountId, language, subjects, active, voiceEnabled,
         method: "POST", signal: controller.signal,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          question: text, subject: subject || null, language, topic_id: topic ?? null,
+          question: text, subject: subject || null, language, topic_id: topic ?? null, model: modelSelection.value,
           conversation_id: identifier, ...(tutor ? { subject_id: selected?.id } : {}),
         }),
       });
@@ -246,6 +250,7 @@ export function StudyDesk({ accountId, language, subjects, active, voiceEnabled,
               {topics.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
             </select>
           </label>}
+          <ModelPicker selection={modelSelection} language={language} />
           <label className="composer-toggle"><input type="checkbox" checked={tutor}
             onChange={(event) => setTutor(event.target.checked)} /> {t.tutor}</label>
           <button type="submit" className="primary send-button" aria-label={t.send} title={t.send}

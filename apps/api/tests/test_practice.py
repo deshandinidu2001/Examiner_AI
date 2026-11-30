@@ -12,6 +12,7 @@ from app.schemas.exam import Setup
 from app.services.practice import (
     DraftRejected,
     GenerationInput,
+    QuestionCheck,
     SourcePassage,
     draft_question,
     generate_question,
@@ -27,6 +28,8 @@ class FakeLLM:
         self.answer = answer
 
     def request(self, system, data, schema, *, max_output):
+        if schema is QuestionCheck:
+            return schema(valid=True)
         assert "verbatim" in system
         return schema.model_validate(
             {
@@ -47,6 +50,15 @@ def test_generated_answer_and_rubric_must_appear_in_the_passage() -> None:
         draft_question(FakeLLM("Fabricated facts cannot be accepted."), source, "si")
     with pytest.raises(DraftRejected):
         draft_question(FakeLLM(), source, "en")
+
+    class MismatchedQuestion(FakeLLM):
+        def request(self, system, data, schema, *, max_output):
+            if schema is QuestionCheck:
+                return schema(valid=False)
+            return super().request(system, data, schema, max_output=max_output)
+
+    with pytest.raises(DraftRejected, match="marking rubric"):
+        draft_question(MismatchedQuestion(), source, "si")
 
 
 @pytest.mark.integration

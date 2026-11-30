@@ -24,9 +24,18 @@ async function fixtureApi(page: Page, withSource = false) {
       await route.fulfill({ json: path.endsWith("subjects") ? [subject] : papers });
       return;
     }
-    if (path === "/api/documents/11/pdf") {
+    if (path === "/api/documents/11/pdf" || path === "/api/documents/12/pdf") {
       return route.fulfill({ contentType: "application/pdf", body: sourcePdf() });
     }
+    if (path === "/api/study/models") return route.fulfill({ json: {
+      default: "local", models: [
+        { id: "local", name: "Local (Ollama)", available: true },
+        { id: "gemini-3.5-flash-lite", name: "Gemini 3.5 Flash-Lite", available: true },
+      ],
+    } });
+    if (path === "/api/practice/generate") return route.fulfill({ json: {
+      question_id: 31, document_id: 12, pdf_page: 2, book: "Water textbook",
+    } });
     if (path === "/api/sessions" && method === "POST") {
       const settings = request.postDataJSON() as {
         mode: ExamMode;
@@ -38,7 +47,7 @@ async function fixtureApi(page: Page, withSource = false) {
       const questions: QuizItem[] = [1, 2].map((position) => ({
         id: position, number: position, part: "", position, type: quiz ? "mcq" : "essay", source: "past_paper",
         text: quiz ? withSource && position === 2 ? "" : "Which container holds rainwater?" : "වැසි ජලය රැස් කිරීම විස්තර කරන්න.",
-        ...(quiz && withSource ? { source_document_id: 11, source_pdf_page: 1 } : {}),
+        ...(withSource ? { source_document_id: 11, source_pdf_page: quiz ? 1 : 2 } : {}),
         marks: "1", selected_option_id: null, answer_text: null, flagged: false, locked: false,
         options: quiz ? [
           { id: position * 10 + 1, label: "A", text: "A water tank" },
@@ -61,6 +70,16 @@ async function fixtureApi(page: Page, withSource = false) {
       await route.fulfill({ status: 404, json: {} });
       return;
     }
+    if (path === "/api/sessions/25/review/2") {
+      return route.fulfill({ json: {
+        correct_options: [{ id: 21, label: "A", text: "A water tank" }],
+        location: {
+          document_id: 12, book: "Water textbook", pdf_page: 2, printed_page: "7",
+          quote: "A water tank holds rainwater.",
+        },
+        paper: null,
+      } });
+    }
     if (path.includes("/answers/")) {
       const id = Number(path.split("/").at(-1));
       const update = request.postDataJSON() as { option_id?: number; flagged?: boolean; answer_text?: string };
@@ -75,10 +94,10 @@ async function fixtureApi(page: Page, withSource = false) {
     } else if (path.endsWith("/submit") || path.endsWith("/result")) {
       state.status = "submitted";
       const questions = state.questions.map((item) => ({
-        position: item.position, awarded: item.selected_option_id ? "1" : "0",
+        question_id: item.id, position: item.position, awarded: item.selected_option_id ? "1" : "0",
         possible: "1", time_spent: 15, selected_option_id: item.selected_option_id, correct_option_id: 11,
       }));
-      await route.fulfill({ json: { attempt_id: 12, earned_marks: "1", possible_marks: "2",
+      await route.fulfill({ json: { session_id: 25, attempt_id: 12, earned_marks: "1", possible_marks: "2",
         pending: state.mode === "essay", questions, topics: [] } });
       return;
     }
@@ -114,6 +133,12 @@ test("a student can set up, flag, and submit a timed MCQ", async ({ page }) => {
   await page.getByRole("button", { name: "Submit practice" }).click();
   await expect(page.getByRole("heading", { name: "Practice results" })).toBeVisible();
   await expect(page.getByText("1 / 2 marks")).toBeVisible();
+  await page.getByRole("button", { name: "Review answer", exact: true }).click();
+  await expect(page.getByText("A water tank holds rainwater.")).toBeVisible();
+  await page.getByRole("button", { name: "Open textbook page · Water textbook (Page 7)" }).click();
+  const viewer = page.getByRole("dialog", { name: "Water textbook" });
+  await expect(viewer.getByRole("status")).toHaveText("Page 2 / 2");
+  await expect(viewer.locator("canvas")).toBeVisible();
 });
 
 test("MCQ practice puts answers beside the original PDF and follows the selected question", async ({ page }) => {
@@ -148,6 +173,20 @@ test("MCQ practice puts answers beside the original PDF and follows the selected
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
 
+test("an essay opens its original paper beside the editor", async ({ page }) => {
+  await fixtureApi(page, true);
+  await page.setViewportSize({ width: 1366, height: 768 });
+  await page.goto("/");
+  await page.getByRole("button", { name: "Timed practice", exact: true }).click();
+  await page.getByLabel("Question type").selectOption("essay");
+  await page.getByRole("button", { name: "Start practice" }).click();
+  const paper = page.getByRole("region", { name: "Original paper" });
+  await expect(paper.getByRole("status")).toHaveText("Page 2 / 2", { timeout: 15000 });
+  const box = (await paper.boundingBox())!;
+  const field = (await page.getByRole("textbox", { name: "Your essay answer" }).boundingBox())!;
+  expect(box.x + box.width).toBeLessThan(field.x);
+});
+
 test("a Sinhala essay answer survives autosave and browser reload", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await page.clock.install();
@@ -167,4 +206,17 @@ test("a Sinhala essay answer survives autosave and browser reload", async ({ pag
   expect(snapshot()?.questions[0].answer_text).toBe(draft);
   await page.reload();
   await expect(page.getByRole("textbox", { name: "Your essay answer" })).toHaveValue(draft);
+});
+
+test("practice generation sends the selected Gemini model", async ({ page }) => {
+  await fixtureApi(page);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Timed practice", exact: true }).click();
+  await page.getByLabel("Question type").selectOption("essay");
+  await page.getByLabel("Question source").selectOption("mixed");
+  await page.getByRole("combobox", { name: "AI model" }).selectOption("gemini-3.5-flash-lite");
+  const request = page.waitForRequest("**/api/practice/generate");
+  await page.getByRole("button", { name: "Generate a textbook question" }).click();
+  expect((await request).postDataJSON()).toMatchObject({ subject_id: 2, model: "gemini-3.5-flash-lite" });
+  await expect(page.getByRole("button", { name: /Generated question ready/ })).toBeVisible();
 });

@@ -18,7 +18,7 @@ from app.llm.provider import StructuredLLM
 from app.models import User
 from app.routers.exam import Store
 from app.routers.practice import generator
-from app.routers.study import event
+from app.routers.study import choose_model, event
 from app.services.auth import consume_usage
 from app.services.practice import DraftRejected
 
@@ -80,6 +80,7 @@ def chat(
     user: Annotated[User, Depends(consume_usage)],
     model: Annotated[StructuredLLM, Depends(generator)],
 ) -> StreamingResponse:
+    model = choose_model(request.model, model)
     return StreamingResponse(
         events(Tutor(model, TutoringTools(engine, user.id, model)), request, user.id),
         media_type="text/event-stream",

@@ -22,7 +22,7 @@ from app.ingest.mcq import (
     read_answer_key,
 )
 from app.ingest.mcq_corrections import PaperCorrection, load_corrections
-from app.ingest.mcq_gemini import GeminiError, GeminiMcqLLM, GeminiSettings
+from app.ingest.mcq_gemini import GeminiMcqLLM
 from app.ingest.mcq_llm import McqLLM, OllamaMcqLLM
 from app.ingest.page_text import score_text
 from app.ingest.parse_sources import (
@@ -34,6 +34,7 @@ from app.ingest.parse_sources import (
     pdf_parse_lock,
     verify_source,
 )
+from app.llm.gemini import GeminiSettings
 from app.llm.local import LocalModelError
 from app.models import McqOption, Paper, Question, SessionAnswer
 
@@ -345,7 +346,7 @@ def main() -> int:
             plans = build_mcqs(Path.cwd(), engine, model)
         finally:
             engine.dispose()
-    except (SourceParseError, LocalModelError, GeminiError, OSError) as exc:
+    except (SourceParseError, LocalModelError, OSError) as exc:
         print(f"MCQ parsing failed. {exc}", file=sys.stderr)
         return 1
     except (ValidationError, yaml.YAMLError):

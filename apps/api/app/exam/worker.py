@@ -96,7 +96,7 @@ async def sweep_exams(context: dict[str, Any]) -> None:
 
 def import_material(document_id: int, gemini: bool) -> dict[str, Any]:
     from app.ingest.admin_uploads import UploadError, process_material
-    from app.ingest.mcq_gemini import GeminiError
+    from app.llm.gemini import GeminiError
 
     try:
         return process_material(Path.cwd().resolve(), auth_engine(), document_id, gemini)

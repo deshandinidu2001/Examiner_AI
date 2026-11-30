@@ -30,7 +30,9 @@ class TutoringTools:
             "si" if score_text(query, "embedded").language == "si" else "en"
         )
         if name == "search_textbook":
-            answer = study_service().answer(request.model_copy(update={"question": query}))
+            answer = study_service().with_model(self.model).answer(
+                request.model_copy(update={"question": query})
+            )
             return Observation(text=answer.answer, citations=answer.citations)
         if name == "grade_answer" and request.session_id:
             result = grade_attempt(self.engine, request.session_id, self.user_id, grading_service())

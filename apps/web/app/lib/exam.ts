@@ -47,17 +47,20 @@ export type ExamView = {
   questions: QuizItem[];
 };
 export type ExamResult = {
+  session_id?: number;
   attempt_id: number;
   earned_marks: string;
   possible_marks: string;
   pending: boolean;
   questions: {
+    question_id?: number;
     position: number;
     awarded: string | null;
     possible: string;
     time_spent: number;
     selected_option_id: number | null;
     correct_option_id: number | null;
+    correct_option_ids?: number[];
     feedback?: { essay?: EssayFeedback };
   }[];
   topics: { topic_id: number; awarded: string; possible: string }[];
@@ -68,6 +71,14 @@ export type TextbookReference = {
   book: string;
   pdf_page: number;
   printed_page?: string | null;
+  quote?: string | null;
+  kind?: "textbook" | "paper";
+};
+
+export type McqReview = {
+  correct_options: QuizItem["options"];
+  location: TextbookReference | null;
+  paper: Pick<TextbookReference, "document_id" | "pdf_page"> | null;
 };
 
 export type GeneratedQuestion = TextbookReference & { question_id: number };

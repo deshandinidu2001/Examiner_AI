@@ -16,7 +16,8 @@ from starlette.concurrency import run_in_threadpool
 
 from app.exam.worker import QueueSettings, encode_job
 from app.ingest.admin_uploads import MAX_PDF_BYTES, UPLOAD_ROOT, UploadError, register_pdf
-from app.ingest.mcq_gemini import GeminiError, GeminiMcqLLM, GeminiSettings
+from app.ingest.mcq_gemini import GeminiMcqLLM
+from app.llm.gemini import GeminiError, GeminiSettings
 from app.models import Document, Subject, User
 from app.routers.auth import EngineDependency
 from app.schemas.auth import SubjectInfo

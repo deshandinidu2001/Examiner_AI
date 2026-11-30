@@ -14,7 +14,7 @@ type Publication = {
   language: "en" | "si" | "mixed" | null;
 };
 
-export type ViewerSource = TextbookReference & { kind?: Kind };
+export type ViewerSource = TextbookReference;
 
 const copy = {
   en: {

@@ -15,6 +15,15 @@ test("a narrow Sinhala composer keeps the send button visible with a topic selec
     if (path === "/api/subjects") {
       return route.fulfill({ json: [{ id: 2, slug: "science", name_en: "Science", name_si: "විද්‍යාව" }] });
     }
+    if (path === "/api/study/models") {
+      return route.fulfill({ json: {
+        default: "local",
+        models: [
+          { id: "local", name: "Local (Ollama)", available: true },
+          { id: "gemini-3.8-flash", name: "Gemini 3.8 Flash", available: true },
+        ],
+      } });
+    }
     if (path === "/api/exam/topics") {
       return route.fulfill({ json: [{ id: 8, name: topic }] });
     }
@@ -30,6 +39,7 @@ test("a narrow Sinhala composer keeps the send button visible with a topic selec
   await page.goto("/");
   await page.getByRole("combobox", { name: "විෂය", exact: true }).selectOption("science");
   await page.getByRole("combobox", { name: "මාතෘකාව", exact: true }).selectOption("8");
+  await page.getByRole("combobox", { name: "AI ආකෘතිය" }).selectOption("gemini-3.8-flash");
   await page.getByRole("textbox", { name: "ඔබේ ප්‍රශ්නය" }).fill(text);
 
   const send = page.getByRole("button", { name: "ප්‍රශ්නය යවන්න", exact: true });
@@ -39,7 +49,7 @@ test("a narrow Sinhala composer keeps the send button visible with a topic selec
   const request = page.waitForRequest("**/api/ask");
   await send.click();
   expect((await request).postDataJSON()).toMatchObject({
-    question: text, subject: "science", topic_id: 8, language: "si",
+    question: text, subject: "science", topic_id: 8, language: "si", model: "gemini-3.8-flash",
   });
   await expect(page.getByText("ජලය ටැංකියක ගබඩා කරයි.")).toBeVisible();
 });

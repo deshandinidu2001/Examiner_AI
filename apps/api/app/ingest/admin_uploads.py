@@ -12,7 +12,7 @@ from app.ingest.essay_corrections import EssayPaperCorrection
 from app.ingest.extract import Source, extract_document
 from app.ingest.index_textbooks import index_textbooks
 from app.ingest.mcq_corrections import PaperCorrection, load_corrections
-from app.ingest.mcq_gemini import GeminiMcqLLM, GeminiSettings
+from app.ingest.mcq_gemini import GeminiMcqLLM
 from app.ingest.ocr import Tesseract
 from app.ingest.parse_essay import plan_essay, save_essay
 from app.ingest.parse_mcq import plan_paper, save_paper
@@ -23,6 +23,7 @@ from app.ingest.parse_sources import (
     pdf_parse_lock,
     verify_source,
 )
+from app.llm.gemini import GeminiSettings
 from app.models import Document, Subject
 
 UPLOAD_ROOT = Path("data/uploads")

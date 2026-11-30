@@ -6,8 +6,10 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session
 
+from app.grading.review import ReviewMatch, locate_answer
 from app.guardrails.policy import ClaimCheck, ScopeCheck, SearchTranslation, StudyPolicy
 from app.ingest.topics import chapter_slug
+from app.llm.gemini import GeminiSettings
 from app.main import app
 from app.models import Document, Subject, TextbookChunk, Topic, User
 from app.retrieval.search import HybridRetriever, Passage, fuse, word_query
@@ -31,7 +33,22 @@ class SourceRetriever:
         return [self.source]
 
 
-def test_stream_emits_verified_citations_and_nfc_deltas() -> None:
+@pytest.mark.parametrize("model", ["local", "gemini-3.8-flash"])
+def test_stream_emits_verified_citations_and_nfc_deltas(
+    model: str, monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    selected = []
+
+    def fake_gemini(model_name):
+        selected.append(model_name)
+        return FakeLLM()
+
+    monkeypatch.setattr("app.routers.study.enabled", lambda: False)
+    monkeypatch.setattr(
+        "app.routers.study.GeminiSettings",
+        lambda: GeminiSettings(gemini_api_key="offline-fixture"),
+    )
+    monkeypatch.setattr("app.routers.study.gemini_gateway", fake_gemini)
     app.dependency_overrides[study_service] = lambda: StudyService(
         SourceRetriever(SOURCE), FakeLLM()
     )
@@ -43,6 +60,7 @@ def test_stream_emits_verified_citations_and_nfc_deltas() -> None:
                 json={
                     "question": "වැසි ජලය එකතු කරන්නේ කෙසේ ද?",
                     "subject": "science",
+                    "model": model,
                 },
             )
             assert "text/event-stream" in response.headers["content-type"]
@@ -50,6 +68,7 @@ def test_stream_emits_verified_citations_and_nfc_deltas() -> None:
             assert "event: citations" in response.text and '"pdf_page": 7' in response.text
             assert "event: delta" in response.text and '"language": "si"' in response.text
             assert '"refused": false' in response.text
+            assert selected == ([] if model == "local" else [model])
     finally:
         del app.dependency_overrides[study_service]
         del app.dependency_overrides[consume_usage]
@@ -70,6 +89,21 @@ def test_weak_retrieval_and_an_unverifiable_quote_trigger_refusal() -> None:
     request = AskRequest(question="Where is this claim supported?", subject="science")
     assert StudyService(SourceRetriever(weak), FakeFabrication()).answer(request).refused
     assert StudyService(SourceRetriever(SOURCE), FakeFabrication()).answer(request).refused
+
+
+def test_answer_review_only_links_a_verified_quote() -> None:
+    class ReviewModel:
+        def request(self, system, text, schema, *, max_output):
+            assert schema is ReviewMatch
+            return schema(evidence={"chunk_id": 3, "quote": self.quote})
+
+    model = ReviewModel()
+    model.quote = SOURCE.text
+    service = StudyService(SourceRetriever(SOURCE), model)
+    result = locate_answer(service, "science", "වැසි ජලය?", ["එකතු කළ හැකිය"])
+    assert result and result.pdf_page == 7 and result.quote == SOURCE.text
+    model.quote = "A made-up quotation."
+    assert locate_answer(service, "science", "වැසි ජලය?", ["එකතු කළ හැකිය"]) is None
 
 
 def test_english_retry_uses_sinhala_and_keeps_subject_and_topic() -> None:

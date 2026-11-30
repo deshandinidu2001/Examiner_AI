@@ -84,6 +84,16 @@ class DemoModel:
                 "answer": item["text"],
                 "evidence": [{"chunk_id": item["chunk_id"], "quote": item["text"]}],
             })
+        if name == "ReviewMatch":
+            for item in payload["passages"]:
+                for expected in payload["expected_answers"]:
+                    if len(expected) >= 8 and expected in item["text"]:
+                        return schema.model_validate({
+                            "evidence": {"chunk_id": item["chunk_id"], "quote": expected},
+                        })
+            return schema.model_validate({"evidence": None})
+        if name == "QuestionCheck":
+            return schema.model_validate({"valid": True})
         if name == "QuestionDraft":
             passage = payload["passage"]
             stem = (

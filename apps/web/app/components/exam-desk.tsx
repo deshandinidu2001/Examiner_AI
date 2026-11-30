@@ -3,8 +3,9 @@
 import { useCallback, useEffect, useRef, useState } from "react";
 import dynamic from "next/dynamic";
 import { api, type Language, type Subject } from "../lib/api";
-import { examRequest, timerLabel, type ExamResult, type ExamView, type Paper, type QuizItem, type TextbookReference } from "../lib/exam";
+import { examRequest, timerLabel, type ExamResult, type ExamView, type McqReview, type Paper, type QuizItem, type TextbookReference } from "../lib/exam";
 import { examCopy, type ExamCopy } from "./exam-copy";
+import type { ModelSelection } from "./model-picker";
 import { PaperSetup } from "./paper-setup";
 
 const PdfPane = dynamic(() => import("./pdf-pane").then(({ PdfPane }) => PdfPane), { ssr: false });
@@ -27,7 +28,60 @@ function TimerBox({ title, seconds }: { title: string; seconds: number }) {
   );
 }
 
-function Results({ result, copy: t, busy, failed, grade, reset, onSource }: {
+function ReviewAnswer({ path, copy: t, onSource }: {
+  path: string;
+  copy: ExamCopy;
+  onSource: (source: TextbookReference) => void;
+}) {
+  const [review, setReview] = useState<McqReview | "loading" | "error">();
+  const [open, setOpen] = useState(false);
+  async function toggle() {
+    if (open && review !== "error") {
+      setOpen(false);
+      return;
+    }
+    setOpen(true);
+    if (review && review !== "error") return;
+    setReview("loading");
+    try {
+      setReview(await examRequest<McqReview>(path));
+    } catch {
+      setReview("error");
+    }
+  }
+  return <div className="exam-review">
+    <button className="secondary" type="button" aria-expanded={open} disabled={review === "loading"}
+      onClick={() => void toggle()}>{t.reviewAnswer}</button>
+    {open && review === "loading" && <p role="status" className="muted">{t.searchingTextbook}</p>}
+    {open && review === "error" && <p role="alert" className="error">{t.reviewError}</p>}
+    {open && typeof review === "object" && <div className="exam-review-content">
+      <p><strong>{t.correctChoices}</strong></p>
+      <ul>{review.correct_options.map((option) =>
+        <li key={option.id}>{option.label}{option.text && ` · ${option.text}`}</li>,
+      )}</ul>
+      {review.location ? <TextbookLink source={review.location} copy={t} onSource={onSource} />
+        : <p className="muted">{t.noTextbookMatch}</p>}
+      {review.paper && <button className="secondary" type="button" onClick={() => {
+        if (review.paper) onSource({ ...review.paper, book: t.originalPaper, kind: "paper" });
+      }}>{t.originalPaper} · {t.page} {review.paper.pdf_page}</button>}
+    </div>}
+  </div>;
+}
+
+function TextbookLink({ source, copy: t, onSource }: {
+  source: TextbookReference;
+  copy: ExamCopy;
+  onSource: (source: TextbookReference) => void;
+}) {
+  return <div className="exam-textbook-link">
+    {source.quote && <blockquote>{source.quote}</blockquote>}
+    <button className="secondary" type="button" onClick={() => onSource(source)}>
+      {t.textbookMatch} · {source.book} ({t.page} {source.printed_page || source.pdf_page})
+    </button>
+  </div>;
+}
+
+function Results({ result, copy: t, busy, failed, grade, reset, onSource, model }: {
   result: ExamResult;
   copy: ExamCopy;
   busy: boolean;
@@ -35,7 +89,13 @@ function Results({ result, copy: t, busy, failed, grade, reset, onSource }: {
   grade: () => void;
   reset: () => void;
   onSource: (source: TextbookReference) => void;
+  model?: string;
 }) {
+  const missed = result.questions.filter((question) =>
+    question.question_id && (question.correct_option_id || question.correct_option_ids?.length)
+    && Number(question.awarded) < Number(question.possible),
+  );
+  const showReview = Boolean(result.session_id && missed.length);
   return (
     <section className="panel">
       <h2>{t.result}</h2>
@@ -43,12 +103,15 @@ function Results({ result, copy: t, busy, failed, grade, reset, onSource }: {
       {result.pending && <p className="muted">{t.pending}</p>}
       <div className="exam-table-wrap">
         <table className="exam-table">
-          <thead><tr><th>{t.goto}</th><th>{t.earned}</th><th>{t.duration}</th></tr></thead>
+          <thead><tr><th>{t.goto}</th><th>{t.earned}</th><th>{t.duration}</th>{showReview && <th>{t.review}</th>}</tr></thead>
           <tbody>{result.questions.map((question) => (
             <tr key={question.position}>
               <th scope="row">{question.position}</th>
               <td>{question.awarded === null ? "—" : Number(question.awarded)} / {Number(question.possible)}</td>
               <td>{timerLabel(question.time_spent)}</td>
+              {showReview && <td>{missed.includes(question) && <ReviewAnswer
+                path={`/sessions/${result.session_id}/review/${question.question_id}${model ? `?model=${encodeURIComponent(model)}` : ""}`}
+                copy={t} onSource={onSource} />}</td>}
             </tr>
           ))}</tbody>
         </table>
@@ -67,9 +130,9 @@ function Results({ result, copy: t, busy, failed, grade, reset, onSource }: {
             <li key={point.position}>
               <strong>{Number(point.awarded)} / {Number(point.possible)}</strong> {point.text}
               {point.evidence && <blockquote>{point.evidence}</blockquote>}
-              {point.location && <button className="secondary" type="button" onClick={() => {
-                if (point.location) onSource(point.location);
-              }}>{point.location.book} ({t.page} {point.location.printed_page || point.location.pdf_page})</button>}
+              {point.location && <TextbookLink source={point.location} copy={t} onSource={onSource} />}
+              {!point.location && Number(point.awarded) < Number(point.possible) &&
+                <p className="muted">{t.noTextbookMatch}</p>}
             </li>
           ))}</ul>
           <h4>{t.reference}</h4><p className="model-answer">{essay.model_answer}</p>
@@ -84,11 +147,12 @@ function Results({ result, copy: t, busy, failed, grade, reset, onSource }: {
   );
 }
 
-export function ExamDesk({ accountId, active, language, subjects, onSource }: {
+export function ExamDesk({ accountId, active, language, subjects, modelSelection, onSource }: {
   accountId: number;
   active: boolean;
   language: Language;
   subjects: Subject[];
+  modelSelection: ModelSelection;
   onSource: (source: TextbookReference) => void;
 }) {
   const t = examCopy[language];
@@ -230,13 +294,14 @@ export function ExamDesk({ accountId, active, language, subjects, onSource }: {
     pending.current = {};
   }
 
-  if (result) return <Results result={result} copy={t} busy={busy} failed={error} reset={reset} onSource={onSource}
+  if (result) return <Results result={result} copy={t} busy={busy} failed={error} reset={reset} onSource={onSource} model={modelSelection.value}
     grade={() => { if (exam) void run(async () => {
       setResult(await examRequest<ExamResult>(`/sessions/${exam.id}/grade`, "POST"));
     }); }} />;
   if (!exam || !current) return (
     <>
-      <PaperSetup language={language} subjects={subjects} papers={papers} copy={t} disabled={busy} onStart={start} onSource={onSource} />
+      <PaperSetup language={language} subjects={subjects} papers={papers} modelSelection={modelSelection}
+        copy={t} disabled={busy} onStart={start} onSource={onSource} />
       {error && <p className="error" role="alert">{t.loadError}</p>}
     </>
   );
@@ -253,10 +318,11 @@ export function ExamDesk({ accountId, active, language, subjects, onSource }: {
   const suggestion = Math.round(allowedSeconds * Number(current.marks) / allMarks);
   const closed = exam.status !== "active";
   const unavailable = busy || status === "saving";
-  const sourceDocument = current.type === "mcq" ? current.source_document_id : null;
+  const sourceDocument = current.source === "past_paper" ? current.source_document_id : null;
   const paperSource = sourceDocument ? {
     document_id: sourceDocument, pdf_page: current.source_pdf_page ?? 1, book: t.paper,
   } : undefined;
+  const splitPractice = Boolean(paperSource || current.type !== "mcq");
 
   function update(fields: object, optionId?: number) {
     if (mutating.current || !exam || !current) return;
@@ -323,9 +389,13 @@ export function ExamDesk({ accountId, active, language, subjects, onSource }: {
   ))}</div>;
 
   return (
-    <div className={paperSource ? "quiz-layout quiz-with-paper" : "quiz-layout"}>
+    <div className={splitPractice ? "quiz-layout quiz-with-paper" : "quiz-layout"}>
       {paperSource && <section className="quiz-paper" aria-label={t.originalPaper}>
         <PdfPane key={paperSource.document_id} citation={paperSource} language={language} anchor={current.id} />
+      </section>}
+      {splitPractice && !paperSource && <section className="panel quiz-prompt" aria-label={t.questionPrompt}>
+        <h2>{current.source === "generated" ? t.generated : t.questionPrompt}</h2>
+        <p className="exam-question">{current.text}</p>
       </section>}
       <section className="panel quiz-main">
         <div className="exam-session">
@@ -340,9 +410,9 @@ export function ExamDesk({ accountId, active, language, subjects, onSource }: {
         <div className="quiz-heading"><h2>{t.goto} {current.position} / {exam.questions.length}</h2>
           <span>{Number(current.marks)} {t.points}</span>
         </div>
-        {current.text && <p className="exam-question">{current.text}</p>}
-        {paperSource && !current.text && <p className="exam-question muted">{t.readChoices(current.number)}</p>}
-        {current.source === "generated" && <p className="muted">{t.generated}</p>}
+        {current.text && (!splitPractice || paperSource) && <p className="exam-question">{current.text}</p>}
+        {current.type === "mcq" && paperSource && !current.text &&
+          <p className="exam-question muted">{t.readChoices(current.number)}</p>}
         {current.type === "mcq" ? (
           <fieldset className="quiz-options" disabled={closed || current.locked || unavailable}>
             <legend className="sr-only">{t.mcq}</legend>
@@ -389,12 +459,12 @@ export function ExamDesk({ accountId, active, language, subjects, onSource }: {
             onClick={() => move(current.position + 1)}>{t.next}</button>}
           <button className="primary" type="button" disabled={unavailable} onClick={submit}>{t.submit}</button>
         </div>
-        {paperSource && <section className="quiz-palette quiz-palette-inline" aria-label={t.count}>
+        {splitPractice && <section className="quiz-palette quiz-palette-inline" aria-label={t.count}>
           <h2>{t.count}</h2>
           {palette}
         </section>}
       </section>
-      {!paperSource && <aside className="panel quiz-palette">
+      {!splitPractice && <aside className="panel quiz-palette">
         <h2>{t.count}</h2>
         {palette}
       </aside>}

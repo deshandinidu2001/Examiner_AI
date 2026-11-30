@@ -350,6 +350,7 @@ button:disabled { opacity: .65; cursor: default; }
   color: var(--ink);
 }
 .composer-topic { max-width: min(100%, 285px); }
+.model-select { max-width: min(100%, 240px); }
 .composer-toggle { display: flex; align-items: center; gap: 6px; font-size: .84rem; color: var(--muted); }
 .composer-toolbar .send-button {
   flex: none;
@@ -501,6 +502,7 @@ button:disabled { opacity: .65; cursor: default; }
 .timer-choice legend { padding: 0 7px; font-weight: 650; }
 .timer-choice label { display: flex; align-items: center; gap: 6px; margin: 4px 0; }
 .exam-summary { padding: 10px; background: #f2edf8; border-left: 3px solid var(--accent); }
+.generation-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .quiz-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(190px, 265px); gap: 18px; align-items: start; }
 .workspace-main.workspace-practice:has(.quiz-with-paper) { padding: 12px; }
 .quiz-with-paper {
@@ -517,6 +519,9 @@ button:disabled { opacity: .65; cursor: default; }
   background: #fff;
   overflow: hidden;
 }
+.quiz-prompt { overflow-y: auto; }
+.workspace-practice .quiz-prompt h2 { font-size: 1.2rem; }
+.quiz-prompt .exam-question { max-width: 65ch; overflow-wrap: anywhere; }
 .quiz-with-paper .quiz-main { padding: clamp(14px, 2vw, 24px); min-height: 0; overflow-y: auto; }
 .quiz-with-paper .exam-session { display: flex; align-items: center; flex-wrap: wrap; gap: 8px 12px; }
 .quiz-with-paper .exam-paper-title { margin: 0 auto 0 0; }
@@ -553,6 +558,12 @@ button:disabled { opacity: .65; cursor: default; }
 .exam-table-wrap { overflow-x: auto; margin: 16px 0; }
 .exam-table { width: 100%; text-align: left; border-collapse: collapse; }
 .exam-table th, .exam-table td { padding: 8px 6px; border-bottom: 1px solid var(--border); }
+.exam-table td { vertical-align: top; }
+.exam-review .secondary, .exam-textbook-link .secondary { min-height: 34px; padding: 5px 9px; text-align: left; }
+.exam-review-content { display: grid; gap: 7px; margin-top: 8px; max-width: 42ch; }
+.exam-review-content > button { justify-self: start; }
+.exam-textbook-link { margin-block: 6px; }
+.exam-textbook-link blockquote { margin-bottom: 6px; font-size: .9rem; }
 .exam-topics { margin: 14px 0; }
 .exam-topics h3 { font-weight: 700; }
 .exam-feedback { border-top: 1px solid var(--border); margin-top: 15px; padding-top: 14px; }

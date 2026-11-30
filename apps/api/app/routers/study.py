@@ -16,12 +16,15 @@ from app.core.telemetry import timed
 from app.db.config import DatabaseSettings
 from app.guardrails.policy import StudyPolicy
 from app.ingest.bge_m3 import BgeM3, EmbeddingError
-from app.llm.gateway import gateway, llm_actor
+from app.llm.gateway import gateway, gemini_gateway, llm_actor
+from app.llm.gemini import GEMINI_MODELS, GeminiSettings, ModelChoice
 from app.llm.local import LocalModelError
+from app.llm.provider import StructuredLLM
 from app.models import User
 from app.retrieval.rerank import BgeReranker
 from app.retrieval.search import HybridRetriever
-from app.schemas.study import AskRequest
+from app.routers.exam import Actor
+from app.schemas.study import AskRequest, StudyModelOption, StudyModels
 from app.services.auth import consume_usage, current_user
 from app.services.demo import DemoModel, DemoSearch, enabled
 from app.services.memory import ConversationMemory, ConversationState, conversation_memory
@@ -61,6 +64,36 @@ def study_service() -> StudyService:
     return StudyService(
         retriever, client, options.study_minimum_relevance, StudyPolicy(client),
         translate_english=True,
+    )
+
+
+def study_model_choices() -> tuple[GeminiSettings, ModelChoice]:
+    settings = GeminiSettings()
+    default = settings.gemini_study_model if settings.configured and not enabled() else "local"
+    return settings, default
+
+
+def choose_model(requested: ModelChoice | None, local: StructuredLLM) -> StructuredLLM:
+    settings, default = study_model_choices()
+    model = requested or default
+    if model == "local":
+        return local
+    if not settings.configured or enabled():
+        raise HTTPException(503, "Gemini is unavailable. Configure GEMINI_API_KEY in .env.")
+    return gemini_gateway(model)
+
+
+@router.get("/study/models")
+def available_models(user: Actor) -> StudyModels:
+    settings, default = study_model_choices()
+    available = settings.configured and not enabled()
+    return StudyModels(
+        default=default,
+        models=[
+            StudyModelOption(id="local", name="Local (Ollama)", available=True),
+            *(StudyModelOption(id=model, name=name, available=available)
+              for model, name in GEMINI_MODELS.items()),
+        ],
     )
 
 
@@ -114,6 +147,9 @@ def ask(
     user: Annotated[User, Depends(consume_usage)],
     memory: Annotated[ConversationMemory, Depends(conversation_memory)],
 ) -> StreamingResponse:
+    model = choose_model(request.model, service.llm)
+    if model is not service.llm:
+        service = service.with_model(model)
     return StreamingResponse(
         study_events(service, request, memory, user.id),
         media_type="text/event-stream",
