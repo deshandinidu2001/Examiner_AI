@@ -243,3 +243,12 @@ It uploads aggregate metrics from the original fixture. For human agreement, ins
 `.[eval]`, fill the [CSV template](../evals/datasets/grading_human.csv) in ignored `data/`,
 then run `python -X utf8 -m evals.runner --human data/grading_human.csv`. Each row must
 match an existing graded question in the local database.
+
+### Gemini OCR fallback
+
+Set `GEMINI_API_KEY` in the ignored root `.env` file. When you have permission
+to send the paper’s OCR text to Google, run
+`python -m app.ingest.parse_mcq --gemini`. The importer sends one unresolved
+OCR question block at a time. Source checks require copied choices, and the
+marking scheme remains the answer key. The local workflow omits the flag.
+[Gemini structured outputs](https://ai.google.dev/gemini-api/docs/structured-output)

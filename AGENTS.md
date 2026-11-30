@@ -158,6 +158,8 @@ Run from the repository root in PowerShell. The [Docker demo](README.md#run-the-
 
 | D4 | Forty keyed questions for each of six audited papers, original-choice PDF fallback, and alternate verified answers | done | 24 |
 
+| A6 | Explicit, source-checked Gemini OCR fallback for MCQ import | done | 25 |
+
 ## Decisions
 
 | Date | Decision | Reason |
@@ -238,3 +240,4 @@ Run from the repository root in PowerShell. The [Docker demo](README.md#run-the-
 | 22 | feat(study): add subject chat and a PDF library | 2026-11-29 | Added a streamed chat transcript and composer filters, preserved recent turn citations, and opened registered textbooks and past papers in the paged viewer. |
 | 23 | fix(exam): show the selected paper year | 2026-11-30 | Included paper identity in restored exam sessions and displayed the year above the timer. |
 | 24 | fix(ingest): restore full reviewed MCQ papers | 2026-11-30 | Recovered 240 keyed questions with original-paper rendering and supported alternate marks in revision 0010. |
+| 25 | feat(ingest): add optional Gemini MCQ transcription | 2026-11-30 | Added Gemini structured OCR extraction with an explicit CLI switch and independent verified marking keys. |

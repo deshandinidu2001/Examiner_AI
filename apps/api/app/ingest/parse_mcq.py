@@ -22,6 +22,7 @@ from app.ingest.mcq import (
     read_answer_key,
 )
 from app.ingest.mcq_corrections import PaperCorrection, load_corrections
+from app.ingest.mcq_gemini import GeminiError, GeminiMcqLLM, GeminiSettings
 from app.ingest.mcq_llm import McqLLM, OllamaMcqLLM
 from app.ingest.page_text import score_text
 from app.ingest.parse_sources import (
@@ -329,16 +330,22 @@ def main() -> int:
     parser = argparse.ArgumentParser(
         description="Parse MCQ questions and match marking-scheme keys."
     )
-    parser.add_argument("--llm-model", help="Use this local Ollama model for secondary parsing.")
+    models = parser.add_mutually_exclusive_group()
+    models.add_argument("--llm-model", help="Use this local Ollama model for secondary parsing.")
+    models.add_argument("--gemini", action="store_true", help="Send OCR snippets to Gemini.")
     args = parser.parse_args()
     try:
         engine = create_engine(DatabaseSettings().url(), hide_parameters=True)
         try:
-            model = OllamaMcqLLM(args.llm_model) if args.llm_model else None
+            model: McqLLM | None = None
+            if args.llm_model:
+                model = OllamaMcqLLM(args.llm_model)
+            elif args.gemini:
+                model = GeminiMcqLLM(GeminiSettings())
             plans = build_mcqs(Path.cwd(), engine, model)
         finally:
             engine.dispose()
-    except (SourceParseError, LocalModelError, OSError) as exc:
+    except (SourceParseError, LocalModelError, GeminiError, OSError) as exc:
         print(f"MCQ parsing failed. {exc}", file=sys.stderr)
         return 1
     except (ValidationError, yaml.YAMLError):
