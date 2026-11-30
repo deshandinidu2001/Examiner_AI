@@ -1,9 +1,11 @@
 import json
 import logging
 from datetime import UTC, datetime
+from pathlib import Path
 from typing import Any
 
 from arq import create_pool, cron
+from arq import func as job_function
 from arq.connections import RedisSettings
 from fastapi import HTTPException
 from pydantic import Field, SecretStr
@@ -92,9 +94,28 @@ async def sweep_exams(context: dict[str, Any]) -> None:
     await run_in_threadpool(overdue)
 
 
+def import_material(document_id: int, gemini: bool) -> dict[str, Any]:
+    from app.ingest.admin_uploads import UploadError, process_material
+    from app.ingest.mcq_gemini import GeminiError
+
+    try:
+        return process_material(Path.cwd().resolve(), auth_engine(), document_id, gemini)
+    except (UploadError, GeminiError) as exc:
+        return {"stage": "failed", "detail": str(exc)}
+    except Exception:
+        LOGGER.warning("Admin material import failed for document %d.", document_id)
+        return {"stage": "failed", "detail": (
+            "Processing failed. Check OCR, matching PDFs, and local model setup, then retry."
+        )}
+
+
+async def process_upload(context: dict[str, Any], document_id: int, gemini: bool) -> dict:
+    return await run_in_threadpool(import_material, document_id, gemini)
+
+
 class WorkerSettings:
     redis_settings = QueueSettings().connection()
-    functions = [expire_exam]
+    functions = [expire_exam, job_function(process_upload, timeout=1800, keep_result=3600)]
     cron_jobs = [cron(sweep_exams, second={0, 30}, run_at_startup=True)]
     job_serializer = encode_job
     job_deserializer = json.loads

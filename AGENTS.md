@@ -160,6 +160,8 @@ Run from the repository root in PowerShell. The [Docker demo](README.md#run-the-
 
 | A6 | Explicit, source-checked Gemini OCR fallback for MCQ import | done | 25 |
 
+| A7 | Admin-only bilingual subjects, private uploads, and queued document processing | done | 26 |
+
 ## Decisions
 
 | Date | Decision | Reason |
@@ -241,3 +243,4 @@ Run from the repository root in PowerShell. The [Docker demo](README.md#run-the-
 | 23 | fix(exam): show the selected paper year | 2026-11-30 | Included paper identity in restored exam sessions and displayed the year above the timer. |
 | 24 | fix(ingest): restore full reviewed MCQ papers | 2026-11-30 | Recovered 240 keyed questions with original-paper rendering and supported alternate marks in revision 0010. |
 | 25 | feat(ingest): add optional Gemini MCQ transcription | 2026-11-30 | Added Gemini structured OCR extraction with an explicit CLI switch and independent verified marking keys. |
+| 26 | feat(admin): register subjects and import private PDFs | 2026-11-30 | Added authenticated subject creation, local PDF registration, and OCR, indexing and paper matching through the worker. |

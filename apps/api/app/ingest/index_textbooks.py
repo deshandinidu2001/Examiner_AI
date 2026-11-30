@@ -199,7 +199,9 @@ def embed_pending(engine: Engine, book: Book, model: TextEmbedder, batch_size: i
             print(f"  Embedded {count} new chunks for this book.", flush=True)
 
 
-def index_textbooks(engine: Engine, model: TextEmbedder, batch_size: int) -> list[IndexResult]:
+def index_textbooks(
+    engine: Engine, model: TextEmbedder, batch_size: int, *, document_id: int | None = None,
+) -> list[IndexResult]:
     # Hold the extraction lock while consuming a consistent set of page text.
     lock = func.hashtext("examiner_ai.pdf_extraction")
     with engine.connect().execution_options(isolation_level="AUTOCOMMIT") as connection:
@@ -216,7 +218,10 @@ def index_textbooks(engine: Engine, model: TextEmbedder, batch_size: int) -> lis
                         Document.status,
                         Document.language,
                     )
-                    .where(Document.type == "textbook")
+                    .where(
+                        Document.type == "textbook",
+                        *([Document.id == document_id] if document_id is not None else []),
+                    )
                     .order_by(Document.path)
                 )
             ]

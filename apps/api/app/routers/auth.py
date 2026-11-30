@@ -146,9 +146,13 @@ def import_status(
 
 
 def pdf_file(root: Path, subject: str, relative: str) -> Path | None:
+    from app.ingest.admin_uploads import upload_path
     from app.services.demo import DEMO_PDF, SLUG, enabled
 
     path = Path(relative)
+    uploaded = upload_path(root, subject, path)
+    if uploaded is not None:
+        return uploaded if uploaded.is_file() else None
     if enabled() and subject == SLUG and path == DEMO_PDF:
         candidate = root / DEMO_PDF
         if candidate.resolve() == candidate and candidate.is_file():
