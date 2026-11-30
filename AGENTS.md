@@ -153,6 +153,8 @@ Run from the repository root in PowerShell. The [Docker demo](README.md#run-the-
 | K2 | Full-screen bilingual sign-in and study, practice, and progress workspace | done | 21 |
 | K3 | Subject-filtered study chat and authenticated textbook and past-paper library | done | 22 |
 
+| D3 | Selected paper year shown during timed practice | done | 23 |
+
 ## Decisions
 
 | Date | Decision | Reason |
@@ -231,3 +233,4 @@ Run from the repository root in PowerShell. The [Docker demo](README.md#run-the-
 | 20 | feat(ops): deployment, load test, public-ready demo, final docs | 2026-11-29 | Added the original-data demo, container builds, GCP workflow, two measured local load runs and recruiter README. Locked the essay editor during navigation saves. |
 | 21 | feat(web): redesign the full-screen bilingual workspace | 2026-11-29 | Redesigned entry, navigation and study surfaces, and brought textbook citations into a keyboard-accessible viewer. |
 | 22 | feat(study): add subject chat and a PDF library | 2026-11-29 | Added a streamed chat transcript and composer filters, preserved recent turn citations, and opened registered textbooks and past papers in the paged viewer. |
+| 23 | fix(exam): show the selected paper year | 2026-11-30 | Included paper identity in restored exam sessions and displayed the year above the timer. |

@@ -45,6 +45,7 @@ async function fixtureApi(page: Page) {
       }));
       state = {
         ...settings, id: 25, status: "active", current_position: 1,
+        paper: { document_id: 11, year: 2025, expected_questions: 40 },
         server_now: new Date(now).toISOString(), started_at: new Date(now).toISOString(),
         deadline_at: new Date(now + 420000).toISOString(), question_warning: false, questions,
       };
@@ -87,6 +88,7 @@ test("a student can set up, flag, and submit a timed MCQ", async ({ page }) => {
   await page.getByRole("button", { name: "Timed practice", exact: true }).click();
   await page.getByRole("radio", { name: "Total and per question" }).check();
   await page.getByRole("button", { name: "Start practice" }).click();
+  await expect(page.getByText("Past paper · 2025", { exact: true })).toBeVisible();
   await expect(page.getByLabel("Time remaining")).toBeVisible();
   await expect(page.getByLabel("Question time", { exact: true })).toBeVisible();
   await page.getByRole("radio", { name: /A water tank/ }).check();

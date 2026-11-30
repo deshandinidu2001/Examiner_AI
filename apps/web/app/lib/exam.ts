@@ -31,6 +31,7 @@ export type QuizItem = {
   time_spent: number;
 };
 export type ExamView = {
+  paper?: { document_id: number; year: number; expected_questions: number | null } | null;
   id: number;
   mode: ExamMode;
   status: "active" | "submitted" | "expired";

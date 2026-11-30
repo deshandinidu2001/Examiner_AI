@@ -83,6 +83,12 @@ class ExamQuestion(BaseModel):
     time_spent: int
 
 
+class PaperHeading(BaseModel):
+    document_id: int
+    year: int
+    expected_questions: int | None
+
+
 class ExamView(BaseModel):
     id: int
     status: Literal["active", "submitted", "expired"]
@@ -94,6 +100,7 @@ class ExamView(BaseModel):
     deadline_at: datetime
     server_now: datetime
     question_warning: bool
+    paper: PaperHeading | None = None
     questions: list[ExamQuestion]
 
 

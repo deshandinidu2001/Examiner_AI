@@ -25,6 +25,7 @@ from app.schemas.exam import (
     ExamView,
     Mode,
     OptionInfo,
+    PaperHeading,
     ResultItem,
     SaveAnswer,
     Setup,
@@ -232,6 +233,7 @@ class RunningExam:
         deadline = self.current.question_deadline_at
         warning = bool(deadline and deadline <= now and self.record.on_expiry == "warn_only")
         all_options = self.options()
+        paper = self.transaction.get(Paper, self.record.paper_id) if self.record.paper_id else None
         response = []
         for row, question in self.rows:
             show = (
@@ -278,6 +280,10 @@ class RunningExam:
             deadline_at=self.record.deadline_at,
             server_now=now,
             question_warning=warning,
+            paper=PaperHeading(
+                document_id=paper.document_id, year=paper.year,
+                expected_questions=paper.expected_question_count,
+            ) if paper else None,
             questions=response,
         )
 

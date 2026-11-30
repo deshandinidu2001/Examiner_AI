@@ -302,6 +302,9 @@ export function ExamDesk({ accountId, language, subjects, onSource }: {
   return (
     <div className="quiz-layout">
       <section className="panel quiz-main">
+        {exam.paper && <p className="exam-paper-title">
+          {t.paper} · {exam.paper.year}
+        </p>}
         <div className="exam-timers">
           <TimerBox title={t.totalLeft} seconds={total} />
           {per !== null && <TimerBox title={t.questionLeft} seconds={per} />}
