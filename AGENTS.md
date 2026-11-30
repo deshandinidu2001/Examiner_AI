@@ -163,6 +163,7 @@ Run from the repository root in PowerShell. The [Docker demo](README.md#run-the-
 
 | A7 | Admin-only bilingual subjects, private uploads, and queued document processing | done | 26 |
 | K4 | Bilingual Admin panel for subjects, PDF uploads and background import results | done | 27 |
+| K5 | Collapsible sidebar with navigation, language and sign-out | done | 28 |
 
 ## Decisions
 
@@ -247,3 +248,4 @@ Run from the repository root in PowerShell. The [Docker demo](README.md#run-the-
 | 25 | feat(ingest): add optional Gemini MCQ transcription | 2026-11-30 | Added Gemini structured OCR extraction with an explicit CLI switch and independent verified marking keys. |
 | 26 | feat(admin): register subjects and import private PDFs | 2026-11-30 | Added authenticated subject creation, local PDF registration, and OCR, indexing and paper matching through the worker. |
 | 27 | feat(web): add the subject and document admin panel | 2026-11-30 | Added administrator navigation, bilingual subject and PDF forms, Gemini opt-in, and import status. |
+| 28 | feat(web): move workspace controls into a collapsible sidebar | 2026-11-30 | Removed the global header, persisted desktop sidebar visibility and added a compact mobile menu. |

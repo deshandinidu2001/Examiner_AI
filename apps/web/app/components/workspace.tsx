@@ -1,7 +1,7 @@
 "use client";
 
 import dynamic from "next/dynamic";
-import { useEffect, useRef, useState, type FormEvent } from "react";
+import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import {
   api, restoreSession, storeSession, type Account,
   type AccountSession, type Language, type Subject,
@@ -15,6 +15,17 @@ import { AdminDesk } from "./admin-desk";
 const PdfPane = dynamic(() => import("./pdf-pane").then(({ PdfPane }) => PdfPane), { ssr: false });
 const demo = process.env.NEXT_PUBLIC_EXAMINER_DEMO === "true";
 type Section = "study" | "library" | "practice" | "progress" | "admin";
+const narrowScreen = "(max-width: 850px)";
+
+function subscribeToScreen(callback: () => void) {
+  const media = window.matchMedia(narrowScreen);
+  media.addEventListener("change", callback);
+  return () => media.removeEventListener("change", callback);
+}
+
+function isNarrowScreen() {
+  return window.matchMedia(narrowScreen).matches;
+}
 
 function restoredSection(account: Account): Section {
   const saved = localStorage.getItem(`examiner.section.${account.id}`);
@@ -33,6 +44,7 @@ const copy = {
     passwordHint: "Use at least 10 characters.", accessError: "Check your email and password and try again.",
     duplicate: "An account already uses that email address.", signOut: "Sign out", study: "Study desk",
     practice: "Timed practice",
+    openSidebar: "Show sidebar", closeSidebar: "Hide sidebar",
     demo: "Synthetic demo · original material and deterministic grading",
     progress: "Progress", admin: "Admin", close: "Close textbook",
     unavailable: "The service is unavailable. Try again shortly.",
@@ -48,6 +60,7 @@ const copy = {
     accessError: "විද්‍යුත් තැපැල් ලිපිනය සහ මුරපදය පරීක්ෂා කර නැවත උත්සාහ කරන්න.",
     duplicate: "මෙම ලිපිනයට දැනටමත් ගිණුමක් ඇත.", signOut: "ඉවත් වන්න", study: "අධ්‍යයන කවුළුව",
     practice: "කාල සීමා සහිත පුහුණුව",
+    openSidebar: "පැති තීරුව පෙන්වන්න", closeSidebar: "පැති තීරුව සඟවන්න",
     demo: "ආදර්ශ අනුවාදය · ආදර්ශ අන්තර්ගතය සහ රීති මත ලකුණු දීම",
     progress: "ප්‍රගතිය", admin: "පරිපාලනය", close: "පෙළපොත වසන්න",
     unavailable: "සේවාව දැන් ලබාගත නොහැක. මඳකින් නැවත උත්සාහ කරන්න.",
@@ -61,6 +74,20 @@ const sections = [
   { id: "progress", icon: "↗" },
   { id: "admin", icon: "⚙" },
 ] as const;
+
+function Brand() {
+  return <div className="wordmark">
+    <span className="brand-icon" aria-hidden="true"><span /><span /></span>
+    <h1>Examiner AI</h1>
+  </div>;
+}
+
+function LanguagePicker({ language, onChange }: { language: Language; onChange: (value: Language) => void }) {
+  return <div className="language-picker">
+    <button type="button" lang="en" aria-pressed={language === "en"} onClick={() => onChange("en")}>English</button>
+    <button type="button" lang="si" aria-pressed={language === "si"} onClick={() => onChange("si")}>සිංහල</button>
+  </div>;
+}
 
 function TextbookDialog({ source, language, onClose }: {
   source: ViewerSource;
@@ -97,6 +124,11 @@ export function Workspace() {
   const [create, setCreate] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
+  const narrow = useSyncExternalStore(subscribeToScreen, isNarrowScreen, () => false);
+  const [sidebarPreference, setSidebarPreference] = useState<boolean>();
+  const [mobileSidebar, setMobileSidebar] = useState(false);
+  const sidebarToggle = useRef<HTMLButtonElement>(null);
+  const sidebarOpen = narrow ? mobileSidebar : sidebarPreference ?? true;
   const t = copy[language];
 
   useEffect(() => {
@@ -106,6 +138,7 @@ export function Workspace() {
         setAccount(session.account);
         setLanguage(session.account.preferred_language);
         setSection(restoredSection(session.account));
+        setSidebarPreference(localStorage.getItem(`examiner.sidebar.${session.account.id}`) !== "hidden");
       }
     }).catch(() => undefined);
     return () => { active = false; };
@@ -138,6 +171,7 @@ export function Workspace() {
         setAccount(session.account);
         setLanguage(session.account.preferred_language);
         setSection(restoredSection(session.account));
+        setSidebarPreference(localStorage.getItem(`examiner.sidebar.${session.account.id}`) !== "hidden");
       } else {
         setError(response.status === 409 ? t.duplicate : response.status >= 500 ? t.unavailable : t.accessError);
       }
@@ -158,6 +192,7 @@ export function Workspace() {
       storeSession(null);
       setAccount(null);
       setCreate(false);
+      setMobileSidebar(false);
       setSource(undefined);
     } catch {
       setError(t.unavailable);
@@ -169,23 +204,24 @@ export function Workspace() {
     localStorage.setItem(`examiner.section.${account.id}`, view);
     setSection(view);
     setSource(undefined);
+    if (narrow) {
+      setMobileSidebar(false);
+      sidebarToggle.current?.focus();
+    }
+  }
+
+  function toggleSidebar() {
+    if (!account) return;
+    if (narrow) {
+      setMobileSidebar(!sidebarOpen);
+    } else {
+      setSidebarPreference(!sidebarOpen);
+      localStorage.setItem(`examiner.sidebar.${account.id}`, sidebarOpen ? "hidden" : "shown");
+    }
   }
 
   return (
     <div className="workspace" lang={language}>
-      <header className="workspace-bar">
-        <div className="wordmark">
-          <span className="brand-icon" aria-hidden="true"><span /><span /></span>
-          <h1>Examiner AI</h1>
-        </div>
-        <div className="bar-actions">
-          <div className="language-picker">
-            <button type="button" lang="en" aria-pressed={language === "en"} onClick={() => setLanguage("en")}>English</button>
-            <button type="button" lang="si" aria-pressed={language === "si"} onClick={() => setLanguage("si")}>සිංහල</button>
-          </div>
-          {account && <button type="button" className="secondary" onClick={signOut}>{t.signOut}</button>}
-        </div>
-      </header>
       {!account ? (
         <main className="auth-layout">
           <section className="study-cover">
@@ -198,6 +234,10 @@ export function Workspace() {
           </section>
           <section className="auth-panel">
             <div className="auth-content">
+              <div className="auth-controls">
+                <Brand />
+                <LanguagePicker language={language} onChange={setLanguage} />
+              </div>
               <h2>{create ? t.register : t.welcome}</h2>
               <p className="muted">{create ? t.registerIntro : t.accessIntro}</p>
               <form className="stack auth-form" onSubmit={signIn}>
@@ -221,17 +261,38 @@ export function Workspace() {
           </section>
         </main>
       ) : (
-        <div className="workspace-body">
-          <aside className="workspace-sidebar">
-            <nav className="workspace-nav" aria-label={t.navigation}>
-              {sections.filter(({ id }) => id !== "admin" || account.role === "admin").map(({ id, icon }) => (
-                <button key={id} type="button" aria-current={section === id ? "page" : undefined}
-                  onClick={() => openSection(id)}>
-                  <span aria-hidden="true">{icon}</span>{t[id]}
-                </button>
-              ))}
-            </nav>
-            {demo && <p className="demo-notice">{t.demo}</p>}
+        <div className="workspace-body" data-sidebar={sidebarOpen ? "open" : "hidden"}>
+          <aside className="workspace-sidebar" onKeyDown={(event) => {
+            if (event.key === "Escape" && sidebarOpen) {
+              toggleSidebar();
+              sidebarToggle.current?.focus();
+            }
+          }}>
+            <div className="sidebar-heading">
+              {sidebarOpen && <Brand />}
+              <button ref={sidebarToggle} type="button" className="sidebar-toggle"
+                aria-controls="sidebar-content" aria-expanded={sidebarOpen}
+                aria-label={sidebarOpen ? t.closeSidebar : t.openSidebar}
+                title={sidebarOpen ? t.closeSidebar : t.openSidebar} onClick={toggleSidebar}>
+                <span aria-hidden="true" />
+              </button>
+            </div>
+            <div id="sidebar-content" className="sidebar-content" hidden={!sidebarOpen}>
+              <nav className="workspace-nav" aria-label={t.navigation}>
+                {sections.filter(({ id }) => id !== "admin" || account.role === "admin").map(({ id, icon }) => (
+                  <button key={id} type="button" aria-current={section === id ? "page" : undefined}
+                    onClick={() => openSection(id)}>
+                    <span aria-hidden="true">{icon}</span>{t[id]}
+                  </button>
+                ))}
+              </nav>
+              <div className="sidebar-footer">
+                {demo && <p className="demo-notice">{t.demo}</p>}
+                <LanguagePicker language={language} onChange={setLanguage} />
+                <button type="button" className="secondary" onClick={signOut}>{t.signOut}</button>
+                {error && <p role="alert" className="error">{error}</p>}
+              </div>
+            </div>
           </aside>
           <main className={`workspace-main workspace-${section}`}>
             <StudyDesk key={account.id} accountId={account.id} language={language} subjects={subjects}

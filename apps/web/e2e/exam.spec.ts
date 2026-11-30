@@ -87,6 +87,14 @@ test("a student can set up, flag, and submit a timed MCQ", async ({ page }) => {
   await page.goto("/");
   await page.getByRole("button", { name: "Timed practice", exact: true }).click();
   await expect(page.getByRole("button", { name: "Admin", exact: true })).toHaveCount(0);
+  const sidebar = page.getByRole("navigation", { name: "Workspace" });
+  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
+  await page.getByRole("button", { name: "Hide sidebar" }).click();
+  await expect(sidebar).toBeHidden();
+  await page.reload();
+  await expect(page.getByRole("button", { name: "Show sidebar" })).toHaveAttribute("aria-expanded", "false");
+  await page.getByRole("button", { name: "Show sidebar" }).click();
+  await expect(sidebar).toBeVisible();
   await page.getByRole("radio", { name: "Total and per question" }).check();
   await page.getByRole("button", { name: "Start practice" }).click();
   await expect(page.getByText("Past paper · 2025", { exact: true })).toBeVisible();
@@ -108,10 +116,13 @@ test("a Sinhala essay answer survives autosave and browser reload", async ({ pag
   await page.clock.install();
   const snapshot = await fixtureApi(page);
   await page.goto("/");
+  await page.getByRole("button", { name: "Show sidebar" }).click();
   await page.getByRole("button", { name: "Timed practice", exact: true }).click();
   await page.getByLabel("Question type").selectOption("essay");
   await page.getByRole("button", { name: "Start practice" }).click();
+  await page.getByRole("button", { name: "Show sidebar" }).click();
   await page.getByRole("button", { name: "සිංහල", exact: true }).click();
+  await page.getByRole("button", { name: "පැති තීරුව සඟවන්න" }).click();
   const draft = "ශ්‍රී ලංකාවේ වැසි ජලය බඳුනක රැස් කරයි.";
   await page.getByRole("textbox", { name: "ඔබේ රචනා පිළිතුර" }).fill(draft);
   await page.clock.fastForward(12500);
