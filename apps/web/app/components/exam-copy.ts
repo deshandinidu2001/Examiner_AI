@@ -24,6 +24,9 @@ export const examCopy = {
     grade: "Grade essay", grading: "Grading essay…", failedGrade: "Essay grading failed. Try again.",
     handwritten: "Upload a handwritten answer", reading: "Reading handwriting…",
     ocrError: "Use a readable PNG or JPEG under 8 MB.", reference: "Model answer", page: "Page",
+    openPaper: "View original paper", option: "Printed option",
+    leave: "Back to practice setup",
+    readChoices: "Read the question and its choices on the original page, then select the printed option number.",
     again: "Start another exam", confidence: "Topic scores",
   },
   si: {
@@ -54,6 +57,9 @@ export const examCopy = {
     handwritten: "අතින් ලියූ පිළිතුරක් එක් කරන්න", reading: "අත්අකුරු කියවමින්…",
     ocrError: "මෙගාබයිට් 8ට අඩු පැහැදිලි PNG හෝ JPEG රූපයක් භාවිත කරන්න.",
     reference: "ආදර්ශ පිළිතුර", page: "පිටුව",
+    openPaper: "මුල් ප්‍රශ්න පත්‍රය බලන්න", option: "මුද්‍රිත පිළිතුර",
+    leave: "පුහුණු සැකසුම් වෙත",
+    readChoices: "මුල් පිටුවේ ප්‍රශ්නය සහ පිළිතුරු කියවා මුද්‍රිත පිළිතුරු අංකය තෝරන්න.",
     duration: "වැය කළ කාලය", again: "තවත් පරීක්ෂණයක් අරඹන්න", confidence: "මාතෘකා ලකුණු",
   },
 };

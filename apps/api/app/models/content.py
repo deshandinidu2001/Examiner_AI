@@ -16,7 +16,6 @@ from sqlalchemy import (
     Text,
     UniqueConstraint,
     false,
-    text,
 )
 from sqlalchemy.dialects.postgresql import TSVECTOR
 from sqlalchemy.orm import Mapped, mapped_column
@@ -142,12 +141,6 @@ class McqOption(Base):
         UniqueConstraint("question_id", "label", name="uq_mcq_options_question_label"),
         UniqueConstraint("question_id", "id", name="uq_mcq_options_question_id"),
         CheckConstraint("position > 0", name="position"),
-        Index(
-            "uq_mcq_options_correct",
-            "question_id",
-            unique=True,
-            postgresql_where=text("is_correct"),
-        ),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)

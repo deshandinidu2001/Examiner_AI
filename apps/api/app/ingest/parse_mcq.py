@@ -34,17 +34,19 @@ from app.ingest.parse_sources import (
     verify_source,
 )
 from app.llm.local import LocalModelError
-from app.models import McqOption, Paper, Question
+from app.models import McqOption, Paper, Question, SessionAnswer
 
 
 @dataclass(frozen=True, slots=True)
 class ReadyQuestion:
     number: int
     page: int
-    parsed: ParsedQuestion
+    parsed: ParsedQuestion | None
     raw_text: str
     correct: int
     confidence: float
+    alternates: tuple[int, ...] = ()
+    option_count: int = 4
 
 
 @dataclass(frozen=True, slots=True)
@@ -113,7 +115,9 @@ def plan_paper(
                 f"Scheme document {scheme.id} is missing its configured key page."
             )
         selected_scheme = [scheme_pages[correction.scheme_pdf_page]]
-    answers = read_answer_key(selected_scheme, correction.expected_questions)
+    answers: dict[int, int | list[int]] = dict(
+        read_answer_key(selected_scheme, correction.expected_questions)
+    )
     answers.update(correction.answers)
     selected_pages = select_question_pages(paper_pages, correction)
     if not correction.page_transcripts.keys() <= selected_pages.keys():
@@ -124,13 +128,31 @@ def plan_paper(
     all_pages = {**paper_pages, **selected_pages}
     blocks = question_blocks(selected_pages, correction.expected_questions, correction.option_count)
     questions = {}
-    for number, position in sorted(answers.items()):
-        if number in correction.withhold or position > correction.option_count:
+    verified_pages = correction.verified_page_starts
+    if not set(verified_pages.values()) <= selected_pages.keys():
+        raise SourceParseError("A verified MCQ page is outside the selected section.")
+    for number, keyed in sorted(answers.items()):
+        positions = [keyed] if isinstance(keyed, int) else keyed
+        if number in correction.withhold or max(positions) > correction.option_count:
             continue
-        parsed = load_parsed_question(number, blocks.get(number, []), all_pages, correction, model)
+        first_number = max((start for start in verified_pages if start <= number), default=0)
+        page = verified_pages.get(first_number)
+        candidates = [block for block in blocks.get(number, []) if not page or block.page == page]
+        parsed = load_parsed_question(number, candidates, all_pages, correction, model)
         if parsed is not None:
-            item, page, raw, confidence = parsed
-            questions[number] = ReadyQuestion(number, page, item, raw, position, confidence)
+            item, found_page, raw, confidence = parsed
+            if not all(choice.text.upper() in {"A", "B", "C", "D", "E"} for choice in item.options):
+                questions[number] = ReadyQuestion(
+                    number, found_page, item, raw, positions[0], confidence, tuple(positions[1:]),
+                    correction.option_count,
+                )
+                continue
+            page = page or found_page
+        if page:
+            questions[number] = ReadyQuestion(
+                number, page, None, "", positions[0], 1.0, tuple(positions[1:]),
+                correction.option_count,
+            )
     return PaperPlan(source, scheme, correction, questions)
 
 
@@ -146,16 +168,15 @@ def save_options(session: Session, question: Question, item: ReadyQuestion) -> N
         for option in session.scalars(select(McqOption).where(McqOption.question_id == question.id))
     }
     for position, option in saved.items():
-        if option.is_correct and position != item.correct:
-            option.is_correct = False
-        if position > len(item.parsed.options):
+        if position > item.option_count:
             session.delete(option)
     session.flush()
-    for position, choice in enumerate(item.parsed.options, 1):
+    for position in range(1, item.option_count + 1):
+        choice = item.parsed.options[position - 1] if item.parsed else None
         values = {
-            "label": choice.label,
-            "text": choice.text,
-            "is_correct": position == item.correct,
+            "label": choice.label if choice else str(position),
+            "text": choice.text if choice else "",
+            "is_correct": position in (item.correct, *item.alternates),
         }
         if position in saved:
             set_fields(saved[position], values)
@@ -199,14 +220,18 @@ def save_paper(session: Session, plan: PaperPlan) -> dict[int, int]:
         if row.parse_confidence is None:
             raise SourceParseError(f"Question {row.id} is not owned by the MCQ importer.")
         if number not in plan.questions:
-            session.delete(row)
+            if session.scalar(select(SessionAnswer.id).where(
+                SessionAnswer.question_id == row.id
+            ).limit(1)):
+                row.parse_confidence = 0
+            else:
+                session.delete(row)
     ids = {}
     for number, item in plan.questions.items():
-        language = (
-            score_text(item.parsed.stem, "embedded").language or plan.source.language or "mixed"
-        )
+        stem = item.parsed.stem if item.parsed else ""
+        language = score_text(stem, "embedded").language or plan.source.language or "mixed"
         values = {
-            "text": item.parsed.stem,
+            "text": stem,
             "language": language,
             "raw_text": item.raw_text,
             "parse_confidence": item.confidence,
@@ -241,12 +266,14 @@ def review_report(plans: Sequence[PaperPlan], saved: Mapping[int, Mapping[int, i
         "",
     ]
     for plan in plans:
+        scan_count = sum(not question.parsed for question in plan.questions.values())
         lines.extend(
             [
                 f"## Paper document {plan.source.id} and scheme document {plan.scheme.id}",
                 "",
                 f"{len(plan.questions)} of {plan.correction.expected_questions} questions saved "
-                f"with one keyed option. Status **{plan.status}**.",
+                f"with verified accepted options ({scan_count}"
+                f" read from the original PDF). Status **{plan.status}**.",
                 "",
                 "| Question number | Database ID | Confidence |",
                 "| ---: | ---: | ---: |",

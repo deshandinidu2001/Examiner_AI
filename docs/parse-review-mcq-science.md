@@ -4,29 +4,29 @@ Confidence reflects the parse method. Local review is 1.00, regex is 0.90, and s
 
 ## Paper document 20 and scheme document 19
 
-31 of 40 questions saved with one keyed option. Status **partial**.
+40 of 40 questions saved with verified accepted options (3 read from the original PDF). Status **ready**.
 
 | Question number | Database ID | Confidence |
 | ---: | ---: | ---: |
-| 1 | — | — |
-| 2 | — | — |
+| 1 | 243 | 1.00 |
+| 2 | 244 | 0.90 |
 | 3 | 36 | 0.90 |
-| 4 | — | — |
+| 4 | 245 | 0.90 |
 | 5 | 37 | 0.90 |
 | 6 | 38 | 0.90 |
-| 7 | — | — |
+| 7 | 246 | 1.00 |
 | 8 | 39 | 0.90 |
 | 9 | 40 | 0.90 |
-| 10 | — | — |
-| 11 | — | — |
+| 10 | 247 | 0.90 |
+| 11 | 248 | 0.90 |
 | 12 | 42 | 0.90 |
 | 13 | 43 | 0.90 |
-| 14 | — | — |
-| 15 | — | — |
+| 14 | 249 | 0.90 |
+| 15 | 250 | 1.00 |
 | 16 | 44 | 0.90 |
 | 17 | 45 | 0.90 |
 | 18 | 46 | 0.90 |
-| 19 | — | — |
+| 19 | 251 | 0.90 |
 | 20 | 48 | 0.90 |
 | 21 | 148 | 0.90 |
 | 22 | 149 | 0.90 |
@@ -51,23 +51,23 @@ Confidence reflects the parse method. Local review is 1.00, regex is 0.90, and s
 
 ## Paper document 18 and scheme document 17
 
-30 of 40 questions saved with one keyed option. Status **partial**.
+40 of 40 questions saved with verified accepted options (8 read from the original PDF). Status **ready**.
 
 | Question number | Database ID | Confidence |
 | ---: | ---: | ---: |
 | 1 | 59 | 0.90 |
 | 2 | 179 | 0.90 |
 | 3 | 158 | 0.90 |
-| 4 | — | — |
-| 5 | — | — |
+| 4 | 252 | 0.90 |
+| 5 | 253 | 1.00 |
 | 6 | 62 | 0.90 |
 | 7 | 63 | 0.90 |
-| 8 | — | — |
+| 8 | 254 | 1.00 |
 | 9 | 64 | 0.90 |
 | 10 | 65 | 0.90 |
 | 11 | 66 | 0.90 |
 | 12 | 67 | 0.90 |
-| 13 | — | — |
+| 13 | 255 | 1.00 |
 | 14 | 68 | 0.90 |
 | 15 | 69 | 0.90 |
 | 16 | 70 | 0.90 |
@@ -77,52 +77,52 @@ Confidence reflects the parse method. Local review is 1.00, regex is 0.90, and s
 | 20 | 159 | 0.90 |
 | 21 | 160 | 0.90 |
 | 22 | 161 | 0.90 |
-| 23 | — | — |
-| 24 | — | — |
+| 23 | 256 | 1.00 |
+| 24 | 257 | 1.00 |
 | 25 | 162 | 0.90 |
 | 26 | 163 | 0.90 |
 | 27 | 164 | 0.90 |
 | 28 | 165 | 0.90 |
-| 29 | — | — |
-| 30 | — | — |
+| 29 | 258 | 0.90 |
+| 30 | 259 | 1.00 |
 | 31 | 74 | 0.90 |
 | 32 | 75 | 0.90 |
 | 33 | 166 | 0.90 |
-| 34 | — | — |
+| 34 | 260 | 1.00 |
 | 35 | 76 | 0.90 |
 | 36 | 77 | 0.90 |
-| 37 | — | — |
+| 37 | 261 | 1.00 |
 | 38 | 78 | 0.90 |
 | 39 | 79 | 0.90 |
 | 40 | 80 | 0.90 |
 
 ## Paper document 12 and scheme document 11
 
-24 of 40 questions saved with one keyed option. Status **partial**.
+40 of 40 questions saved with verified accepted options (16 read from the original PDF). Status **ready**.
 
 | Question number | Database ID | Confidence |
 | ---: | ---: | ---: |
-| 1 | — | — |
-| 2 | — | — |
-| 3 | — | — |
-| 4 | — | — |
+| 1 | 262 | 1.00 |
+| 2 | 263 | 1.00 |
+| 3 | 264 | 1.00 |
+| 4 | 265 | 1.00 |
 | 5 | 83 | 0.90 |
 | 6 | 84 | 0.90 |
 | 7 | 85 | 0.90 |
 | 8 | 86 | 0.90 |
 | 9 | 87 | 0.90 |
 | 10 | 88 | 0.90 |
-| 11 | — | — |
-| 12 | — | — |
+| 11 | 266 | 1.00 |
+| 12 | 267 | 1.00 |
 | 13 | 89 | 0.90 |
 | 14 | 90 | 0.90 |
 | 15 | 91 | 0.90 |
-| 16 | — | — |
+| 16 | 268 | 1.00 |
 | 17 | 167 | 0.90 |
 | 18 | 92 | 0.90 |
-| 19 | — | — |
+| 19 | 269 | 1.00 |
 | 20 | 93 | 0.90 |
-| 21 | — | — |
+| 21 | 270 | 1.00 |
 | 22 | 94 | 0.90 |
 | 23 | 168 | 0.90 |
 | 24 | 169 | 0.90 |
@@ -130,15 +130,15 @@ Confidence reflects the parse method. Local review is 1.00, regex is 0.90, and s
 | 26 | 171 | 0.90 |
 | 27 | 172 | 0.90 |
 | 28 | 173 | 0.90 |
-| 29 | — | — |
-| 30 | — | — |
-| 31 | — | — |
-| 32 | — | — |
+| 29 | 271 | 1.00 |
+| 30 | 272 | 1.00 |
+| 31 | 273 | 1.00 |
+| 32 | 274 | 1.00 |
 | 33 | 174 | 0.90 |
 | 34 | 175 | 0.90 |
-| 35 | — | — |
-| 36 | — | — |
-| 37 | — | — |
+| 35 | 275 | 1.00 |
+| 36 | 276 | 1.00 |
+| 37 | 277 | 1.00 |
 | 38 | 176 | 0.90 |
 | 39 | 177 | 0.90 |
 | 40 | 178 | 0.90 |

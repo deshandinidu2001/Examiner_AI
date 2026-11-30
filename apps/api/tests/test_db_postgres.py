@@ -7,7 +7,6 @@ import pytest
 from alembic import command
 from alembic.config import Config
 from sqlalchemy import Engine, func, inspect, select, text
-from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from app.models import (
@@ -221,7 +220,7 @@ def test_sinhala_text_round_trip_with_grade_and_fake_embedding(migrated_engine: 
         assert db.scalar(select(LlmUsage.input_tokens)) == 5
 
 
-def test_database_rejects_a_second_correct_mcq_option(migrated_engine: Engine) -> None:
+def test_database_accepts_multiple_reviewed_mcq_options(migrated_engine: Engine) -> None:
     with Session(migrated_engine) as db:
         question = Question(
             subject_id=db.scalar(select(Subject.id).where(Subject.slug == "science")),
@@ -239,12 +238,9 @@ def test_database_rejects_a_second_correct_mcq_option(migrated_engine: Engine) -
         )
         db.flush()
 
-        with pytest.raises(IntegrityError, match="uq_mcq_options_correct"), db.begin_nested():
-            db.add(
-                McqOption(
-                    question_id=question.id, position=2, label="ආ", text="වාතය", is_correct=True
-                )
-            )
-            db.flush()
-
-        assert db.scalar(select(func.count()).select_from(McqOption)) == 1
+        db.add(McqOption(
+            question_id=question.id, position=2, label="ආ", text="වාතය", is_correct=True
+        ))
+        db.flush()
+        count = select(func.count()).select_from(McqOption).where(McqOption.is_correct)
+        assert db.scalar(count) == 2

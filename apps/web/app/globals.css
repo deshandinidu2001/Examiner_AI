@@ -453,6 +453,8 @@ button:disabled { opacity: .65; cursor: default; }
 .quiz-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(190px, 265px); gap: 18px; align-items: start; }
 .exam-timers, .quiz-actions, .quiz-heading { display: flex; flex-wrap: wrap; align-items: center; gap: 10px; }
 .exam-paper-title { color: var(--ink); font-size: 1.12rem; font-weight: 680; margin: 0 0 12px; }
+.exam-source { min-width: 0; margin-bottom: 16px; }
+.exam-source .document-viewport { max-height: 54vh; overflow: auto; border: 1px solid var(--border); border-radius: 10px; padding: 12px; }
 .exam-clock { padding: 8px 12px; border: 1px solid var(--border); border-radius: 7px; background: #f5f1fa; display: grid; }
 .exam-clock span { font-size: .82rem; color: var(--muted); }
 .exam-clock strong { font-size: 1.35rem; font-variant-numeric: tabular-nums; }

@@ -100,6 +100,20 @@ def test_load_corrections_safely_and_check_ambiguity(tmp_path: Path) -> None:
         load_corrections(path)
 
 
+def test_verified_pages_restore_unreadable_questions_with_reviewed_alternate_answers() -> None:
+    paper = Source(1, 1, "history", 2025, "paper", "a" * 64, "si")
+    scheme = Source(2, 1, "history", 2025, "scheme", "b" * 64, "si")
+    pages = {1: "1. මුල් පිටුව (1) A (2) B (3) C (4) D", 2: ""}
+    correction = PaperCorrection(
+        expected_questions=2, answers={1: [2, 4], 2: 3}, verified_page_starts={1: 1, 2: 2},
+    )
+    plan = plan_paper(paper, scheme, pages, {}, correction, None)
+    assert plan.status == "ready"
+    assert [question.page for question in plan.questions.values()] == [1, 2]
+    assert all(question.parsed is None for question in plan.questions.values())
+    assert (plan.questions[1].correct, plan.questions[1].alternates) == (2, (4,))
+
+
 @pytest.mark.integration
 def test_import_rerun_updates_key_and_respects_local_transcripts(
     tmp_path: Path, postgres_engine: Engine, migration_config: Config

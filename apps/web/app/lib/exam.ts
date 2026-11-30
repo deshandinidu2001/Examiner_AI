@@ -14,6 +14,8 @@ export type Paper = {
 };
 export type Topic = { id: number; name: string };
 export type QuizItem = {
+  source_pdf_page?: number | null;
+  source_document_id?: number | null;
   id: number;
   number: number;
   part: string;

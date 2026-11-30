@@ -46,6 +46,7 @@ def eligibility(mode: Mode) -> ColumnElement[bool]:
     )
     mcq = (
         (Question.type == "mcq")
+        & (func.coalesce(Question.parse_confidence, 1) > 0)
         & (options >= 2)
         & exists().where(McqOption.question_id == Question.id, McqOption.is_correct)
     )
@@ -209,10 +210,10 @@ class RunningExam:
         for row, question in self.rows:
             if question.type != "mcq":
                 continue
-            correct = next((item.id for item in options[question.id] if item.is_correct), None)
+            correct = [item.id for item in options[question.id] if item.is_correct]
             awarded = (
                 question.marks
-                if correct is not None and correct == row.selected_option_id
+                if row.selected_option_id in correct
                 else Decimal()
             )
             self.transaction.add(
@@ -221,7 +222,10 @@ class RunningExam:
                     session_answer_id=row.id,
                     awarded_marks=awarded,
                     possible_marks=question.marks,
-                    feedback={"correct_option_id": correct},
+                    feedback={
+                        "correct_option_id": correct[0] if correct else None,
+                        "correct_option_ids": correct,
+                    },
                 )
             )
             attempt.earned_marks += awarded
@@ -234,6 +238,10 @@ class RunningExam:
         warning = bool(deadline and deadline <= now and self.record.on_expiry == "warn_only")
         all_options = self.options()
         paper = self.transaction.get(Paper, self.record.paper_id) if self.record.paper_id else None
+        paper_ids = {question.paper_id for _, question in self.rows if question.paper_id}
+        documents = dict(self.transaction.execute(
+            select(Paper.id, Paper.document_id).where(Paper.id.in_(paper_ids))
+        ).all()) if paper_ids else {}
         response = []
         for row, question in self.rows:
             show = (
@@ -254,6 +262,8 @@ class RunningExam:
                     type=question.type,
                     source=question.source,
                     text=question.text if show else None,
+                    source_pdf_page=question.source_pdf_page if show else None,
+                    source_document_id=documents.get(question.paper_id) if show else None,
                     marks=question.marks,
                     options=[
                         OptionInfo(id=item.id, label=item.label, text=item.text)
@@ -368,6 +378,9 @@ class RunningExam:
                     possible=question.marks,
                     selected_option_id=row.selected_option_id,
                     correct_option_id=feedback.get("correct_option_id"),
+                    correct_option_ids=feedback.get("correct_option_ids", [
+                        feedback["correct_option_id"],
+                    ] if feedback.get("correct_option_id") else []),
                     time_spent=row.time_spent,
                     topic_id=question.topic_id,
                     feedback=feedback or None,

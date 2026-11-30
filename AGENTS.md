@@ -29,6 +29,7 @@ Step 0 used file names, sizes, and extensions. Classification below follows name
 - Extraction processed 1,509 pages across the 22 PDFs. The quality report lists 43 pages below 0.55, including 27 from History and 16 from Science. A full rerun reused all 1,509 checkpoints.
 - The four textbooks produced 2,705 BGE-M3 vectors across 1,187 pages with text. Four pages had empty extraction results. The final CUDA rerun made zero chunk changes and generated zero new vectors.
 - The local MCQ run saved 168 of 240 questions across three History and three Science papers. Each saved question has one correct option. All six papers remain partial, with 72 items held, including four that allow multiple answers or award credit for every option.
+- The audited MCQ rerun saved all 240 questions across the six matched papers. Original PDF pages supply wording and diagrams where OCR is incomplete. Four Science questions use the marking schemes’ alternate or all-option keys.
 - The local Part II run saved 26 essay and structured parts across six partial papers, with seven balanced rubrics. Chapter indexing yielded 55 topic candidates. The topic rule assigned 72 of 194 MCQ and essay questions and left 122 unassigned for review.
 
 ## Architecture
@@ -155,6 +156,8 @@ Run from the repository root in PowerShell. The [Docker demo](README.md#run-the-
 
 | D3 | Selected paper year shown during timed practice | done | 23 |
 
+| D4 | Forty keyed questions for each of six audited papers, original-choice PDF fallback, and alternate verified answers | done | 24 |
+
 ## Decisions
 
 | Date | Decision | Reason |
@@ -234,3 +237,4 @@ Run from the repository root in PowerShell. The [Docker demo](README.md#run-the-
 | 21 | feat(web): redesign the full-screen bilingual workspace | 2026-11-29 | Redesigned entry, navigation and study surfaces, and brought textbook citations into a keyboard-accessible viewer. |
 | 22 | feat(study): add subject chat and a PDF library | 2026-11-29 | Added a streamed chat transcript and composer filters, preserved recent turn citations, and opened registered textbooks and past papers in the paged viewer. |
 | 23 | fix(exam): show the selected paper year | 2026-11-30 | Included paper identity in restored exam sessions and displayed the year above the timer. |
+| 24 | fix(ingest): restore full reviewed MCQ papers | 2026-11-30 | Recovered 240 keyed questions with original-paper rendering and supported alternate marks in revision 0010. |

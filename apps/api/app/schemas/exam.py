@@ -73,6 +73,8 @@ class ExamQuestion(BaseModel):
     type: Literal["mcq", "structured", "essay"]
     source: Literal["past_paper", "generated"]
     text: str | None
+    source_pdf_page: int | None = None
+    source_document_id: int | None = None
     marks: Decimal
     options: list[OptionInfo]
     selected_option_id: int | None
@@ -111,6 +113,7 @@ class ResultItem(BaseModel):
     possible: Decimal
     selected_option_id: int | None
     correct_option_id: int | None
+    correct_option_ids: list[int] = Field(default_factory=list)
     time_spent: int
     topic_id: int | None
     feedback: dict[str, object] | None = None

@@ -1,10 +1,13 @@
 "use client";
 
 import { useCallback, useEffect, useRef, useState } from "react";
+import dynamic from "next/dynamic";
 import { api, type Language, type Subject } from "../lib/api";
 import { examRequest, timerLabel, type ExamResult, type ExamView, type Paper, type QuizItem, type TextbookReference } from "../lib/exam";
 import { examCopy, type ExamCopy } from "./exam-copy";
 import { PaperSetup } from "./paper-setup";
+
+const PdfPane = dynamic(() => import("./pdf-pane").then(({ PdfPane }) => PdfPane), { ssr: false });
 
 type Snapshot = { exam: ExamView; received: number };
 
@@ -305,6 +308,7 @@ export function ExamDesk({ accountId, language, subjects, onSource }: {
         {exam.paper && <p className="exam-paper-title">
           {t.paper} · {exam.paper.year}
         </p>}
+        <button className="secondary" type="button" disabled={unavailable} onClick={reset}>{t.leave}</button>
         <div className="exam-timers">
           <TimerBox title={t.totalLeft} seconds={total} />
           {per !== null && <TimerBox title={t.questionLeft} seconds={per} />}
@@ -313,7 +317,19 @@ export function ExamDesk({ accountId, language, subjects, onSource }: {
         <div className="quiz-heading"><h2>{t.goto} {current.position} / {exam.questions.length}</h2>
           <span>{Number(current.marks)} {t.points}</span>
         </div>
-        <p className="exam-question">{current.text}</p>
+        {current.text && <p className="exam-question">{current.text}</p>}
+        {current.type === "mcq" && current.source_document_id && current.source_pdf_page && (
+          current.text ? <button type="button" className="secondary" onClick={() => onSource({
+            document_id: current.source_document_id!, pdf_page: current.source_pdf_page!, book: t.paper,
+          })}>{t.openPaper} · {t.page} {current.source_pdf_page}</button> : (
+            <div className="exam-source">
+              <p className="exam-question">{t.goto} {current.number}. {t.readChoices}</p>
+              <PdfPane key={current.source_document_id} language={language} citation={{
+                document_id: current.source_document_id, pdf_page: current.source_pdf_page, book: t.paper,
+              }} />
+            </div>
+          )
+        )}
         {current.source === "generated" && <p className="muted">{t.generated}</p>}
         {current.type === "mcq" ? (
           <fieldset className="quiz-options" disabled={closed || current.locked || unavailable}>
@@ -322,7 +338,8 @@ export function ExamDesk({ accountId, language, subjects, onSource }: {
               <input type="radio" name={`quiz-option-${current.id}`}
                 checked={(choice?.questionId === current.id ? choice.optionId : current.selected_option_id) === item.id}
                 onChange={() => update({ option_id: item.id }, item.id)} />
-              <strong>{item.label}</strong><span>{item.text}</span>
+              {item.text ? <><strong>{item.label}</strong><span>{item.text}</span></>
+                : <span>{t.option} {item.label}</span>}
             </label>)}
           </fieldset>
         ) : (

@@ -14,9 +14,12 @@ export function PdfPane({ citation, language }: { citation: TextbookReference; l
   const [file, setFile] = useState<string>();
   const [failed, setFailed] = useState(false);
   const [width, setWidth] = useState(400);
-  const [page, setPage] = useState(citation.pdf_page);
+  const [manualPage, setManualPage] = useState<{ from: number; page: number }>();
   const [pages, setPages] = useState(0);
   const viewport = useRef<HTMLDivElement>(null);
+  const page = Math.min(Math.max(
+    manualPage?.from === citation.pdf_page ? manualPage.page : citation.pdf_page, 1,
+  ), pages || citation.pdf_page);
   useEffect(() => {
     const controller = new AbortController();
     let url: string | undefined;
@@ -51,20 +54,17 @@ export function PdfPane({ citation, language }: { citation: TextbookReference; l
   return <div ref={viewport} className="document-viewport">
     {pages > 0 && <div className="document-pagination">
       <button className="secondary" type="button" disabled={page <= 1}
-        onClick={() => setPage((current) => current - 1)}>
+        onClick={() => setManualPage({ from: citation.pdf_page, page: page - 1 })}>
         {language === "si" ? "පෙර පිටුව" : "Previous page"}
       </button>
       <span role="status">{language === "si" ? "පිටුව" : "Page"} {page} / {pages}</span>
       <button className="secondary" type="button" disabled={page >= pages}
-        onClick={() => setPage((current) => current + 1)}>
+        onClick={() => setManualPage({ from: citation.pdf_page, page: page + 1 })}>
         {language === "si" ? "ඊළඟ පිටුව" : "Next page"}
       </button>
     </div>}
     <Document file={file} loading={loading} error={unavailable}
-      onLoadSuccess={({ numPages }) => {
-        setPages(numPages);
-        setPage(Math.min(Math.max(citation.pdf_page, 1), numPages));
-      }}>
+      onLoadSuccess={({ numPages }) => setPages(numPages)}>
       {pages > 0 && width > 0 && <Page pageNumber={page} width={width}
         renderAnnotationLayer={false} renderTextLayer={false} error={unavailable} />}
     </Document>
