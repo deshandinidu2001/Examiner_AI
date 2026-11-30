@@ -86,6 +86,7 @@ test("a student can set up, flag, and submit a timed MCQ", async ({ page }) => {
   await fixtureApi(page);
   await page.goto("/");
   await page.getByRole("button", { name: "Timed practice", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Admin", exact: true })).toHaveCount(0);
   await page.getByRole("radio", { name: "Total and per question" }).check();
   await page.getByRole("button", { name: "Start practice" }).click();
   await expect(page.getByText("Past paper · 2025", { exact: true })).toBeVisible();

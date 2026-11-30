@@ -84,8 +84,9 @@ function Results({ result, copy: t, busy, failed, grade, reset, onSource }: {
   );
 }
 
-export function ExamDesk({ accountId, language, subjects, onSource }: {
+export function ExamDesk({ accountId, active, language, subjects, onSource }: {
   accountId: number;
+  active: boolean;
   language: Language;
   subjects: Subject[];
   onSource: (source: TextbookReference) => void;
@@ -119,10 +120,16 @@ export function ExamDesk({ accountId, language, subjects, onSource }: {
   }, []);
 
   useEffect(() => {
-    let active = true;
+    if (!active) return;
+    let current = true;
     examRequest<Paper[]>("/exam/papers")
-      .then((items) => { if (active) setPapers(items); })
-      .catch(() => { if (active) setError(true); });
+      .then((items) => { if (current) setPapers(items); })
+      .catch(() => { if (current) setError(true); });
+    return () => { current = false; };
+  }, [active, accountId]);
+
+  useEffect(() => {
+    let active = true;
     const savedId = localStorage.getItem(storageKey);
     if (savedId) {
       examRequest<ExamView>(`/sessions/${savedId}`)

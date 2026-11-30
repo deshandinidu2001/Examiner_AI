@@ -28,7 +28,7 @@ Step 0 used file names, sizes, and extensions. Classification below follows name
 - Inventory matches a local source folder to each registered subject slug case-insensitively. The first run found 9 papers, 9 schemes, and 4 textbooks. Five files were classified as Sinhala, and 17 have unconfirmed language. Two checksum groups cross the Science 2022 and 2023 labels. See the [inventory review](docs/data-inventory.md).
 - Extraction processed 1,509 pages across the 22 PDFs. The quality report lists 43 pages below 0.55, including 27 from History and 16 from Science. A full rerun reused all 1,509 checkpoints.
 - The four textbooks produced 2,705 BGE-M3 vectors across 1,187 pages with text. Four pages had empty extraction results. The final CUDA rerun made zero chunk changes and generated zero new vectors.
-- The local MCQ run saved 168 of 240 questions across three History and three Science papers. Each saved question has one correct option. All six papers remain partial, with 72 items held, including four that allow multiple answers or award credit for every option.
+- The initial local MCQ run saved 168 of 240 questions across three History and three Science papers. It held 72 items for source review.
 - The audited MCQ rerun saved all 240 questions across the six matched papers. Original PDF pages supply wording and diagrams where OCR is incomplete. Four Science questions use the marking schemes’ alternate or all-option keys.
 - The local Part II run saved 26 essay and structured parts across six partial papers, with seven balanced rubrics. Chapter indexing yielded 55 topic candidates. The topic rule assigned 72 of 194 MCQ and essay questions and left 122 unassigned for review.
 
@@ -57,6 +57,7 @@ Step 0 used file names, sizes, and extensions. Classification below follows name
 - The isolated Docker demo seeds original bilingual textbook pages, MCQs and essays. A manual GitHub Actions workflow targets Cloud Run and a worker pool. [Deployment](docs/deployment-gcp.md)
 - The full-screen web shell uses desktop navigation and source panes, with stacked navigation and study content on phones. The textbook viewer opens in a keyboard-accessible dialog.
 - Study Desk displays streamed chat turns with subject and topic selection in its composer. An English search with weak evidence can retry in Sinhala under the same filters. The Library lists authenticated textbook and past-paper PDFs with subject filters and page navigation. Recent study citations are stored with the Redis conversation.
+- Admin creates bilingual subjects and accepts private PDFs. The ARQ worker extracts PDF text, indexes textbooks, and imports questions for uniquely matched paper-and-scheme pairs. The panel reports accepted question counts and supports optional Gemini transcription for unresolved MCQ excerpts.
 - Planned API packages under `apps/api/app/` are `core`, `db`, `models`, `schemas`, `routers`, `services`, `ingest`, `retrieval`, `grading`, `exam`, `agent`, `guardrails`, `voice`, and `llm`.
 - `scripts/` holds tooling. `evals/datasets/`, `evals/reports/`, `experiments/finetune/`, and `sample_data/` reserve space for evaluation, experiments, and original demo materials. `docs/` holds repository and design documentation. `.github/workflows/` holds CI.
 
@@ -161,6 +162,7 @@ Run from the repository root in PowerShell. The [Docker demo](README.md#run-the-
 | A6 | Explicit, source-checked Gemini OCR fallback for MCQ import | done | 25 |
 
 | A7 | Admin-only bilingual subjects, private uploads, and queued document processing | done | 26 |
+| K4 | Bilingual Admin panel for subjects, PDF uploads and background import results | done | 27 |
 
 ## Decisions
 
@@ -244,3 +246,4 @@ Run from the repository root in PowerShell. The [Docker demo](README.md#run-the-
 | 24 | fix(ingest): restore full reviewed MCQ papers | 2026-11-30 | Recovered 240 keyed questions with original-paper rendering and supported alternate marks in revision 0010. |
 | 25 | feat(ingest): add optional Gemini MCQ transcription | 2026-11-30 | Added Gemini structured OCR extraction with an explicit CLI switch and independent verified marking keys. |
 | 26 | feat(admin): register subjects and import private PDFs | 2026-11-30 | Added authenticated subject creation, local PDF registration, and OCR, indexing and paper matching through the worker. |
+| 27 | feat(web): add the subject and document admin panel | 2026-11-30 | Added administrator navigation, bilingual subject and PDF forms, Gemini opt-in, and import status. |

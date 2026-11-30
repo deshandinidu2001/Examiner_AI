@@ -10,13 +10,15 @@ import { ExamDesk } from "./exam-desk";
 import { ProgressDesk } from "./progress-desk";
 import { LibraryDesk, type ViewerSource } from "./library-desk";
 import { StudyDesk } from "./study-desk";
+import { AdminDesk } from "./admin-desk";
 
 const PdfPane = dynamic(() => import("./pdf-pane").then(({ PdfPane }) => PdfPane), { ssr: false });
 const demo = process.env.NEXT_PUBLIC_EXAMINER_DEMO === "true";
-type Section = "study" | "library" | "practice" | "progress";
+type Section = "study" | "library" | "practice" | "progress" | "admin";
 
-function restoredSection(id: number): Section {
-  const saved = localStorage.getItem(`examiner.section.${id}`);
+function restoredSection(account: Account): Section {
+  const saved = localStorage.getItem(`examiner.section.${account.id}`);
+  if (saved === "admin" && account.role === "admin") return saved;
   return saved === "practice" || saved === "progress" || saved === "library" ? saved : "study";
 }
 
@@ -32,7 +34,7 @@ const copy = {
     duplicate: "An account already uses that email address.", signOut: "Sign out", study: "Study desk",
     practice: "Timed practice",
     demo: "Synthetic demo · original material and deterministic grading",
-    progress: "Progress", close: "Close textbook",
+    progress: "Progress", admin: "Admin", close: "Close textbook",
     unavailable: "The service is unavailable. Try again shortly.",
   },
   si: {
@@ -47,7 +49,7 @@ const copy = {
     duplicate: "මෙම ලිපිනයට දැනටමත් ගිණුමක් ඇත.", signOut: "ඉවත් වන්න", study: "අධ්‍යයන කවුළුව",
     practice: "කාල සීමා සහිත පුහුණුව",
     demo: "ආදර්ශ අනුවාදය · ආදර්ශ අන්තර්ගතය සහ රීති මත ලකුණු දීම",
-    progress: "ප්‍රගතිය", close: "පෙළපොත වසන්න",
+    progress: "ප්‍රගතිය", admin: "පරිපාලනය", close: "පෙළපොත වසන්න",
     unavailable: "සේවාව දැන් ලබාගත නොහැක. මඳකින් නැවත උත්සාහ කරන්න.",
   },
 };
@@ -57,6 +59,7 @@ const sections = [
   { id: "library", icon: "▤" },
   { id: "practice", icon: "◷" },
   { id: "progress", icon: "↗" },
+  { id: "admin", icon: "⚙" },
 ] as const;
 
 function TextbookDialog({ source, language, onClose }: {
@@ -102,7 +105,7 @@ export function Workspace() {
       if (active && session) {
         setAccount(session.account);
         setLanguage(session.account.preferred_language);
-        setSection(restoredSection(session.account.id));
+        setSection(restoredSection(session.account));
       }
     }).catch(() => undefined);
     return () => { active = false; };
@@ -134,7 +137,7 @@ export function Workspace() {
         storeSession(session);
         setAccount(session.account);
         setLanguage(session.account.preferred_language);
-        setSection(restoredSection(session.account.id));
+        setSection(restoredSection(session.account));
       } else {
         setError(response.status === 409 ? t.duplicate : response.status >= 500 ? t.unavailable : t.accessError);
       }
@@ -154,6 +157,7 @@ export function Workspace() {
       }
       storeSession(null);
       setAccount(null);
+      setCreate(false);
       setSource(undefined);
     } catch {
       setError(t.unavailable);
@@ -220,7 +224,7 @@ export function Workspace() {
         <div className="workspace-body">
           <aside className="workspace-sidebar">
             <nav className="workspace-nav" aria-label={t.navigation}>
-              {sections.map(({ id, icon }) => (
+              {sections.filter(({ id }) => id !== "admin" || account.role === "admin").map(({ id, icon }) => (
                 <button key={id} type="button" aria-current={section === id ? "page" : undefined}
                   onClick={() => openSection(id)}>
                   <span aria-hidden="true">{icon}</span>{t[id]}
@@ -235,9 +239,14 @@ export function Workspace() {
               onSource={setSource} onLibrary={() => openSection("library")} />
             {section === "library" && <LibraryDesk language={language} subjects={subjects} onOpen={setSource} />}
             <div hidden={section !== "practice"}>
-              <ExamDesk accountId={account.id} language={language} subjects={subjects} onSource={setSource} />
+              <ExamDesk accountId={account.id} active={section === "practice"} language={language} subjects={subjects} onSource={setSource} />
             </div>
             {section === "progress" && <ProgressDesk language={language} />}
+            {account.role === "admin" &&
+              <div hidden={section !== "admin"}>
+                <AdminDesk key={account.id} language={language} subjects={subjects}
+                  onSubject={(subject) => setSubjects((current) => [...current.filter(({ id }) => id !== subject.id), subject])} />
+              </div>}
           </main>
         </div>
       )}

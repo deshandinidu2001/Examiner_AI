@@ -411,6 +411,17 @@ button:disabled { opacity: .65; cursor: default; }
 .document-pagination span { font-size: .86rem; font-variant-numeric: tabular-nums; }
 .document-pagination .secondary { min-height: 36px; padding: 6px 10px; font-size: .82rem; }
 .section-heading h2 { margin: 0 0 8px; font-size: clamp(1.8rem, 3.2vw, 3rem); font-weight: 680; letter-spacing: -.055em; }
+.admin-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 320px), 1fr)); gap: 16px; }
+.admin-grid .primary { justify-self: start; }
+.admin-feedback { padding: 10px 13px; border: 1px solid var(--border); border-radius: 9px; background: #fff; }
+.admin-uploads h2 { margin-bottom: 0; }
+.admin-uploads .inline-check { margin-bottom: 6px; }
+.admin-list { display: grid; gap: 12px; padding: 0; margin: 0; list-style: none; }
+.admin-list li { display: grid; gap: 7px; padding: 14px; border: 1px solid var(--border); border-radius: 10px; }
+.admin-file { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 10px; }
+.admin-file h3 { font-size: 1rem; font-weight: 670; overflow-wrap: anywhere; }
+.admin-file p { margin-top: 4px; }
+.admin-import-status { padding: 10px 12px; border-radius: 8px; background: var(--accent-wash); }
 .library-filters { justify-content: space-between; margin: 23px 0 18px; }
 .library-types { display: flex; flex-wrap: wrap; gap: 4px; padding: 4px; border: 1px solid var(--border); border-radius: 10px; background: #fff; }
 .library-types button { border-radius: 7px; padding: 7px 11px; font-weight: 620; font-size: .88rem; }
@@ -502,6 +513,7 @@ button:disabled { opacity: .65; cursor: default; }
     border-bottom: 1px solid var(--border);
   }
   .workspace-nav { grid-template-columns: repeat(4, minmax(0, 1fr)); }
+  .workspace-nav:has(> :nth-child(5)) { grid-template-columns: repeat(5, minmax(0, 1fr)); }
   .workspace-nav button { justify-content: center; text-align: center; }
   .workspace-sidebar .demo-notice { margin: 0 0 3px; text-align: center; }
   .study-main { height: max(550px, calc(100dvh - var(--header-height) - 65px)); }
@@ -534,6 +546,7 @@ button:disabled { opacity: .65; cursor: default; }
   .bar-actions { gap: 5px; }
   .language-picker button { padding-inline: 6px; }
   .workspace-nav button > span { display: none; }
+  .workspace-nav:has(> :nth-child(5)) { grid-template-columns: repeat(3, minmax(0, 1fr)); }
 }
 
 @media (max-width: 380px) {

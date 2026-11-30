@@ -3,14 +3,14 @@ import type { NextRequest } from "next/server";
 type Context = { params: Promise<{ slug: string[] }> };
 
 const routes = {
-  GET: /^\/(?:auth\/me|subjects|library|documents\/\d+\/pdf|admin\/documents|progress|study\/history\/[0-9a-f-]{36}|exam\/(?:papers|topics)|sessions\/\d+(?:\/result)?)$/,
-  POST: /^\/(?:auth\/(?:register|login|refresh|logout)|ask|agent\/chat|practice\/generate|sessions(?:\/\d+\/(?:advance|submit|grade|answers\/\d+\/handwriting))?)$/,
+  GET: /^\/(?:auth\/me|subjects|library|documents\/\d+\/pdf|admin\/(?:documents|uploads(?:\/jobs\/[0-9a-f-]{36})?)|progress|study\/history\/[0-9a-f-]{36}|exam\/(?:papers|topics)|sessions\/\d+(?:\/result)?)$/,
+  POST: /^\/(?:auth\/(?:register|login|refresh|logout)|admin\/(?:subjects|uploads(?:\/\d+\/process)?)|ask|agent\/chat|practice\/generate|sessions(?:\/\d+\/(?:advance|submit|grade|answers\/\d+\/handwriting))?)$/,
   PUT: /^\/sessions\/\d+\/answers\/\d+$/,
 };
 
 const bodyLimit = 9 * 1024 * 1024;
 
-async function limitedBody(body: ReadableStream<Uint8Array> | null): Promise<ArrayBuffer | null> {
+async function limitedBody(body: ReadableStream<Uint8Array> | null, limit: number): Promise<ArrayBuffer | null> {
   if (!body) return new ArrayBuffer(0);
   const reader = body.getReader();
   const parts: Uint8Array[] = [];
@@ -20,7 +20,7 @@ async function limitedBody(body: ReadableStream<Uint8Array> | null): Promise<Arr
       const { value, done } = await reader.read();
       if (done) break;
       size += value.byteLength;
-      if (size > bodyLimit) {
+      if (size > limit) {
         await reader.cancel().catch(() => undefined);
         return null;
       }
@@ -57,7 +57,8 @@ async function proxy(request: NextRequest, context: Context) {
     const value = request.headers.get(header);
     if (value) outbound.set(header, value);
   }
-  if (method !== "GET" && Number(request.headers.get("content-length")) > bodyLimit) {
+  const limit = method === "POST" && path === "/admin/uploads" ? 50_000_000 + 256 * 1024 : bodyLimit;
+  if (method !== "GET" && Number(request.headers.get("content-length")) > limit) {
     return Response.json({ detail: "Request too large." }, { status: 413 });
   }
   let upstream: Response;
@@ -65,7 +66,7 @@ async function proxy(request: NextRequest, context: Context) {
     const base = process.env.API_INTERNAL_URL ?? "http://127.0.0.1:8000";
     const url = new URL(path, base);
     url.search = request.nextUrl.search;
-    const body = method !== "GET" ? await limitedBody(request.body) : undefined;
+    const body = method !== "GET" ? await limitedBody(request.body, limit) : undefined;
     if (body === null) {
       return Response.json({ detail: "Request too large." }, { status: 413 });
     }

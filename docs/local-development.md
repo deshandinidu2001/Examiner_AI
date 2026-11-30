@@ -99,7 +99,7 @@ Run the importer after inventory, page extraction, and installation of the API d
 .\.venv\Scripts\python.exe -X utf8 -m app.ingest.parse_mcq
 ```
 
-The importer recognizes numeric, Latin, and Sinhala option sequences. It joins each question to one marking-key choice by question number. The optional local Ollama fallback handles unusual option delimiters after regex parsing, with a source check for every returned stem and option. [Ollama structured outputs](https://docs.ollama.com/capabilities/structured-outputs)
+The importer recognizes numeric, Latin, and Sinhala option sequences. It joins each question to its marking key by question number. A private reviewed correction can list multiple accepted choices when the scheme explicitly grants alternate credit. The optional local Ollama fallback handles unusual option delimiters after regex parsing, with a source check for every returned stem and option. [Ollama structured outputs](https://docs.ollama.com/capabilities/structured-outputs)
 
 ```powershell
 ollama pull qwen3:4b
@@ -118,7 +118,7 @@ papers:
     withhold: [3]
 ```
 
-Use `page_transcripts` to replace OCR text for selected PDF pages. For an individual correction, `questions` maps the question number to `source_pdf_page`, `stem`, and the ordered list of `options` with `label` and `text`. Rerun the importer to apply changes. The local O/L defaults are 40 questions, four choices, one mark per question, and a 60-minute duration. The paper stays partial while any expected item lacks a usable parse or a single keyed answer. [History review](parse-review-mcq-history.md) · [Science review](parse-review-mcq-science.md)
+Use `page_transcripts` to replace OCR text for selected PDF pages. For an individual correction, `questions` maps the question number to `source_pdf_page`, `stem`, and the ordered list of `options` with `label` and `text`. When reviewed page ranges are present in `verified_page_starts`, a keyed item can use the exact paper page if OCR is incomplete. Rerun the importer to apply changes. The local O/L defaults are 40 questions, four choices, one mark per question, and a 60-minute duration. Every item needs a verified key and either usable text or a reviewed PDF page for the paper to be marked ready. [History review](parse-review-mcq-history.md) · [Science review](parse-review-mcq-science.md)
 
 ## Parse essay papers, rubrics, and topics
 
@@ -163,7 +163,21 @@ npm.cmd --prefix apps/web ci --no-audit
 npm.cmd --prefix apps/web run dev
 ```
 
-Start the API and open the web app at `http://127.0.0.1:3000`. Register a student account, choose the language, and select a textbook source to open its cited PDF page. The browser restores a valid session through a same-origin HttpOnly refresh cookie. The default study budget is 40 requests per account per UTC day. Administrator access is assigned in PostgreSQL and is required for the import-status endpoint.
+Start the API and open the web app at `http://127.0.0.1:3000` or the port shown by Next.js. Register an account, choose the language, and select a textbook source to open its cited PDF page. The browser restores a valid session through a same-origin HttpOnly refresh cookie. The default study budget is 40 requests per account per UTC day.
+
+### Add subjects and PDFs in Admin
+
+Grant administrator access to your registered account from the local repository root. Replace the example address with your account email.
+
+```powershell
+.\.venv\Scripts\python.exe -m app.admin_account 'you@example.com'
+```
+
+Sign out and back in, then open **Admin**. Add the subject with its English and Sinhala names and a lowercase slug. Upload each PDF with its subject and document type. Past papers and marking schemes need the same printed year. All uploads are limited to 50 MB and stored locally under ignored `data/uploads/`. Process each PDF in the panel. When both documents for a unique subject and year have been processed, the panel reports how many MCQs and essay parts could be imported.
+
+Run the [ARQ worker](#local-setup) during processing. Install Tesseract with Sinhala and English language data for scanned pages. Textbook indexing also requires the [local BGE-M3 model](#index-extracted-textbooks). Authenticated students can open processed past papers and textbooks in the Library.
+
+Add `GEMINI_API_KEY` to the ignored `.env` and restart the API and worker before using the Gemini option. Leave the checkbox clear for local processing. Selecting it allows the worker to send unresolved MCQ OCR excerpts to Gemini for transcription.
 
 ## Run timed practice
 
