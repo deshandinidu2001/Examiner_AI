@@ -7,8 +7,10 @@ from fastapi import HTTPException
 from sqlalchemy import ColumnElement, case, exists, func, or_, select
 from sqlalchemy.orm import Session
 
+from app.exam.paper_focus import question_focus
 from app.models import (
     Attempt,
+    Document,
     ExamSession,
     Grade,
     McqOption,
@@ -255,13 +257,16 @@ class RunningExam:
         paper_ids = {question.paper_id for _, question in self.rows if question.paper_id}
         sources = {
             row.id: row for row in self.transaction.execute(
-                select(Paper.id, Paper.document_id, Paper.year).where(Paper.id.in_(paper_ids))
+                select(Paper.id, Paper.document_id, Paper.year, Document.sha256)
+                .join(Document, Paper.document_id == Document.id)
+                .where(Paper.id.in_(paper_ids))
             )
         } if paper_ids else {}
         topic_ids = {question.topic_id for _, question in self.rows if question.topic_id}
         topics = dict(self.transaction.execute(
             select(Topic.id, Topic.name).where(Topic.id.in_(topic_ids))
         ).all()) if topic_ids else {}
+        focus = question_focus() if sources else {}
         response = []
         for row, question in self.rows:
             show = (
@@ -274,6 +279,11 @@ class RunningExam:
                 else 0
             )
             origin = sources.get(question.paper_id) if show else None
+            regions = None
+            if origin and question.source_pdf_page and question.type == "mcq":
+                regions = focus.get(origin.sha256, {}).get(question.source_pdf_page, {}).get(
+                    question.number
+                )
             response.append(
                 ExamQuestion(
                     id=question.id,
@@ -286,6 +296,7 @@ class RunningExam:
                     source_pdf_page=question.source_pdf_page if show else None,
                     source_document_id=origin.document_id if origin else None,
                     source_year=origin.year if origin else None,
+                    source_regions=regions,
                     topic_name=topics.get(question.topic_id) if show else None,
                     marks=question.marks,
                     options=[

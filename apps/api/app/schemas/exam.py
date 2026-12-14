@@ -75,6 +75,22 @@ class OptionInfo(BaseModel):
     text: str
 
 
+PageCoordinate = Annotated[int, Field(ge=0, le=1000)]
+
+
+class PaperRegion(BaseModel):
+    left: PageCoordinate
+    top: PageCoordinate
+    right: PageCoordinate
+    bottom: PageCoordinate
+
+    @model_validator(mode="after")
+    def has_area(self) -> "PaperRegion":
+        if self.right <= self.left or self.bottom <= self.top:
+            raise ValueError("A paper region needs positive width and height.")
+        return self
+
+
 class ExamQuestion(BaseModel):
     id: int
     number: int
@@ -86,6 +102,7 @@ class ExamQuestion(BaseModel):
     source_pdf_page: int | None = None
     source_document_id: int | None = None
     source_year: int | None = None
+    source_regions: list[PaperRegion] | None = None
     topic_name: str | None = None
     marks: Decimal
     options: list[OptionInfo]

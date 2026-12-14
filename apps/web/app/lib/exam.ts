@@ -18,10 +18,12 @@ export type Topic = {
   available_questions?: number | null;
   paper_years?: { year: number; available_questions: number }[];
 };
+export type PaperRegion = { left: number; top: number; right: number; bottom: number };
 export type QuizItem = {
   source_pdf_page?: number | null;
   source_document_id?: number | null;
   source_year?: number | null;
+  source_regions?: PaperRegion[] | null;
   topic_name?: string | null;
   id: number;
   number: number;

@@ -36,8 +36,8 @@ export const examCopy = {
     handwritten: "Upload a handwritten answer", reading: "Reading handwriting…",
     ocrError: "Use a readable PNG or JPEG under 8 MB.", reference: "Model answer", page: "Page",
     originalPaper: "Original paper", originalQuestion: "Original question", option: "Printed option",
+    answerChoice: "Answer", questionList: "Questions",
     leave: "Back to practice setup",
-    readChoices: (number: number) => `Select the printed option for question ${number}.`,
     again: "Start another exam", confidence: "Topic scores",
   },
   si: {
@@ -80,8 +80,8 @@ export const examCopy = {
     ocrError: "මෙගාබයිට් 8ට අඩු පැහැදිලි PNG හෝ JPEG රූපයක් භාවිත කරන්න.",
     reference: "ආදර්ශ පිළිතුර", page: "පිටුව",
     originalPaper: "මුල් ප්‍රශ්න පත්‍රය", originalQuestion: "මුල් ප්‍රශ්න අංකය", option: "මුද්‍රිත පිළිතුර",
+    answerChoice: "පිළිතුර", questionList: "ප්‍රශ්න",
     leave: "පුහුණු සැකසුම් වෙත",
-    readChoices: (number: number) => `${number} වන ප්‍රශ්නය සඳහා මුද්‍රිත පිළිතුරු අංකය තෝරන්න.`,
     duration: "වැය කළ කාලය", again: "තවත් පරීක්ෂණයක් අරඹන්න", confidence: "මාතෘකා ලකුණු",
   },
 };

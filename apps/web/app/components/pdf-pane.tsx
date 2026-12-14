@@ -4,7 +4,7 @@ import { useEffect, useRef, useState } from "react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { Document, Page, pdfjs } from "react-pdf";
 import { api } from "../lib/api";
-import type { TextbookReference } from "../lib/exam";
+import type { PaperRegion, TextbookReference } from "../lib/exam";
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL(
   "pdfjs-dist/build/pdf.worker.min.mjs",
@@ -22,17 +22,20 @@ const copy = {
   en: {
     unavailable: "The document is unavailable.", loading: "Opening document…",
     previous: "Previous page", next: "Next page", page: "Page", fitWidth: "Fit width",
+    fullPage: "Full page", focus: "Focus question", question: "Question",
   },
   si: {
     unavailable: "ලේඛනය ලබාගත නොහැක.", loading: "පිටුව විවෘත කරමින්…",
     previous: "පෙර පිටුව", next: "ඊළඟ පිටුව", page: "පිටුව", fitWidth: "පළලට ගළපන්න",
+    fullPage: "සම්පූර්ණ පිටුව", focus: "ප්‍රශ්නය පමණක්", question: "ප්‍රශ්නය",
   },
 };
 
-export function PdfPane({ citation, language, anchor }: {
+export function PdfPane({ citation, language, anchor, question }: {
   citation: TextbookReference;
   language: "en" | "si";
   anchor?: number;
+  question?: { number: number; regions?: PaperRegion[] | null };
 }) {
   const [file, setFile] = useState<ArrayBuffer>();
   const [failed, setFailed] = useState(false);
@@ -41,16 +44,23 @@ export function PdfPane({ citation, language, anchor }: {
   const [pageSize, setPageSize] = useState<{ page: number; ratio: number }>();
   const [pageError, setPageError] = useState<number>();
   const [fitWidth, setFitWidth] = useState(false);
-  const [selection, setSelection] = useState({ anchor, source: citation.pdf_page, page: citation.pdf_page });
+  const [selection, setSelection] = useState({ anchor, source: citation.pdf_page, page: citation.pdf_page, full: false });
   const stage = useRef<HTMLDivElement>(null);
   const t = copy[language];
   const changedSource = selection.anchor !== anchor || selection.source !== citation.pdf_page;
-  if (changedSource) setSelection({ anchor, source: citation.pdf_page, page: citation.pdf_page });
+  if (changedSource) setSelection({ anchor, source: citation.pdf_page, page: citation.pdf_page, full: false });
   const pages = pdf?.numPages ?? 0;
   const page = Math.min(Math.max(changedSource ? citation.pdf_page : selection.page, 1), pages || 1);
+  const regions = (changedSource || !selection.full) && page === citation.pdf_page ? question?.regions ?? [] : [];
+  const focus = regions.length > 0;
+  const widthFraction = focus ? Math.max(...regions.map((item) => item.right - item.left)) / 1000 : 1;
+  const heightFraction = focus ? regions.reduce((sum, item) => sum + item.bottom - item.top, 0) / 1000 : 1;
+  const availableHeight = Math.max(0, box.height - Math.max(0, regions.length - 1) * 10);
   const pageWidth = pageSize?.page === page
-    ? Math.floor(fitWidth ? box.width : Math.min(box.width, box.height * pageSize.ratio))
+    ? Math.floor(Math.min(box.width / widthFraction,
+      fitWidth ? Infinity : availableHeight * pageSize.ratio / heightFraction))
     : 0;
+  const pageHeight = pageWidth / (pageSize?.ratio ?? 1);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -88,37 +98,54 @@ export function PdfPane({ citation, language, anchor }: {
 
   useEffect(() => {
     if (stage.current) stage.current.scrollTop = 0;
-  }, [page, anchor]);
+  }, [page, anchor, focus]);
 
   function move(by: number) {
-    setSelection({ anchor, source: citation.pdf_page, page: page + by });
+    setSelection({ anchor, source: citation.pdf_page, page: page + by, full: true });
   }
+
+  const pageContent = <Page pageNumber={page} width={pageWidth} suspense={false}
+    onRenderError={() => setPageError(page)} renderAnnotationLayer={false}
+    renderTextLayer={false} loading={t.loading} error={t.unavailable} />;
 
   return <div className="document-viewport">
     {pages > 0 && <div className="document-pagination">
       <div className="page-navigation">
-        <button className="secondary page-step" type="button" disabled={page <= 1}
+        {!focus && <button className="secondary page-step" type="button" disabled={page <= 1}
           aria-label={t.previous} title={t.previous} onClick={() => move(-1)}>
           <span aria-hidden="true">‹</span>
-        </button>
+        </button>}
+        {question && <strong className="document-question">{t.question} {question.number}</strong>}
         <span role="status">{t.page} {page} / {pages}</span>
-        <button className="secondary page-step" type="button" disabled={page >= pages}
+        {!focus && <button className="secondary page-step" type="button" disabled={page >= pages}
           aria-label={t.next} title={t.next} onClick={() => move(1)}>
           <span aria-hidden="true">›</span>
-        </button>
+        </button>}
       </div>
-      <button className="secondary fit-width" type="button" aria-pressed={fitWidth}
-        onClick={() => setFitWidth(!fitWidth)}>{t.fitWidth}</button>
+      <div className="page-navigation">
+        {!!question?.regions?.length && <button className="secondary" type="button" onClick={() =>
+          setSelection({ anchor, source: citation.pdf_page, page: citation.pdf_page, full: Boolean(focus) })}>
+          {focus ? t.fullPage : t.focus}
+        </button>}
+        <button className="secondary fit-width" type="button" aria-pressed={fitWidth}
+          onClick={() => setFitWidth(!fitWidth)}>{t.fitWidth}</button>
+      </div>
     </div>}
-    <div ref={stage} className="document-stage" data-fit-width={fitWidth}>
+    <div ref={stage} className="document-stage" data-fit-width={fitWidth} data-question-focus={focus}>
       {failed && <p role="alert">{t.unavailable}</p>}
       {!failed && !file && <p role="status">{t.loading}</p>}
       {file && <Document file={file} options={pdfOptions} suspense={false}
         loading={t.loading} error={t.unavailable} onLoadSuccess={setPdf}>
         {pageError === page && <p role="alert">{t.unavailable}</p>}
-        {pageWidth > 0 && <Page pageNumber={page} width={pageWidth} suspense={false}
-          onRenderError={() => setPageError(page)} renderAnnotationLayer={false}
-          renderTextLayer={false} loading={t.loading} error={t.unavailable} />}
+        {pageWidth > 0 && (focus ? <div className="document-regions">
+          {regions.map(({ left, top, right, bottom }) => <div className="document-region" key={`${left}-${top}`} style={{
+            width: pageWidth * (right - left) / 1000, height: pageHeight * (bottom - top) / 1000,
+          }}>
+            <div className="document-region-page" style={{ left: -pageWidth * left / 1000, top: -pageHeight * top / 1000 }}>
+              {pageContent}
+            </div>
+          </div>)}
+        </div> : pageContent)}
       </Document>}
     </div>
   </div>;

@@ -444,7 +444,13 @@ button:disabled { opacity: .65; cursor: default; }
 .document-stage > p { padding: 8px; }
 .document-stage .react-pdf__Document { display: grid; place-items: center; min-height: 100%; }
 .document-stage[data-fit-width="true"] .react-pdf__Document { align-items: start; }
+.document-stage[data-question-focus="true"] { padding-block-start: clamp(14px, 3vh, 28px); }
+.document-stage[data-question-focus="true"] .react-pdf__Document { align-items: start; }
 .document-stage .react-pdf__Page { box-shadow: 0 1px 5px #251d351a; }
+.document-regions { display: grid; justify-items: start; gap: 10px; }
+.document-region { position: relative; overflow: hidden; box-shadow: 0 1px 5px #251d3533; }
+.document-region-page { position: absolute; }
+.document-question { font-size: .9rem; white-space: nowrap; }
 .document-pagination { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 5px 10px; background: #fff; padding: 6px 9px; border-bottom: 1px solid var(--border); }
 .page-navigation { display: flex; align-items: center; gap: 8px; }
 .page-navigation > span { min-width: 9ch; text-align: center; font-size: .84rem; font-variant-numeric: tabular-nums; white-space: nowrap; }
@@ -622,6 +628,7 @@ button:disabled { opacity: .65; cursor: default; }
   .workspace-nav button > span { font-size: 1rem; }
   .quiz-with-paper { height: auto; }
   .quiz-paper { height: clamp(270px, 56dvh, 620px); }
+  .quiz-paper:has([data-question-focus="true"]) { height: clamp(210px, 38dvh, 360px); }
   .quiz-with-paper .quiz-main { overflow-y: visible; }
 }
 

@@ -218,6 +218,10 @@ Choose **Timed practice → Multiple choice → Topic practice** to practise ori
 
 In **Timed practice → Multiple choice → Lecture topic**, choose a subject and one of its topics. All years with eligible questions for that topic are checked initially. Clear any years you want to skip. Practice includes every keyed past-paper MCQ for that topic in the checked years, grouped by paper from newest to oldest. The setup calculates the total from the selected questions. Essay lecture practice keeps its text search.
 
+Past-paper MCQs use a focused view when the original question's crop is recorded in the ignored `data/mcq-focus.json` file. The answer pane uses the printed question number and numbered choices. **Full page** opens the source page for context, and the next question restores focus. Papers without reviewed regions open at the recorded PDF page.
+
+The crop file maps PDF SHA-256 to one-based PDF page to printed question number. Each entry holds one or more rectangles with `left`, `top`, `right`, and `bottom` coordinates in thousandths of that page's displayed width and height. Related instructions and diagrams can use a separate rectangle. Verify the whole stem and all choices against the original before adding a region. Keep the file private with the source corpus.
+
 The local topic pass assigned one primary topic to all 240 keyed MCQs in the six available papers, covering History 2023–2025 and Science 2021, 2024 and 2025. The subject catalog limits Gemini to named History and Science topics. It reads only the relevant past-paper page for each group of questions. Classification accuracy has yet to be measured against a human-labeled set. Questions with uncertain classifications can still be taken in their original paper.
 
 Run the report first to preview assignment coverage. With the configured Gemini key, use `--apply` to store topic tags. Add `--only-unassigned` after importing more papers to skip questions already grouped in the catalog. These commands preserve paper IDs, wording, and answer keys.

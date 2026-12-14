@@ -268,7 +268,7 @@ def test_missed_mcq_review_requires_submission_and_uses_stored_key(
 
 @pytest.mark.integration
 def test_topic_practice_preserves_the_original_question_and_key(
-    exam_context, postgres_engine: Engine,
+    exam_context, postgres_engine: Engine, monkeypatch, tmp_path,
 ) -> None:
     client, papers, _ = exam_context
     with Session(postgres_engine) as db, db.begin():
@@ -282,6 +282,13 @@ def test_topic_practice_preserves_the_original_question_and_key(
         original.topic_id = topic.id
         original.source_pdf_page = 3
         subject_id, topic_id, question_id = original.subject_id, topic.id, original.id
+
+    focus_file = tmp_path / "mcq-focus.json"
+    focus_file.write_text(
+        '{"' + "a" * 64 + '":{"3":{"2":[{"left":50,"top":220,"right":950,"bottom":410}]}}}',
+        encoding="utf-8",
+    )
+    monkeypatch.setattr("app.exam.paper_focus.FOCUS_FILE", focus_file)
 
     topics_path = f"/exam/topics?subject_id={subject_id}"
     topics = client.get(topics_path + "&mode=mcq&year=2025&origin=past_paper").json()
@@ -299,6 +306,7 @@ def test_topic_practice_preserves_the_original_question_and_key(
         2025, 3, "Water",
     )
     assert question["source_document_id"]
+    assert question["source_regions"] == [{"left": 50, "top": 220, "right": 950, "bottom": 410}]
     path = f"/sessions/{exam['id']}"
     client.put(f"{path}/answers/{question_id}", json={"option_id": question["options"][0]["id"]})
     assert client.post(f"{path}/submit").json()["earned_marks"] == "1.00"

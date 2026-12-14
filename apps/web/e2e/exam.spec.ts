@@ -59,6 +59,9 @@ async function fixtureApi(page: Page, withSource = false) {
         part: "", position, type: quiz ? "mcq" : "essay", source: "past_paper",
         text: quiz ? withSource && position === 2 ? "" : "Which container holds rainwater?" : "වැසි ජලය රැස් කිරීම විස්තර කරන්න.",
         ...(withSource ? { source_document_id: 11, source_pdf_page: quiz ? 1 : 2 } : {}),
+        ...(withSource && quiz ? { source_regions: [
+          { left: 100, top: 100 * position, right: 900, bottom: 100 * position + 125 },
+        ] } : {}),
         ...(settings.source === "topic" ? {
           source_document_id: 11, source_pdf_page: 2, source_year: 2025, topic_name: "Water and resources",
         } : {}),
@@ -66,6 +69,10 @@ async function fixtureApi(page: Page, withSource = false) {
         options: quiz ? [
           { id: position * 10 + 1, label: "A", text: "A water tank" },
           { id: position * 10 + 2, label: "B", text: "A sheet of paper" },
+          ...(withSource ? [
+            { id: position * 10 + 3, label: "C", text: "A plant" },
+            { id: position * 10 + 4, label: "D", text: "A pencil" },
+          ] : []),
         ].map((option) => withSource && position === 2 ? { ...option, text: "" } : option) : [],
         question_deadline_at: settings.timer_mode === "per_question" && position === 1
           ? new Date(now + 150000).toISOString() : null,
@@ -170,26 +177,36 @@ test("MCQ practice puts answers beside the original PDF and follows the selected
   await page.getByRole("button", { name: "Start practice" }).click();
   const paper = page.getByRole("region", { name: "Original paper" });
   const canvas = paper.locator("canvas");
-  const radio = page.getByRole("radio", { name: /A water tank/ });
+  const radio = page.getByRole("radio", { name: "Answer 1", exact: true });
   await expect(canvas).toBeVisible({ timeout: 15000 });
+  const crop = paper.locator(".document-region");
+  await expect(crop).toBeVisible();
+  expect((await crop.boundingBox())!.height).toBeLessThan((await canvas.boundingBox())!.height);
+  await expect(page.getByRole("heading", { name: "Original question 1", exact: true })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Question 1 / 2", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("radio", { name: /^Answer [1-4]$/ })).toHaveCount(4);
+  await expect(page.locator(".quiz-main").getByText("Which container holds rainwater?")).toHaveCount(0);
   const paperBox = (await paper.boundingBox())!;
   const radioBox = (await radio.boundingBox())!;
   expect(paperBox.x + paperBox.width).toBeLessThan(radioBox.x);
   expect(radioBox.y + radioBox.height).toBeLessThan(768);
   await radio.check();
   await expect.poll(() => snapshot()?.questions[0].selected_option_id).toBe(11);
+  await paper.getByRole("button", { name: "Full page" }).click();
+  await expect(crop).toHaveCount(0);
   await paper.getByRole("button", { name: "Next page" }).click();
   await expect(paper.getByRole("status")).toHaveText("Page 2 / 2");
   await page.getByRole("button", { name: "Next question" }).click();
   await expect(paper.getByRole("status")).toHaveText("Page 1 / 2");
-  await expect(page.getByRole("radio", { name: "Printed option A" })).toBeVisible();
+  await expect(crop).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Original question 2", exact: true })).toBeVisible();
 
   await page.getByRole("button", { name: "Hide sidebar" }).click();
   expect((await paper.boundingBox())!.width).toBeGreaterThan(paperBox.width);
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(canvas).toBeVisible();
   const mobilePaper = (await paper.boundingBox())!;
-  const mobileChoice = (await page.getByRole("radio", { name: "Printed option A" }).boundingBox())!;
+  const mobileChoice = (await radio.boundingBox())!;
   expect(mobilePaper.y + mobilePaper.height).toBeLessThan(mobileChoice.y);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });
@@ -258,7 +275,7 @@ test("topic practice shows its count and navigates to the original numbered ques
   });
   await expect(page.getByText("Original question 14", { exact: true })).toBeVisible();
   await expect(page.getByText("Past paper · 2025", { exact: true })).toBeVisible();
-  await expect(page.getByText("Topic covered · Water and resources")).toBeVisible();
+  await expect(page.getByRole("radio", { name: "Answer 1", exact: true })).toBeVisible();
   await expect(page.getByRole("region", { name: "Original paper" }).getByRole("status")).toHaveText("Page 2 / 2");
 });
 

@@ -344,6 +344,8 @@ export function ExamDesk({ accountId, active, language, subjects, modelSelection
     document_id: sourceDocument, pdf_page: current.source_pdf_page ?? 1, book: t.paper,
   } : undefined;
   const splitPractice = Boolean(paperSource || current.type !== "mcq");
+  const paperMcq = Boolean(paperSource && current.type === "mcq");
+  const paletteTitle = paperMcq ? t.questionList : t.count;
 
   function update(fields: object, optionId?: number) {
     if (mutating.current || !exam || !current) return;
@@ -401,18 +403,24 @@ export function ExamDesk({ accountId, active, language, subjects, modelSelection
   }
 
   const palette = <div className="quiz-numbers">{exam.questions.map((item) => (
-    <button key={item.id} type="button" aria-label={`${t.goto} ${item.position}`}
+    <button key={item.id} type="button" aria-label={item.source_year && item.type === "mcq"
+      ? `${t.originalQuestion} ${item.number} · ${item.source_year}` : `${t.goto} ${item.position}`}
       aria-current={item.position === current.position ? "step" : undefined}
       data-answered={Boolean(item.selected_option_id || item.answer_text)}
       data-flagged={item.flagged}
       disabled={closed || unavailable || (forwardOnly && item.position !== current.position)}
-      onClick={() => move(item.position)}>{item.position}</button>
+      onClick={() => move(item.position)}>{item.source_year && item.type === "mcq" ? item.number : item.position}</button>
   ))}</div>;
 
   return (
     <div className={splitPractice ? "quiz-layout quiz-with-paper" : "quiz-layout"}>
       {paperSource && <section className="quiz-paper" aria-label={t.originalPaper}>
-        <PdfPane key={paperSource.document_id} citation={paperSource} language={language} anchor={current.id} />
+        <PdfPane key={paperSource.document_id} citation={paperSource} language={language} anchor={current.id}
+          question={paperMcq ? { number: current.number, regions: current.source_regions } : undefined} />
+        {paperMcq && current.text && <div className="sr-only">
+          <p>{current.text}</p>
+          <ol>{current.options.filter((item) => item.text).map((item) => <li key={item.id}>{item.text}</li>)}</ol>
+        </div>}
       </section>}
       {splitPractice && !paperSource && <section className="panel quiz-prompt" aria-label={t.questionPrompt}>
         <h2>{current.source === "generated" ? t.generated : t.questionPrompt}</h2>
@@ -429,25 +437,22 @@ export function ExamDesk({ accountId, active, language, subjects, modelSelection
           </div>
         </div>
         {isWarn && <p role="status" className="exam-warning">{t.elapsed}</p>}
-        <div className="quiz-heading"><h2>{t.goto} {current.position} / {exam.questions.length}</h2>
-          <span>{Number(current.marks)} {t.points}</span>
+        <div className="quiz-heading"><h2>{paperMcq ? `${t.originalQuestion} ${current.number}`
+          : `${t.goto} ${current.position} / ${exam.questions.length}`}</h2>
+          {!paperMcq && <span>{Number(current.marks)} {t.points}</span>}
         </div>
-        {paperSource && current.type === "mcq" && <p className="exam-origin muted">
-          {t.originalQuestion} {current.number}
-        </p>}
-        {current.topic_name && <p className="exam-origin muted">{t.coveredTopic} · {current.topic_name}</p>}
-        {current.text && (!splitPractice || paperSource) && <p className="exam-question">{current.text}</p>}
-        {current.type === "mcq" && paperSource && !current.text &&
-          <p className="exam-question muted">{t.readChoices(current.number)}</p>}
+        {!paperMcq && current.topic_name && <p className="exam-origin muted">{t.coveredTopic} · {current.topic_name}</p>}
+        {!paperMcq && current.text && (!splitPractice || paperSource) && <p className="exam-question">{current.text}</p>}
         {current.type === "mcq" ? (
           <fieldset className="quiz-options" disabled={closed || current.locked || unavailable}>
             <legend className="sr-only">{t.mcq}</legend>
-            {current.options.map((item) => <label key={item.id} className="quiz-option">
+            {current.options.map((item, index) => <label key={item.id} className="quiz-option">
               <input type="radio" name={`quiz-option-${current.id}`}
                 checked={(choice?.questionId === current.id ? choice.optionId : current.selected_option_id) === item.id}
                 onChange={() => update({ option_id: item.id }, item.id)} />
-              {item.text ? <><strong>{item.label}</strong><span>{item.text}</span></>
-                : <span>{t.option} {item.label}</span>}
+              {paperMcq ? <span>{t.answerChoice} {index + 1}</span>
+                : item.text ? <><strong>{item.label}</strong><span>{item.text}</span></>
+                  : <span>{t.option} {item.label}</span>}
             </label>)}
           </fieldset>
         ) : (
@@ -485,8 +490,8 @@ export function ExamDesk({ accountId, active, language, subjects, modelSelection
             onClick={() => move(current.position + 1)}>{t.next}</button>}
           <button className="primary" type="button" disabled={unavailable} onClick={submit}>{t.submit}</button>
         </div>
-        {splitPractice && <section className="quiz-palette quiz-palette-inline" aria-label={t.count}>
-          <h2>{t.count}</h2>
+        {splitPractice && <section className="quiz-palette quiz-palette-inline" aria-label={paletteTitle}>
+          <h2>{paletteTitle}</h2>
           {palette}
         </section>}
       </section>
