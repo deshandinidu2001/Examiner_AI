@@ -24,6 +24,9 @@ async function fixtureApi(page: Page, withSource = false) {
       await route.fulfill({ json: path.endsWith("subjects") ? [subject] : papers });
       return;
     }
+    if (path === "/api/exam/topics") return route.fulfill({ json: [
+      { id: 9, name: "Water and resources", available_questions: 2 },
+    ] });
     if (path === "/api/documents/11/pdf" || path === "/api/documents/12/pdf") {
       return route.fulfill({ contentType: "application/pdf", body: sourcePdf() });
     }
@@ -41,13 +44,18 @@ async function fixtureApi(page: Page, withSource = false) {
         mode: ExamMode;
         timer_mode: ExamView["timer_mode"];
         on_expiry: TimerRule | null;
+        source?: string;
       };
       const now = Date.now();
       const quiz = settings.mode === "mcq";
       const questions: QuizItem[] = [1, 2].map((position) => ({
-        id: position, number: position, part: "", position, type: quiz ? "mcq" : "essay", source: "past_paper",
+        id: position, number: settings.source === "topic" ? position + 13 : position,
+        part: "", position, type: quiz ? "mcq" : "essay", source: "past_paper",
         text: quiz ? withSource && position === 2 ? "" : "Which container holds rainwater?" : "වැසි ජලය රැස් කිරීම විස්තර කරන්න.",
         ...(withSource ? { source_document_id: 11, source_pdf_page: quiz ? 1 : 2 } : {}),
+        ...(settings.source === "topic" ? {
+          source_document_id: 11, source_pdf_page: 2, source_year: 2025, topic_name: "Water and resources",
+        } : {}),
         marks: "1", selected_option_id: null, answer_text: null, flagged: false, locked: false,
         options: quiz ? [
           { id: position * 10 + 1, label: "A", text: "A water tank" },
@@ -226,4 +234,24 @@ test("practice generation sends the selected Gemini model", async ({ page }) => 
   await page.getByRole("button", { name: "Generate a textbook question" }).click();
   expect((await request).postDataJSON()).toMatchObject({ subject_id: 2, model: "gemini-3.5-flash-lite" });
   await expect(page.getByRole("button", { name: /Generated question ready/ })).toBeVisible();
+});
+
+test("topic practice shows its count and navigates to the original numbered question", async ({ page }) => {
+  await fixtureApi(page);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Timed practice", exact: true }).click();
+  await page.getByLabel("Question source").selectOption("topic");
+  await page.getByLabel("Question origin").selectOption("past_paper");
+  await page.getByLabel("Filter by year").fill("2025");
+  await page.getByRole("combobox", { name: "Select a topic", exact: true }).selectOption("9");
+  await expect(page.getByRole("spinbutton", { name: "Number of questions" })).toHaveAttribute("max", "2");
+  const request = page.waitForRequest("**/api/sessions");
+  await page.getByRole("button", { name: "Start practice" }).click();
+  expect((await request).postDataJSON()).toMatchObject({
+    mode: "mcq", source: "topic", topic_id: 9, year: 2025, question_count: 2, question_source: "past_paper",
+  });
+  await expect(page.getByText("Original question 14", { exact: true })).toBeVisible();
+  await expect(page.getByText("Past paper · 2025", { exact: true })).toBeVisible();
+  await expect(page.getByText("Topic covered · Water and resources")).toBeVisible();
+  await expect(page.getByRole("region", { name: "Original paper" }).getByRole("status")).toHaveText("Page 2 / 2");
 });

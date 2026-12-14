@@ -267,6 +267,44 @@ def test_missed_mcq_review_requires_submission_and_uses_stored_key(
 
 
 @pytest.mark.integration
+def test_topic_practice_preserves_the_original_question_and_key(
+    exam_context, postgres_engine: Engine,
+) -> None:
+    client, papers, _ = exam_context
+    with Session(postgres_engine) as db, db.begin():
+        original = db.scalar(select(Question).where(
+            Question.paper_id == papers["mcq"], Question.number == 2,
+        ))
+        assert original
+        topic = Topic(subject_id=original.subject_id, slug="mcq-water", name="Water", language="en")
+        db.add(topic)
+        db.flush()
+        original.topic_id = topic.id
+        original.source_pdf_page = 3
+        subject_id, topic_id, question_id = original.subject_id, topic.id, original.id
+
+    topics_path = f"/exam/topics?subject_id={subject_id}"
+    topics = client.get(topics_path + "&mode=mcq&year=2025&origin=past_paper").json()
+    assert next(item for item in topics if item["id"] == topic_id)["available_questions"] == 1
+    for filters in ("&mode=essay", "&mode=mcq&year=2024", "&mode=mcq&origin=generated", ""):
+        assert topic_id not in {item["id"] for item in client.get(topics_path + filters).json()}
+
+    exam = client.post("/sessions", json={
+        "mode": "mcq", "source": "topic", "subject_id": subject_id, "topic_id": topic_id,
+        "year": 2025, "question_source": "past_paper", "question_count": 1,
+    }).json()
+    question, = exam["questions"]
+    assert (question["id"], question["number"], question["position"]) == (question_id, 2, 1)
+    assert (question["source_year"], question["source_pdf_page"], question["topic_name"]) == (
+        2025, 3, "Water",
+    )
+    assert question["source_document_id"]
+    path = f"/sessions/{exam['id']}"
+    client.put(f"{path}/answers/{question_id}", json={"option_id": question["options"][0]["id"]})
+    assert client.post(f"{path}/submit").json()["earned_marks"] == "1.00"
+
+
+@pytest.mark.integration
 def test_evidence_feedback_is_saved_once_for_a_submitted_essay(exam_context) -> None:
     client, papers, _ = exam_context
     text = "ශ්‍රී ලංකාවේ වැසි ජලය බඳුනක රැස් කරයි."

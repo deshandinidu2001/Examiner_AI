@@ -1,18 +1,19 @@
 from collections.abc import Awaitable, Callable
 from datetime import UTC, datetime
-from typing import Annotated
+from typing import Annotated, Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Query
 from sqlalchemy import Engine, func, select
 from sqlalchemy.orm import Session
 
-from app.exam.engine import eligibility, lock_exam, start_exam
+from app.exam.engine import eligibility, lock_exam, question_bank_filters, start_exam
 from app.exam.worker import enqueue_expiry
 from app.models import Paper, Question, Topic, User
 from app.schemas.exam import (
     Advance,
     ExamResult,
     ExamView,
+    Mode,
     PaperOption,
     SaveAnswer,
     Setup,
@@ -80,17 +81,33 @@ def create_session(
 
 @router.get("/exam/topics")
 def available_topics(
-    engine: Store, user: Actor, subject_id: Annotated[int, Query(gt=0)]
+    engine: Store, user: Actor, subject_id: Annotated[int, Query(gt=0)],
+    mode: Mode | None = None,
+    year: Annotated[int | None, Query(ge=1900, le=2100)] = None,
+    origin: Literal["past_paper", "generated"] | None = None,
 ) -> list[TopicOption]:
     with Session(engine) as session:
-        rows = session.scalars(
-            select(Topic)
+        query = (
+            select(Topic.id, Topic.name, func.count(Question.id))
             .join_from(Topic, Question, Question.topic_id == Topic.id)
-            .where(Topic.subject_id == subject_id, eligibility("full"))
-            .distinct()
+            .where(
+                Topic.subject_id == subject_id, Question.subject_id == subject_id,
+                eligibility(mode or "full"), *question_bank_filters(year, origin),
+            )
+            .group_by(Topic.id, Topic.name)
             .order_by(Topic.name)
         )
-        return [TopicOption.model_validate(row) for row in rows]
+        if mode is None:
+            query = query.where(~Topic.slug.startswith("mcq-"))
+        if mode == "full":
+            query = query.having(
+                func.count().filter(Question.type == "mcq") > 0,
+                func.count().filter(Question.type != "mcq") > 0,
+            )
+        return [
+            TopicOption(id=topic_id, name=name, available_questions=count)
+            for topic_id, name, count in session.execute(query)
+        ]
 
 
 @router.get("/sessions/{session_id}")

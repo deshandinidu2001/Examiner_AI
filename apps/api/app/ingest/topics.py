@@ -169,6 +169,7 @@ def tag_questions(
 ) -> dict[int, list[tuple[int, int | None, float | None]]]:
     chapters = upsert_chapters(session)
     valid_topics = dict(session.execute(select(Topic.id, Topic.subject_id)).all())
+    mcq_topics = set(session.scalars(select(Topic.id).where(Topic.slug.startswith("mcq-"))))
     found = defaultdict(list)
     for question in session.scalars(select(Question).order_by(Question.id)):
         if question.id in overrides:
@@ -176,7 +177,9 @@ def tag_questions(
             if valid_topics.get(topic) != question.subject_id:
                 raise SourceParseError(f"Question {question.id} has an invalid topic override.")
             question.topic_id, question.topic_confidence = topic, 1.0
-        elif question.topic_id is None or question.topic_confidence is not None:
+        elif question.topic_id not in mcq_topics and (
+            question.topic_id is None or question.topic_confidence is not None
+        ):
             question.topic_id, question.topic_confidence = classify(
                 question.text, chapters.get(question.subject_id, []), model
             )

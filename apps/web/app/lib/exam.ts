@@ -12,10 +12,12 @@ export type Paper = {
   duration_minutes: number;
   available_questions: number;
 };
-export type Topic = { id: number; name: string };
+export type Topic = { id: number; name: string; available_questions?: number | null };
 export type QuizItem = {
   source_pdf_page?: number | null;
   source_document_id?: number | null;
+  source_year?: number | null;
+  topic_name?: string | null;
   id: number;
   number: number;
   part: string;

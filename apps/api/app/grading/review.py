@@ -36,20 +36,25 @@ class ScanContext(BaseModel):
     text: str | None = Field(max_length=1600)
 
 
+def paper_page_image(file: Path, checksum: str, pdf_page: int) -> bytes | None:
+    with file.open("rb") as stream:
+        if file_digest(stream, "sha256").hexdigest() != checksum:
+            return None
+    with pymupdf.open(file) as pdf:
+        if not 1 <= pdf_page <= len(pdf):
+            return None
+        page = pdf[pdf_page - 1]
+        zoom = min(3.0, 2200 / max(page.rect.width, page.rect.height))
+        image = page.get_pixmap(matrix=pymupdf.Matrix(zoom, zoom), colorspace=pymupdf.csGRAY)
+        return image.tobytes("jpeg", jpg_quality=82)
+
+
 def scanned_context(
     provider: Gateway, file: Path, checksum: str, pdf_page: int, number: int,
     accepted_positions: list[int],
 ) -> str:
-    with file.open("rb") as stream:
-        if file_digest(stream, "sha256").hexdigest() != checksum:
-            return ""
-    with pymupdf.open(file) as pdf:
-        if not 1 <= pdf_page <= len(pdf):
-            return ""
-        page = pdf[pdf_page - 1]
-        zoom = min(3.0, 2200 / max(page.rect.width, page.rect.height))
-        image = page.get_pixmap(matrix=pymupdf.Matrix(zoom, zoom), colorspace=pymupdf.csGRAY)
-        jpeg = image.tobytes("jpeg", jpg_quality=82)
+    if (jpeg := paper_page_image(file, checksum, pdf_page)) is None:
+        return ""
     result = provider.request(
         "Read the exact numbered question on this exam page. Transcribe the original wording, "
         "any shared context it refers to, and the supplied accepted choice positions if legible. "

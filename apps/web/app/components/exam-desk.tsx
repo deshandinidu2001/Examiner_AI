@@ -176,6 +176,7 @@ export function ExamDesk({ accountId, active, language, subjects, modelSelection
   const [busy, setBusy] = useState(false);
   const [status, setStatus] = useState<"saving" | "saved" | "error">();
   const [error, setError] = useState(false);
+  const [noMatches, setNoMatches] = useState(false);
   const [reading, setReading] = useState(false);
   const [ocrError, setOcrError] = useState(false);
   const pending = useRef<Record<number, string>>({});
@@ -289,16 +290,24 @@ export function ExamDesk({ accountId, active, language, subjects, modelSelection
 
   async function start(setup: object) {
     await run(async () => {
-      const record = await examRequest<ExamView>("/sessions", "POST", setup);
-      localStorage.setItem(storageKey, String(record.id));
-      setStatus(undefined);
-      await adopt(record);
+      setNoMatches(false);
+      try {
+        const record = await examRequest<ExamView>("/sessions", "POST", setup);
+        localStorage.setItem(storageKey, String(record.id));
+        setStatus(undefined);
+        await adopt(record);
+      } catch (failure) {
+        if (!(failure instanceof Error) ||
+          failure.message !== "The selected source has too few eligible questions.") throw failure;
+        setNoMatches(true);
+      }
     });
   }
 
   function reset() {
     localStorage.removeItem(storageKey);
     setResult(undefined);
+    setNoMatches(false);
     setSnapshot(undefined);
     setTexts({});
     pending.current = {};
@@ -314,6 +323,7 @@ export function ExamDesk({ accountId, active, language, subjects, modelSelection
       <PaperSetup language={language} subjects={subjects} papers={papers} modelSelection={modelSelection}
         copy={t} disabled={busy} onStart={start} onSource={onSource} />
       {error && <p className="error" role="alert">{t.loadError}</p>}
+      {noMatches && <p className="error" role="alert">{t.tooFewQuestions}</p>}
     </>
   );
 
@@ -410,7 +420,8 @@ export function ExamDesk({ accountId, active, language, subjects, modelSelection
       </section>}
       <section className="panel quiz-main">
         <div className="exam-session">
-          {exam.paper && <p className="exam-paper-title">{t.paper} · {exam.paper.year}</p>}
+          {(exam.paper || current.source_year) &&
+            <p className="exam-paper-title">{t.paper} · {current.source_year ?? exam.paper?.year}</p>}
           <button className="secondary" type="button" disabled={unavailable} onClick={reset}>{t.leave}</button>
           <div className="exam-timers">
             <TimerBox title={t.totalLeft} seconds={total} />
@@ -421,6 +432,10 @@ export function ExamDesk({ accountId, active, language, subjects, modelSelection
         <div className="quiz-heading"><h2>{t.goto} {current.position} / {exam.questions.length}</h2>
           <span>{Number(current.marks)} {t.points}</span>
         </div>
+        {paperSource && current.type === "mcq" && <p className="exam-origin muted">
+          {t.originalQuestion} {current.number}
+        </p>}
+        {current.topic_name && <p className="exam-origin muted">{t.coveredTopic} · {current.topic_name}</p>}
         {current.text && (!splitPractice || paperSource) && <p className="exam-question">{current.text}</p>}
         {current.type === "mcq" && paperSource && !current.text &&
           <p className="exam-question muted">{t.readChoices(current.number)}</p>}

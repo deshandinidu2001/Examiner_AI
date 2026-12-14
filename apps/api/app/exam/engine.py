@@ -74,10 +74,7 @@ def eligible_questions(session: Session, setup: Setup) -> tuple[list[Question], 
         query = query.where(Question.subject_id == setup.subject_id)
     if setup.source == "topic":
         query = query.where(Question.topic_id == setup.topic_id)
-    if setup.year:
-        query = query.where(exists().where(Paper.id == Question.paper_id, Paper.year == setup.year))
-    if setup.question_source:
-        query = query.where(Question.source == setup.question_source)
+    query = query.where(*question_bank_filters(setup.year, setup.question_source))
     if setup.generated_question_id:
         query = query.where(
             Question.id == setup.generated_question_id, Question.source == "generated"
@@ -109,6 +106,17 @@ def eligible_questions(session: Session, setup: Setup) -> tuple[list[Question], 
         raise HTTPException(422, "A full paper needs both MCQ and essay questions.")
     mcq_count = max(count - len(writing), min(len(choices), max(1, count - 1)))
     return [*choices[:mcq_count], *writing[: count - mcq_count]], minutes
+
+
+def question_bank_filters(
+    year: int | None, origin: str | None,
+) -> list[ColumnElement[bool]]:
+    filters = []
+    if year:
+        filters.append(exists().where(Paper.id == Question.paper_id, Paper.year == year))
+    if origin:
+        filters.append(Question.source == origin)
+    return filters
 
 
 def timer_settings(
@@ -239,9 +247,15 @@ class RunningExam:
         all_options = self.options()
         paper = self.transaction.get(Paper, self.record.paper_id) if self.record.paper_id else None
         paper_ids = {question.paper_id for _, question in self.rows if question.paper_id}
-        documents = dict(self.transaction.execute(
-            select(Paper.id, Paper.document_id).where(Paper.id.in_(paper_ids))
-        ).all()) if paper_ids else {}
+        sources = {
+            row.id: row for row in self.transaction.execute(
+                select(Paper.id, Paper.document_id, Paper.year).where(Paper.id.in_(paper_ids))
+            )
+        } if paper_ids else {}
+        topic_ids = {question.topic_id for _, question in self.rows if question.topic_id}
+        topics = dict(self.transaction.execute(
+            select(Topic.id, Topic.name).where(Topic.id.in_(topic_ids))
+        ).all()) if topic_ids else {}
         response = []
         for row, question in self.rows:
             show = (
@@ -253,6 +267,7 @@ class RunningExam:
                 if row.position == self.record.current_position and self.record.status == "active"
                 else 0
             )
+            origin = sources.get(question.paper_id) if show else None
             response.append(
                 ExamQuestion(
                     id=question.id,
@@ -263,7 +278,9 @@ class RunningExam:
                     source=question.source,
                     text=question.text if show else None,
                     source_pdf_page=question.source_pdf_page if show else None,
-                    source_document_id=documents.get(question.paper_id) if show else None,
+                    source_document_id=origin.document_id if origin else None,
+                    source_year=origin.year if origin else None,
+                    topic_name=topics.get(question.topic_id) if show else None,
                     marks=question.marks,
                     options=[
                         OptionInfo(id=item.id, label=item.label, text=item.text)

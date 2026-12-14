@@ -75,6 +75,8 @@ class ExamQuestion(BaseModel):
     text: str | None
     source_pdf_page: int | None = None
     source_document_id: int | None = None
+    source_year: int | None = None
+    topic_name: str | None = None
     marks: Decimal
     options: list[OptionInfo]
     selected_option_id: int | None
@@ -150,3 +152,4 @@ class TopicOption(BaseModel):
     model_config = ConfigDict(from_attributes=True)
     id: int
     name: str
+    available_questions: int | None = None

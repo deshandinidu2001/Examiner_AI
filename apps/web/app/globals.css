@@ -543,6 +543,7 @@ button:disabled { opacity: .65; cursor: default; }
 .exam-warning { color: var(--danger); margin: 10px 0; }
 .quiz-heading { justify-content: space-between; margin-top: 20px; }
 .quiz-heading h2 { margin: 0; }
+.exam-origin { margin-top: 6px; font-size: .86rem; }
 .exam-question { margin: 14px 0; line-height: 1.7; white-space: pre-wrap; }
 .quiz-options { display: grid; gap: 8px; }
 .quiz-option { display: grid; grid-template-columns: auto auto 1fr; gap: 10px; align-items: start; padding: 10px; border: 1px solid var(--border); border-radius: 7px; cursor: pointer; }

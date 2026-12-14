@@ -214,6 +214,17 @@ On submission, the UI requests `POST /sessions/{id}/grade` for essays. The resul
 
 ## Choose and generate practice questions
 
+Choose **Timed practice → Multiple choice → Topic practice** to practise original MCQs by subject. The topic list counts the eligible questions under the selected year and origin. The session opens each original PDF page and displays the printed question number alongside the session position. The stored marking key determines the score.
+
+The local topic pass assigned one primary topic to all 240 keyed MCQs in the six available papers, covering History 2023–2025 and Science 2021, 2024 and 2025. The subject catalog limits Gemini to named History and Science topics. It reads only the relevant past-paper page for each group of questions. Classification accuracy has yet to be measured against a human-labeled set. Questions with uncertain classifications can still be taken in their original paper.
+
+Run the report first to preview assignment coverage. With the configured Gemini key, use `--apply` to store topic tags. Add `--only-unassigned` after importing more papers to skip questions already grouped in the catalog. These commands preserve paper IDs, wording, and answer keys.
+
+```powershell
+.\.venv\Scripts\python.exe -X utf8 -m app.ingest.mcq_topics
+.\.venv\Scripts\python.exe -X utf8 -m app.ingest.mcq_topics --apply --only-unassigned
+```
+
 Use past papers by year, select a topic, enter a lecture phrase, or build mixed practice within a subject. Filter practice by question origin and, for past questions, by year. Only questions with eligible answer keys or rubrics appear in the builder.
 
 In essay practice, choose **Generate a textbook question** after selecting a subject and a practice source. `POST /practice/generate` checks that the model answer and rubric excerpts are present in the indexed source. A verified question is labelled generated and carries a textbook page link. The generated question is selected when you start practice.

@@ -22,6 +22,7 @@ export function PaperSetup({ language, subjects, papers, modelSelection, copy: t
   const [paper, setPaper] = useState<number>();
   const [topic, setTopic] = useState<number>();
   const [topics, setTopics] = useState<Topic[]>([]);
+  const [loadedTopics, setLoadedTopics] = useState("");
   const [timer, setTimer] = useState<"total_only" | "per_question">("total_only");
   const [rule, setRule] = useState<TimerRule>();
   const [count, setCount] = useState("");
@@ -39,27 +40,34 @@ export function PaperSetup({ language, subjects, papers, modelSelection, copy: t
     && item.type === (mode === "essay" ? "essay" : "mcq")
     && (mode !== "full" || pairedEssay(item)));
   const selected = matches.find((item) => item.id === paper) || matches[0];
-  const chosenTopic = topics.find((item) => item.id === topic);
+  const query = new URLSearchParams({ subject_id: String(subjectId ?? ""), mode });
+  const filteredYear = origin !== "generated" ? year : "";
+  if (filteredYear && Number(filteredYear) >= 1900 && Number(filteredYear) <= 2100) query.set("year", filteredYear);
+  if (origin) query.set("origin", origin);
+  const topicQuery = source === "topic" && subjectId ? query.toString() : "";
+  const visibleTopics = loadedTopics === topicQuery ? topics : [];
+  const chosenTopic = visibleTopics.find((item) => item.id === topic);
   const linked = mode === "full" && selected ? pairedEssay(selected) : undefined;
   const availableCount = source === "paper" && selected
     ? selected.available_questions + (linked?.available_questions ?? 0)
-    : source === "topic" || source === "lecture" ? 1 : 10;
-  const numberOfQuestions = Number(count) || availableCount;
+    : source === "topic" ? Math.min(chosenTopic?.available_questions ?? 0, 100)
+      : source === "lecture" ? 1 : 10;
+  const numberOfQuestions = Number(count) || (source === "topic" ? Math.min(availableCount, 10) : availableCount);
   const totalSeconds = Number(total) || (source === "paper" && selected ? (selected.duration_minutes + (linked?.duration_minutes ?? 0)) * 60 : numberOfQuestions * (mode === "mcq" ? 60 : 180));
   const expiry = rule || (mode === "mcq" ? "lock_and_advance" : "warn_only");
   const minimum = mode === "mcq" ? 15 : 120;
-  const perQuestion = Number(per) || Math.floor(totalSeconds / numberOfQuestions);
+  const perQuestion = Number(per) || Math.floor(totalSeconds / Math.max(numberOfQuestions, 1));
   const invalidTimer = timer === "per_question"
     && (perQuestion < minimum || perQuestion * numberOfQuestions > totalSeconds);
 
   useEffect(() => {
-    if (!subjectId || source !== "topic") return;
+    if (!topicQuery) return;
     let active = true;
-    examRequest<Topic[]>(`/exam/topics?subject_id=${subjectId}`)
-      .then((rows) => { if (active) setTopics(rows); })
-      .catch(() => { if (active) setTopics([]); });
+    examRequest<Topic[]>(`/exam/topics?${topicQuery}`)
+      .then((rows) => { if (active) { setTopics(rows); setLoadedTopics(topicQuery); } })
+      .catch(() => { if (active) { setTopics([]); setLoadedTopics(topicQuery); } });
     return () => { active = false; };
-  }, [source, subjectId]);
+  }, [topicQuery]);
 
   function start(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -70,7 +78,7 @@ export function PaperSetup({ language, subjects, papers, modelSelection, copy: t
       subject_id: subjectId,
       topic_id: source === "topic" ? chosenTopic?.id : null,
       lecture_topic: source === "lecture" ? lecture.trim() : null,
-      year: source !== "paper" && year ? Number(year) : null,
+      year: source !== "paper" && filteredYear ? Number(filteredYear) : null,
       question_source: source !== "paper" ? origin || null : null,
       generated_question_id: origin === "generated" ? generated?.question_id : undefined,
       question_count: count ? Number(count) : source === "paper" ? null : numberOfQuestions,
@@ -145,9 +153,13 @@ export function PaperSetup({ language, subjects, papers, modelSelection, copy: t
             </select>
           </label>}
           {source === "topic" && <label>{t.chooseTopic}
-            <select value={topic ?? ""} onChange={(event) => setTopic(Number(event.target.value))} required>
-              <option value="">{t.chooseTopic}</option>
-              {topics.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
+            <select value={chosenTopic?.id ?? ""} onChange={(event) => {
+              setTopic(Number(event.target.value)); setCount("");
+            }} required>
+              <option value="">{loadedTopics !== topicQuery ? t.loadingTopics : visibleTopics.length ? t.chooseTopic : t.noTopics}</option>
+              {visibleTopics.map((item) => <option key={item.id} value={item.id}>
+                {item.name} ({item.available_questions ?? 0})
+              </option>)}
             </select>
           </label>}
           {source === "lecture" && <label>{t.lectureHint}
@@ -156,18 +168,22 @@ export function PaperSetup({ language, subjects, papers, modelSelection, copy: t
           {source !== "paper" && <>
             <label>{t.origin}
               <select value={origin} onChange={(event) => {
-                setOrigin(event.target.value as typeof origin); setGenerated(undefined);
+                setOrigin(event.target.value as typeof origin); setCount(""); setGenerated(undefined);
               }}>
                 <option value="">{t.anyOrigin}</option><option value="past_paper">{t.paper}</option><option value="generated">{t.generated}</option>
               </select>
             </label>
             {origin !== "generated" && <label>{t.yearFilter}
-              <input type="number" min={1900} max={2100} value={year} onChange={(event) => setYear(event.target.value)} />
+              <input type="number" min={1900} max={2100} value={year} onChange={(event) => {
+                setYear(event.target.value); setCount("");
+              }} />
             </label>}
           </>}
           <label>{t.count}
-            <input type="number" min={mode === "full" ? 2 : 1} max={source === "paper" ? availableCount : 100}
-              value={count} onChange={(event) => setCount(event.target.value)} placeholder={String(availableCount)} />
+            <input type="number" min={mode === "full" ? 2 : 1}
+              max={source === "paper" || source === "topic" ? availableCount : 100}
+              disabled={source === "topic" && !chosenTopic} value={count}
+              onChange={(event) => setCount(event.target.value)} placeholder={String(numberOfQuestions)} />
           </label>
           <label>{t.total}
             <input type="number" min={mode === "mcq" ? 15 : 120} max={86400} value={total}
