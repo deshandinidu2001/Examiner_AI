@@ -84,14 +84,17 @@ class DemoModel:
                 "answer": item["text"],
                 "evidence": [{"chunk_id": item["chunk_id"], "quote": item["text"]}],
             })
-        if name == "ReviewMatch":
+        if name in {"ReviewMatch", "TopicMatch"}:
+            match = {"topic": "වැසි ජලය" if payload.get("language") == "si" else "Rainwater",
+                     "match": "answer"} if name == "TopicMatch" else {}
             for item in payload["passages"]:
                 for expected in payload["expected_answers"]:
                     if len(expected) >= 8 and expected in item["text"]:
                         return schema.model_validate({
+                            **match,
                             "evidence": {"chunk_id": item["chunk_id"], "quote": expected},
                         })
-            return schema.model_validate({"evidence": None})
+            return schema.model_validate({**match, "evidence": None})
         if name == "QuestionCheck":
             return schema.model_validate({"valid": True})
         if name == "QuestionDraft":

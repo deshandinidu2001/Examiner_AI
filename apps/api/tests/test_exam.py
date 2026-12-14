@@ -10,7 +10,8 @@ from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session
 
 from app.exam.engine import timer_settings
-from app.grading.essay import EssayGrader, Location
+from app.grading.essay import EssayGrader
+from app.grading.review import TextbookReview
 from app.main import app
 from app.models import Document, McqOption, Paper, Question, RubricPoint, Subject, Topic, User
 from app.routers.exam import scheduler, utc_now
@@ -236,21 +237,22 @@ def test_missed_mcq_review_requires_submission_and_uses_stored_key(
         def with_model(self, model):
             return self
 
-    def locate(service, subject, stem, accepted):
+    def locate(service, subject, stem, accepted, language):
         assert subject == "science"
         assert accepted == ["මුල් පිළිතුර 1"]
-        return Location(
-            document_id=20, book="Original textbook", chapter=None, section=None,
-            pdf_page=7, printed_page="5", quote="මුල් පිළිතුර 1",
+        assert language == "si"
+        return TextbookReview(
+            document_id=20, book="Original textbook", chapter="Water", section="Collection",
+            pdf_page=7, printed_page="5", quote="මුල් පිළිතුර 1", topic="වැසි ජලය", match="topic",
         )
 
     monkeypatch.setattr("app.routers.grading.study_service", Service)
-    monkeypatch.setattr("app.routers.grading.locate_answer", locate)
+    monkeypatch.setattr("app.routers.grading.locate_mcq_topic", locate)
     client, papers, _ = exam_context
     record = client.post("/sessions", json={"paper_id": papers["mcq"], "question_count": 1}).json()
     question = record["questions"][0]
     path = f"/sessions/{record['id']}"
-    review = f"{path}/review/{question['id']}?model=local"
+    review = f"{path}/review/{question['id']}?model=local&language=si"
     assert client.get(review).status_code == 409
     client.put(f"{path}/answers/{question['id']}", json={"option_id": question["options"][1]["id"]})
     assert client.post(f"{path}/submit").status_code == 200
@@ -259,6 +261,8 @@ def test_missed_mcq_review_requires_submission_and_uses_stored_key(
     assert response.json()["correct_options"] == [question["options"][0]]
     assert response.json()["paper"]["pdf_page"] == 1
     assert response.json()["location"]["pdf_page"] == 7
+    assert response.json()["location"]["section"] == "Collection"
+    assert response.json()["topic"] == "වැසි ජලය"
     assert client.get(f"{path}/review/99999").status_code == 404
 
 

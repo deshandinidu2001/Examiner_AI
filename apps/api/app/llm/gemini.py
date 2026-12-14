@@ -1,5 +1,6 @@
 import json
 import re
+from base64 import b64encode
 from http.client import HTTPException, HTTPSConnection
 from typing import Literal
 
@@ -44,6 +45,7 @@ class GeminiStructuredLLM:
 
     def request(
         self, system: str, text: str, schema: type[Response], *, max_output: int,
+        jpeg: bytes | None = None,
     ) -> Response | None:
         config = {
             "responseMimeType": "application/json",
@@ -55,9 +57,14 @@ class GeminiStructuredLLM:
             config["thinkingConfig"] = {"thinkingLevel": "MINIMAL" if flash_lite else "LOW"}
             if not flash_lite:
                 config["maxOutputTokens"] = max_output + 1024
+        parts = [{"text": text}]
+        if jpeg is not None:
+            parts.append({"inlineData": {
+                "mimeType": "image/jpeg", "data": b64encode(jpeg).decode("ascii"),
+            }})
         payload = {
             "systemInstruction": {"parts": [{"text": system}]},
-            "contents": [{"role": "user", "parts": [{"text": text}]}],
+            "contents": [{"role": "user", "parts": parts}],
             "generationConfig": config,
         }
         connection = HTTPSConnection("generativelanguage.googleapis.com", timeout=45)

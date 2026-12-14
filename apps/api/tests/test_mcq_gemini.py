@@ -44,7 +44,9 @@ def test_study_gemini_uses_the_selected_model_and_checks_structured_responses() 
             {"text": '{"allowed": true}'},
         ]}, "finishReason": "STOP"}
         reply.read.return_value = json.dumps({"candidates": [candidate]}).encode()
-        assert model.request("Check scope", "ජලය", ScopeCheck, max_output=45) == ScopeCheck(
+        assert model.request(
+            "Check scope", "ජලය", ScopeCheck, max_output=45, jpeg=b"image",
+        ) == ScopeCheck(
             allowed=True
         )
         _, path, payload, _ = transport.request.call_args.args
@@ -52,6 +54,9 @@ def test_study_gemini_uses_the_selected_model_and_checks_structured_responses() 
         config = json.loads(payload)["generationConfig"]
         assert config["responseJsonSchema"]["properties"]["allowed"]["type"] == "boolean"
         assert config["thinkingConfig"]["thinkingLevel"] == "LOW"
+        assert json.loads(payload)["contents"][0]["parts"][1]["inlineData"] == {
+            "mimeType": "image/jpeg", "data": "aW1hZ2U=",
+        }
         candidate["finishReason"] = "MAX_TOKENS"
         reply.read.return_value = json.dumps({"candidates": [candidate]}).encode()
         assert model.request("Check scope", "ජලය", ScopeCheck, max_output=45) is None

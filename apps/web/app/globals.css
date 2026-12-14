@@ -563,6 +563,10 @@ button:disabled { opacity: .65; cursor: default; }
 .exam-review-content { display: grid; gap: 7px; margin-top: 8px; max-width: 42ch; }
 .exam-review-content > button { justify-self: start; }
 .exam-textbook-link { margin-block: 6px; }
+.exam-source-details { display: grid; gap: 3px; margin-bottom: 8px; font-size: .88rem; }
+.exam-source-details div { display: flex; flex-wrap: wrap; gap: 2px 8px; }
+.exam-source-details dt { font-weight: 650; }
+.exam-source-details dd { margin: 0; overflow-wrap: anywhere; }
 .exam-textbook-link blockquote { margin-bottom: 6px; font-size: .9rem; }
 .exam-topics { margin: 14px 0; }
 .exam-topics h3 { font-weight: 700; }

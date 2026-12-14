@@ -41,7 +41,7 @@ function ReviewAnswer({ path, copy: t, onSource }: {
       return;
     }
     setOpen(true);
-    if (review && review !== "error") return;
+    if (typeof review === "object" && !review.lookup_failed) return;
     setReview("loading");
     try {
       setReview(await examRequest<McqReview>(path));
@@ -59,8 +59,11 @@ function ReviewAnswer({ path, copy: t, onSource }: {
       <ul>{review.correct_options.map((option) =>
         <li key={option.id}>{option.label}{option.text && ` · ${option.text}`}</li>,
       )}</ul>
-      {review.location ? <TextbookLink source={review.location} copy={t} onSource={onSource} />
-        : <p className="muted">{t.noTextbookMatch}</p>}
+      {review.topic && <p><strong>{t.coveredTopic}</strong> · {review.topic}</p>}
+      {review.location ? <>
+        {review.location.match === "topic" && <p className="muted">{t.relatedSection}</p>}
+        <TextbookLink source={review.location} copy={t} onSource={onSource} />
+      </> : <p className="muted">{review.lookup_failed ? t.lookupUnavailable : t.noTextbookMatch}</p>}
       {review.paper && <button className="secondary" type="button" onClick={() => {
         if (review.paper) onSource({ ...review.paper, book: t.originalPaper, kind: "paper" });
       }}>{t.originalPaper} · {t.page} {review.paper.pdf_page}</button>}
@@ -74,6 +77,10 @@ function TextbookLink({ source, copy: t, onSource }: {
   onSource: (source: TextbookReference) => void;
 }) {
   return <div className="exam-textbook-link">
+    {(source.chapter || source.section) && <dl className="exam-source-details">
+      {source.chapter && <div><dt>{t.chapter}</dt><dd>{source.chapter}</dd></div>}
+      {source.section && <div><dt>{t.section}</dt><dd>{source.section}</dd></div>}
+    </dl>}
     {source.quote && <blockquote>{source.quote}</blockquote>}
     <button className="secondary" type="button" onClick={() => onSource(source)}>
       {t.textbookMatch} · {source.book} ({t.page} {source.printed_page || source.pdf_page})
@@ -81,7 +88,7 @@ function TextbookLink({ source, copy: t, onSource }: {
   </div>;
 }
 
-function Results({ result, copy: t, busy, failed, grade, reset, onSource, model }: {
+function Results({ result, copy: t, busy, failed, grade, reset, onSource, language, model }: {
   result: ExamResult;
   copy: ExamCopy;
   busy: boolean;
@@ -89,8 +96,11 @@ function Results({ result, copy: t, busy, failed, grade, reset, onSource, model 
   grade: () => void;
   reset: () => void;
   onSource: (source: TextbookReference) => void;
+  language: Language;
   model?: string;
 }) {
+  const reviewParams = new URLSearchParams({ language });
+  if (model?.startsWith("gemini-")) reviewParams.set("model", model);
   const missed = result.questions.filter((question) =>
     question.question_id && (question.correct_option_id || question.correct_option_ids?.length)
     && Number(question.awarded) < Number(question.possible),
@@ -110,7 +120,7 @@ function Results({ result, copy: t, busy, failed, grade, reset, onSource, model 
               <td>{question.awarded === null ? "—" : Number(question.awarded)} / {Number(question.possible)}</td>
               <td>{timerLabel(question.time_spent)}</td>
               {showReview && <td>{missed.includes(question) && <ReviewAnswer
-                path={`/sessions/${result.session_id}/review/${question.question_id}${model ? `?model=${encodeURIComponent(model)}` : ""}`}
+                path={`/sessions/${result.session_id}/review/${question.question_id}?${reviewParams}`}
                 copy={t} onSource={onSource} />}</td>}
             </tr>
           ))}</tbody>
@@ -294,7 +304,8 @@ export function ExamDesk({ accountId, active, language, subjects, modelSelection
     pending.current = {};
   }
 
-  if (result) return <Results result={result} copy={t} busy={busy} failed={error} reset={reset} onSource={onSource} model={modelSelection.value}
+  if (result) return <Results result={result} copy={t} busy={busy} failed={error} reset={reset} onSource={onSource}
+    language={language} model={modelSelection.value}
     grade={() => { if (exam) void run(async () => {
       setResult(await examRequest<ExamResult>(`/sessions/${exam.id}/grade`, "POST"));
     }); }} />;

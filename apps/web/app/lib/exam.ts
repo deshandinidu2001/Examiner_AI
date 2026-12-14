@@ -72,13 +72,17 @@ export type TextbookReference = {
   pdf_page: number;
   printed_page?: string | null;
   quote?: string | null;
+  chapter?: string | null;
+  section?: string | null;
   kind?: "textbook" | "paper";
 };
 
 export type McqReview = {
   correct_options: QuizItem["options"];
-  location: TextbookReference | null;
+  location: (TextbookReference & { match: "answer" | "topic"; topic: string }) | null;
   paper: Pick<TextbookReference, "document_id" | "pdf_page"> | null;
+  topic?: string | null;
+  lookup_failed?: boolean;
 };
 
 export type GeneratedQuestion = TextbookReference & { question_id: number };

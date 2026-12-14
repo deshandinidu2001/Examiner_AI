@@ -1,4 +1,8 @@
+from hashlib import sha256
+from pathlib import Path
+
 import numpy as np
+import pymupdf
 import pytest
 from alembic import command
 from alembic.config import Config
@@ -6,7 +10,14 @@ from fastapi.testclient import TestClient
 from sqlalchemy import Engine, select
 from sqlalchemy.orm import Session
 
-from app.grading.review import ReviewMatch, locate_answer
+from app.grading.review import (
+    ReviewMatch,
+    ScanContext,
+    TopicMatch,
+    locate_answer,
+    locate_mcq_topic,
+    scanned_context,
+)
 from app.guardrails.policy import ClaimCheck, ScopeCheck, SearchTranslation, StudyPolicy
 from app.ingest.topics import chapter_slug
 from app.llm.gemini import GeminiSettings
@@ -104,6 +115,47 @@ def test_answer_review_only_links_a_verified_quote() -> None:
     assert result and result.pdf_page == 7 and result.quote == SOURCE.text
     model.quote = "A made-up quotation."
     assert locate_answer(service, "science", "වැසි ජලය?", ["එකතු කළ හැකිය"]) is None
+
+
+def test_mcq_review_returns_chapter_and_section_for_a_verified_topic() -> None:
+    class Model:
+        def request(self, system, text, schema, *, max_output):
+            assert schema is TopicMatch
+            return schema(
+                topic="වැසි ජලය", match="answer",
+                evidence={"chunk_id": 3, "quote": self.quote},
+            )
+
+    model = Model()
+    model.quote = SOURCE.text
+    service = StudyService(SourceRetriever(SOURCE), model)
+    result = locate_mcq_topic(service, "science", "වැසි ජලය?", [], "si")
+    assert result and result.topic == "වැසි ජලය" and result.match == "topic"
+    assert (result.chapter, result.section, result.pdf_page) == ("Water", "Rain", 7)
+    model.quote = "The cited phrase is invented."
+    assert locate_mcq_topic(service, "science", "වැසි ජලය?", [], "si") is None
+
+
+def test_scan_context_uses_one_checked_page_and_rejects_the_wrong_number(tmp_path: Path) -> None:
+    class Model:
+        number = 6
+
+        def request(self, system, text, schema, *, max_output, jpeg):
+            assert schema is ScanContext
+            assert jpeg.startswith(b"\xff\xd8")
+            return schema(question_number=self.number, text="Original question wording.")
+
+    file = tmp_path / "original.pdf"
+    with pymupdf.open() as pdf:
+        pdf.new_page().insert_text((72, 72), "6. Original question wording.")
+        pdf.save(file)
+    checksum = sha256(file.read_bytes()).hexdigest()
+    model = Model()
+    assert scanned_context(model, file, checksum, 1, 6, [2]) == "Original question wording."
+    assert scanned_context(model, file, "0" * 64, 1, 6, [2]) == ""
+    assert scanned_context(model, file, checksum, 2, 6, [2]) == ""
+    model.number = 7
+    assert scanned_context(model, file, checksum, 1, 6, [2]) == ""
 
 
 def test_english_retry_uses_sinhala_and_keeps_subject_and_topic() -> None:

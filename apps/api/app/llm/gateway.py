@@ -86,11 +86,12 @@ class Gateway:
             raise LocalModelError("Model request rate exceeded.")
 
     def request(
-        self, system: str, text: str, schema: type[Response], *, max_output: int
+        self, system: str, text: str, schema: type[Response], *, max_output: int,
+        jpeg: bytes | None = None,
     ) -> Response | None:
         # Scope responses contain only an allow/deny flag. Prompts never enter Redis.
         key = None
-        if schema.__name__ == "ScopeCheck":
+        if jpeg is None and schema.__name__ == "ScopeCheck":
             body = json.dumps([
                 self.provider_name, self.primary.model, schema.model_json_schema(),
                 system, text, max_output,
@@ -108,7 +109,7 @@ class Gateway:
         for index, provider in enumerate(providers):
             self.allow_request()
             try:
-                result = self.call(provider, system, text, schema, max_output)
+                result = self.call(provider, system, text, schema, max_output, jpeg)
                 break
             except LocalModelError:
                 if index == len(providers) - 1:
@@ -122,12 +123,16 @@ class Gateway:
 
     def call(
         self, provider: LocalStructuredLLM | GeminiStructuredLLM, system: str, text: str,
-        schema: type[Response], max_output: int,
+        schema: type[Response], max_output: int, jpeg: bytes | None = None,
     ) -> Response | None:
         marker = token_usage.set(None)
         start = perf_counter()
         try:
             with timed(f"llm.{schema.__name__}"):
+                if jpeg is not None:
+                    if not isinstance(provider, GeminiStructuredLLM):
+                        raise LocalModelError("An image requires a Gemini model.")
+                    return provider.request(system, text, schema, max_output=max_output, jpeg=jpeg)
                 return provider.request(system, text, schema, max_output=max_output)
         finally:
             counts = token_usage.get()

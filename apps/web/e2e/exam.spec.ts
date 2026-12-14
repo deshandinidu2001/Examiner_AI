@@ -76,7 +76,10 @@ async function fixtureApi(page: Page, withSource = false) {
         location: {
           document_id: 12, book: "Water textbook", pdf_page: 2, printed_page: "7",
           quote: "A water tank holds rainwater.",
+          chapter: "Water in our environment", section: "Collecting rainwater",
+          topic: "Rainwater storage", match: "topic",
         },
+        topic: "Rainwater storage",
         paper: null,
       } });
     }
@@ -135,6 +138,10 @@ test("a student can set up, flag, and submit a timed MCQ", async ({ page }) => {
   await expect(page.getByText("1 / 2 marks")).toBeVisible();
   await page.getByRole("button", { name: "Review answer", exact: true }).click();
   await expect(page.getByText("A water tank holds rainwater.")).toBeVisible();
+  await expect(page.getByText("Topic covered · Rainwater storage")).toBeVisible();
+  await expect(page.getByText("Water in our environment", { exact: true })).toBeVisible();
+  await expect(page.getByText("Collecting rainwater", { exact: true })).toBeVisible();
+  await expect(page.getByText("Related textbook passage for this topic")).toBeVisible();
   await page.getByRole("button", { name: "Open textbook page · Water textbook (Page 7)" }).click();
   const viewer = page.getByRole("dialog", { name: "Water textbook" });
   await expect(viewer.getByRole("status")).toHaveText("Page 2 / 2");

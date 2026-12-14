@@ -206,7 +206,7 @@ The browser smoke uses original questions and a deterministic API fixture. Postg
 
 ## Grade essay answers
 
-Timed MCQ and essay papers open on the left with the answer controls on the right. On phones, the paper sits above the answers. After submission, **Review answer** shows the accepted MCQ choices and opens the matching textbook page when retrieval finds a supporting quotation. If the scan is the only source for the printed choices, the review can open the original paper page. Essay feedback shows missed rubric points and links to the available textbook locations.
+Timed MCQ and essay papers open on the left with the answer controls on the right. On phones, the paper sits above the answers. After submission, **Review answer** shows the accepted choices and the topic for a missed MCQ. A match shows the book, available chapter and section labels, and a checked quotation with a link to its PDF page. A related passage is labeled separately when it teaches the topic without directly supporting the key. The app uses configured Gemini models for this lookup. When the stored text is incomplete, Gemini can read an image of the original question page to guide the search. The marking scheme still determines the score. Essay feedback shows missed rubric points and links to the available textbook locations.
 
 Start the local Ollama model and install Tesseract with `sin` and `eng`. Upload a PNG or JPEG under 8 MB from the essay editor. Review the transcribed text and edit it before submission. The original image is handled for this request, and the editor saves the resulting text as the answer.
 
