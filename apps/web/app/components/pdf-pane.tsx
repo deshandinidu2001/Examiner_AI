@@ -31,11 +31,12 @@ const copy = {
   },
 };
 
-export function PdfPane({ citation, language, anchor, question }: {
+export function PdfPane({ citation, language, anchor, question, originalRequest = 0 }: {
   citation: TextbookReference;
   language: "en" | "si";
   anchor?: number;
   question?: { number: number; regions?: PaperRegion[] | null };
+  originalRequest?: number;
 }) {
   const [file, setFile] = useState<ArrayBuffer>();
   const [failed, setFailed] = useState(false);
@@ -44,15 +45,24 @@ export function PdfPane({ citation, language, anchor, question }: {
   const [pageSize, setPageSize] = useState<{ page: number; ratio: number }>();
   const [pageError, setPageError] = useState<number>();
   const [fitWidth, setFitWidth] = useState(false);
-  const [selection, setSelection] = useState({ anchor, source: citation.pdf_page, page: citation.pdf_page, full: false });
+  const [selection, setSelection] = useState({
+    anchor, source: citation.pdf_page, page: citation.pdf_page, full: false, originalRequest,
+  });
   const stage = useRef<HTMLDivElement>(null);
+  const originalPage = useRef<HTMLDivElement>(null);
   const t = copy[language];
   const changedSource = selection.anchor !== anchor || selection.source !== citation.pdf_page;
-  if (changedSource) setSelection({ anchor, source: citation.pdf_page, page: citation.pdf_page, full: false });
+  const openOriginal = selection.originalRequest !== originalRequest;
+  const full = !changedSource && (openOriginal || selection.full);
+  if (changedSource || openOriginal) {
+    setSelection({ anchor, source: citation.pdf_page, page: citation.pdf_page, full, originalRequest });
+  }
   const pages = pdf?.numPages ?? 0;
-  const page = Math.min(Math.max(changedSource ? citation.pdf_page : selection.page, 1), pages || 1);
-  const regions = (changedSource || !selection.full) && page === citation.pdf_page ? question?.regions ?? [] : [];
+  const page = Math.min(Math.max(changedSource || openOriginal ? citation.pdf_page : selection.page, 1), pages || 1);
+  const sourceRegions = page === citation.pdf_page ? question?.regions ?? [] : [];
+  const regions = full ? [] : sourceRegions;
   const focus = regions.length > 0;
+  const highlightTop = full && sourceRegions.length ? Math.min(...sourceRegions.map((item) => item.top)) : undefined;
   const widthFraction = focus ? Math.max(...regions.map((item) => item.right - item.left)) / 1000 : 1;
   const heightFraction = focus ? regions.reduce((sum, item) => sum + item.bottom - item.top, 0) / 1000 : 1;
   const availableHeight = Math.max(0, box.height - Math.max(0, regions.length - 1) * 10);
@@ -98,10 +108,18 @@ export function PdfPane({ citation, language, anchor, question }: {
 
   useEffect(() => {
     if (stage.current) stage.current.scrollTop = 0;
-  }, [page, anchor, focus]);
+  }, [page, anchor, focus, originalRequest]);
+
+  useEffect(() => {
+    const viewport = stage.current;
+    const frame = originalPage.current;
+    if (!viewport || !frame || highlightTop === undefined) return;
+    const pageTop = frame.getBoundingClientRect().top - viewport.getBoundingClientRect().top + viewport.scrollTop;
+    viewport.scrollTop = pageTop + pageHeight * highlightTop / 1000 - 16;
+  }, [page, anchor, focus, pageHeight, highlightTop, originalRequest]);
 
   function move(by: number) {
-    setSelection({ anchor, source: citation.pdf_page, page: page + by, full: true });
+    setSelection({ anchor, source: citation.pdf_page, page: page + by, full: true, originalRequest });
   }
 
   const pageContent = <Page pageNumber={page} width={pageWidth} suspense={false}
@@ -124,7 +142,7 @@ export function PdfPane({ citation, language, anchor, question }: {
       </div>
       <div className="page-navigation">
         {!!question?.regions?.length && <button className="secondary" type="button" onClick={() =>
-          setSelection({ anchor, source: citation.pdf_page, page: citation.pdf_page, full: Boolean(focus) })}>
+          setSelection({ anchor, source: citation.pdf_page, page: citation.pdf_page, full: focus, originalRequest })}>
           {focus ? t.fullPage : t.focus}
         </button>}
         <button className="secondary fit-width" type="button" aria-pressed={fitWidth}
@@ -145,6 +163,14 @@ export function PdfPane({ citation, language, anchor, question }: {
               {pageContent}
             </div>
           </div>)}
+        </div> : highlightTop !== undefined ? <div className="document-source-page" ref={originalPage}
+          style={{ width: pageWidth, height: pageHeight }}>
+          {pageContent}
+          {sourceRegions.map(({ left, top, right, bottom }) => <div aria-hidden="true" className="document-question-outline"
+            key={`${left}-${top}-${right}-${bottom}`} style={{
+              left: pageWidth * left / 1000, top: pageHeight * top / 1000,
+              width: pageWidth * (right - left) / 1000, height: pageHeight * (bottom - top) / 1000,
+            }} />)}
         </div> : pageContent)}
       </Document>}
     </div>

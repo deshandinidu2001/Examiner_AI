@@ -307,6 +307,7 @@ def test_topic_practice_preserves_the_original_question_and_key(
     )
     assert question["source_document_id"]
     assert question["source_regions"] == [{"left": 50, "top": 220, "right": 950, "bottom": 410}]
+    assert [option["position"] for option in question["options"]] == [1, 2, 3, 4]
     path = f"/sessions/{exam['id']}"
     client.put(f"{path}/answers/{question_id}", json={"option_id": question["options"][0]["id"]})
     assert client.post(f"{path}/submit").json()["earned_marks"] == "1.00"

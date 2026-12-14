@@ -67,11 +67,11 @@ async function fixtureApi(page: Page, withSource = false) {
         } : {}),
         marks: "1", selected_option_id: null, answer_text: null, flagged: false, locked: false,
         options: quiz ? [
-          { id: position * 10 + 1, label: "A", text: "A water tank" },
-          { id: position * 10 + 2, label: "B", text: "A sheet of paper" },
+          { id: position * 10 + 1, position: 1, label: "A", text: "A water tank" },
+          { id: position * 10 + 2, position: 2, label: "B", text: "A sheet of paper" },
           ...(withSource ? [
-            { id: position * 10 + 3, label: "C", text: "A plant" },
-            { id: position * 10 + 4, label: "D", text: "A pencil" },
+            { id: position * 10 + 3, position: 3, label: "C", text: "A plant" },
+            { id: position * 10 + 4, position: 4, label: "D", text: "A pencil" },
           ] : []),
         ].map((option) => withSource && position === 2 ? { ...option, text: "" } : option) : [],
         question_deadline_at: settings.timer_mode === "per_question" && position === 1
@@ -196,10 +196,16 @@ test("MCQ practice puts answers beside the original PDF and follows the selected
   await expect(crop).toHaveCount(0);
   await paper.getByRole("button", { name: "Next page" }).click();
   await expect(paper.getByRole("status")).toHaveText("Page 2 / 2");
+  await page.getByRole("button", { name: "read the original paper question" }).click();
+  await expect(paper.getByRole("status")).toHaveText("Page 1 / 2");
+  await expect(paper.locator(".document-question-outline")).toBeVisible();
+  await expect(paper).toBeFocused();
   await page.getByRole("button", { name: "Next question" }).click();
   await expect(paper.getByRole("status")).toHaveText("Page 1 / 2");
   await expect(crop).toBeVisible();
   await expect(page.getByRole("heading", { name: "Original question 2", exact: true })).toBeVisible();
+  await page.getByRole("radio", { name: "Answer 4", exact: true }).check();
+  await expect.poll(() => snapshot()?.questions[1].selected_option_id).toBe(24);
 
   await page.getByRole("button", { name: "Hide sidebar" }).click();
   expect((await paper.boundingBox())!.width).toBeGreaterThan(paperBox.width);

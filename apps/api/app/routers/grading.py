@@ -63,7 +63,8 @@ def review_mcq(
         options = exam.options().get(question_id, [])
         accepted = [option for option in options if option.id in item.correct_option_ids]
         review = McqReview(correct_options=[
-            OptionInfo(id=option.id, label=option.label, text=option.text) for option in accepted
+            OptionInfo(id=option.id, position=option.position, label=option.label, text=option.text)
+            for option in accepted
         ])
         stem = question.text
         number = question.number

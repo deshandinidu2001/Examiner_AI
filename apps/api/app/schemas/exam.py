@@ -71,6 +71,7 @@ class Advance(BaseModel):
 
 class OptionInfo(BaseModel):
     id: int
+    position: PositiveInt
     label: str
     text: str
 

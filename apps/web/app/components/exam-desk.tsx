@@ -179,6 +179,8 @@ export function ExamDesk({ accountId, active, language, subjects, modelSelection
   const [noMatches, setNoMatches] = useState(false);
   const [reading, setReading] = useState(false);
   const [ocrError, setOcrError] = useState(false);
+  const [originalRequest, setOriginalRequest] = useState(0);
+  const originalPaper = useRef<HTMLElement>(null);
   const pending = useRef<Record<number, string>>({});
   const mutating = useRef(false);
   const lastPoll = useRef(0);
@@ -347,6 +349,12 @@ export function ExamDesk({ accountId, active, language, subjects, modelSelection
   const paperMcq = Boolean(paperSource && current.type === "mcq");
   const paletteTitle = paperMcq ? t.questionList : t.count;
 
+  function readOriginal() {
+    setOriginalRequest((request) => request + 1);
+    originalPaper.current?.focus({ preventScroll: true });
+    originalPaper.current?.scrollIntoView({ block: "nearest" });
+  }
+
   function update(fields: object, optionId?: number) {
     if (mutating.current || !exam || !current) return;
     if (optionId !== undefined) setChoice({ questionId: current.id, optionId });
@@ -414,9 +422,11 @@ export function ExamDesk({ accountId, active, language, subjects, modelSelection
 
   return (
     <div className={splitPractice ? "quiz-layout quiz-with-paper" : "quiz-layout"}>
-      {paperSource && <section className="quiz-paper" aria-label={t.originalPaper}>
+      {paperSource && <section className="quiz-paper" aria-label={t.originalPaper}
+        ref={originalPaper} tabIndex={paperMcq ? -1 : undefined}>
         <PdfPane key={paperSource.document_id} citation={paperSource} language={language} anchor={current.id}
-          question={paperMcq ? { number: current.number, regions: current.source_regions } : undefined} />
+          question={paperMcq ? { number: current.number, regions: current.source_regions } : undefined}
+          originalRequest={originalRequest} />
         {paperMcq && current.text && <div className="sr-only">
           <p>{current.text}</p>
           <ol>{current.options.filter((item) => item.text).map((item) => <li key={item.id}>{item.text}</li>)}</ol>
@@ -437,20 +447,25 @@ export function ExamDesk({ accountId, active, language, subjects, modelSelection
           </div>
         </div>
         {isWarn && <p role="status" className="exam-warning">{t.elapsed}</p>}
-        <div className="quiz-heading"><h2>{paperMcq ? `${t.originalQuestion} ${current.number}`
+        <div className={paperMcq ? "quiz-heading quiz-original-heading" : "quiz-heading"}>
+          <h2>{paperMcq ? `${t.originalQuestion} ${current.number}`
           : `${t.goto} ${current.position} / ${exam.questions.length}`}</h2>
           {!paperMcq && <span>{Number(current.marks)} {t.points}</span>}
         </div>
         {!paperMcq && current.topic_name && <p className="exam-origin muted">{t.coveredTopic} · {current.topic_name}</p>}
         {!paperMcq && current.text && (!splitPractice || paperSource) && <p className="exam-question">{current.text}</p>}
+        {paperMcq && <p className="quiz-paper-help" id="original-question-help">
+          {t.paperHelp}{" "}<button type="button" onClick={readOriginal}>{t.readOriginal}</button>
+        </p>}
         {current.type === "mcq" ? (
-          <fieldset className="quiz-options" disabled={closed || current.locked || unavailable}>
+          <fieldset className="quiz-options" aria-describedby={paperMcq ? "original-question-help" : undefined}
+            disabled={closed || current.locked || unavailable}>
             <legend className="sr-only">{t.mcq}</legend>
             {current.options.map((item, index) => <label key={item.id} className="quiz-option">
               <input type="radio" name={`quiz-option-${current.id}`}
                 checked={(choice?.questionId === current.id ? choice.optionId : current.selected_option_id) === item.id}
                 onChange={() => update({ option_id: item.id }, item.id)} />
-              {paperMcq ? <span>{t.answerChoice} {index + 1}</span>
+              {paperMcq ? <span>{t.answerChoice} {item.position ?? index + 1}</span>
                 : item.text ? <><strong>{item.label}</strong><span>{item.text}</span></>
                   : <span>{t.option} {item.label}</span>}
             </label>)}

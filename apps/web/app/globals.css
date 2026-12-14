@@ -450,6 +450,8 @@ button:disabled { opacity: .65; cursor: default; }
 .document-regions { display: grid; justify-items: start; gap: 10px; }
 .document-region { position: relative; overflow: hidden; box-shadow: 0 1px 5px #251d3533; }
 .document-region-page { position: absolute; }
+.document-source-page { position: relative; }
+.document-question-outline { position: absolute; outline: 2px solid var(--accent); outline-offset: 2px; pointer-events: none; }
 .document-question { font-size: .9rem; white-space: nowrap; }
 .document-pagination { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 5px 10px; background: #fff; padding: 6px 9px; border-bottom: 1px solid var(--border); }
 .page-navigation { display: flex; align-items: center; gap: 8px; }
@@ -552,6 +554,10 @@ button:disabled { opacity: .65; cursor: default; }
 .exam-warning { color: var(--danger); margin: 10px 0; }
 .quiz-heading { justify-content: space-between; margin-top: 20px; }
 .quiz-heading h2 { margin: 0; }
+.quiz-original-heading { padding: 11px 14px; border-inline-start: 4px solid var(--accent); background: var(--accent-wash); border-radius: 6px; }
+.workspace-practice .quiz-original-heading h2 { font-size: clamp(1.5rem, 2.1vw, 2rem); line-height: 1.32; }
+.quiz-paper-help { margin: 8px 0 12px; color: var(--muted); font-size: .88rem; }
+.quiz-paper-help button { padding: 2px 0; color: var(--accent-ink); text-decoration: underline; text-underline-offset: 2px; font-weight: 650; }
 .exam-origin { margin-top: 6px; font-size: .86rem; }
 .exam-question { margin: 14px 0; line-height: 1.7; white-space: pre-wrap; }
 .quiz-options { display: grid; gap: 8px; }

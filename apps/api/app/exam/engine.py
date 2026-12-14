@@ -300,7 +300,9 @@ class RunningExam:
                     topic_name=topics.get(question.topic_id) if show else None,
                     marks=question.marks,
                     options=[
-                        OptionInfo(id=item.id, label=item.label, text=item.text)
+                        OptionInfo(
+                            id=item.id, position=item.position, label=item.label, text=item.text,
+                        )
                         for item in all_options.get(question.id, [])
                     ]
                     if show

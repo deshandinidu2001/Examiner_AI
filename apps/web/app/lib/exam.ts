@@ -33,7 +33,7 @@ export type QuizItem = {
   source: "past_paper" | "generated";
   text: string | null;
   marks: string;
-  options: { id: number; label: string; text: string }[];
+  options: { id: number; position?: number; label: string; text: string }[];
   selected_option_id: number | null;
   answer_text: string | null;
   flagged: boolean;

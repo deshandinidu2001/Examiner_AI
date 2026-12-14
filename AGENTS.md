@@ -172,6 +172,7 @@ Run from the repository root in PowerShell. The [Docker demo](README.md#run-the-
 | C2 | Past-paper MCQ topic groups, filtered question counts and original question references | done | 33 |
 | C3 | Subject-specific lecture MCQ topics and selectable past-paper years | done | 34 |
 | D5 | Focused original MCQ view with printed question numbers and numbered answers | done | 35 |
+| D6 | Legible printed question number and direct navigation to the original highlighted PDF question | done | 36 |
 
 ## Decisions
 
@@ -264,3 +265,4 @@ Run from the repository root in PowerShell. The [Docker demo](README.md#run-the-
 | 33 | feat(practice): group original past-paper MCQs by topic | 2026-12-14 | Applied Gemini-assisted topic tags to all 240 keyed History and Science questions in six practice papers. Filtered topic counts by year and origin and displayed the original question reference during practice. |
 | 34 | feat(practice): select past-paper years for lecture MCQs | 2026-12-14 | Added subject-specific lecture topic and year selection. Sessions include all keyed original MCQs from checked years without a manual origin or question count. |
 | 35 | feat(practice): focus past-paper MCQs on the original question | 2026-12-14 | Added PDF crop regions from the private local index, a full-page toggle, and numbered answer choices for sourced MCQs. |
+| 36 | fix(practice): clarify original MCQ questions and answer selection | 2026-12-14 | Made the printed question number more prominent, used stored choice positions, and added a reading link that outlines the original PDF question. Corrected the private transcription of the History 2023 question 7 table and choices against the scan. |
