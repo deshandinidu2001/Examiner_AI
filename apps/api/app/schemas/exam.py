@@ -1,6 +1,6 @@
 from datetime import datetime
 from decimal import Decimal
-from typing import Literal
+from typing import Annotated, Literal
 from unicodedata import normalize
 
 from pydantic import BaseModel, ConfigDict, Field, PositiveInt, field_validator, model_validator
@@ -8,6 +8,7 @@ from pydantic import BaseModel, ConfigDict, Field, PositiveInt, field_validator,
 Mode = Literal["mcq", "essay", "full"]
 Timer = Literal["total_only", "per_question"]
 Expiry = Literal["lock_and_advance", "warn_only"]
+ExamYear = Annotated[int, Field(ge=1900, le=2100)]
 
 
 class Setup(BaseModel):
@@ -17,7 +18,8 @@ class Setup(BaseModel):
     paper_id: PositiveInt | None = None
     subject_id: PositiveInt | None = None
     topic_id: PositiveInt | None = None
-    year: int | None = Field(default=None, ge=1900, le=2100)
+    year: ExamYear | None = None
+    years: set[ExamYear] | None = Field(default=None, min_length=1, max_length=201)
     question_source: Literal["past_paper", "generated"] | None = None
     generated_question_id: PositiveInt | None = None
     lecture_topic: str | None = Field(default=None, min_length=2, max_length=120)
@@ -35,7 +37,15 @@ class Setup(BaseModel):
             raise ValueError("Select a subject for practice.")
         if self.source == "topic" and not self.topic_id:
             raise ValueError("Select a topic.")
-        if self.source == "lecture" and (not self.lecture_topic or not self.lecture_topic.strip()):
+        if self.years is not None:
+            if self.source != "lecture" or self.mode != "mcq" or self.topic_id is None:
+                raise ValueError("Select a lecture topic for multiple-choice practice.")
+            if (
+                self.paper_id or self.year or self.lecture_topic or self.question_count
+                or self.question_source or self.generated_question_id
+            ):
+                raise ValueError("Lecture practice uses all past-paper MCQs in the selected years.")
+        elif self.source == "lecture" and not (self.lecture_topic or "").strip():
             raise ValueError("Enter a lecture topic.")
         if self.timer_mode == "total_only" and (self.per_question_seconds or self.on_expiry):
             raise ValueError("Per-question settings require the per-question timer.")
@@ -153,3 +163,14 @@ class TopicOption(BaseModel):
     id: int
     name: str
     available_questions: int | None = None
+
+
+class LectureYear(BaseModel):
+    year: int
+    available_questions: int
+
+
+class LectureTopic(BaseModel):
+    id: int
+    name: str
+    paper_years: list[LectureYear]

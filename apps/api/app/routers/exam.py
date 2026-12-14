@@ -13,6 +13,8 @@ from app.schemas.exam import (
     Advance,
     ExamResult,
     ExamView,
+    LectureTopic,
+    LectureYear,
     Mode,
     PaperOption,
     SaveAnswer,
@@ -108,6 +110,29 @@ def available_topics(
             TopicOption(id=topic_id, name=name, available_questions=count)
             for topic_id, name, count in session.execute(query)
         ]
+
+
+@router.get("/exam/lecture-topics")
+def lecture_topics(
+    engine: Store, user: Actor, subject_id: Annotated[int, Query(gt=0)],
+) -> list[LectureTopic]:
+    with Session(engine) as session:
+        rows = session.execute(
+            select(Topic.id, Topic.name, Paper.year, func.count(Question.id))
+            .select_from(Question).join(Topic).join(Paper)
+            .where(
+                Topic.subject_id == subject_id, Question.subject_id == subject_id,
+                Question.source == "past_paper", eligibility("mcq"),
+            )
+            .group_by(Topic.id, Topic.name, Paper.year)
+            .order_by(Topic.name, Topic.id, Paper.year.desc())
+        )
+        topics: dict[int, LectureTopic] = {}
+        for topic_id, name, year, count in rows:
+            if topic_id not in topics:
+                topics[topic_id] = LectureTopic(id=topic_id, name=name, paper_years=[])
+            topics[topic_id].paper_years.append(LectureYear(year=year, available_questions=count))
+        return list(topics.values())
 
 
 @router.get("/sessions/{session_id}")

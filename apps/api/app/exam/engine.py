@@ -72,8 +72,14 @@ def eligible_questions(session: Session, setup: Setup) -> tuple[list[Question], 
         minutes = sum(item.duration_minutes for item in papers)
     else:
         query = query.where(Question.subject_id == setup.subject_id)
-    if setup.source == "topic":
+    if setup.source == "topic" or setup.years:
         query = query.where(Question.topic_id == setup.topic_id)
+    if setup.years:
+        query = (
+            query.join(Paper)
+            .where(Question.source == "past_paper", Paper.year.in_(setup.years))
+            .order_by(Paper.year.desc(), Paper.id)
+        )
     query = query.where(*question_bank_filters(setup.year, setup.question_source))
     if setup.generated_question_id:
         query = query.where(
@@ -93,7 +99,7 @@ def eligible_questions(session: Session, setup: Setup) -> tuple[list[Question], 
     query = query.where(eligibility(setup.mode)).order_by(
         case((Question.type == "mcq", 0), else_=1), Question.number, Question.part, Question.id
     )
-    rows = list(session.scalars(query.limit(100)))
+    rows = list(session.scalars(query if setup.years else query.limit(100)))
     count = setup.question_count or len(rows)
     if count < 1 or count > len(rows):
         raise HTTPException(422, "The selected source has too few eligible questions.")

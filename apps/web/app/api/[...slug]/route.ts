@@ -3,7 +3,7 @@ import type { NextRequest } from "next/server";
 type Context = { params: Promise<{ slug: string[] }> };
 
 const routes = {
-  GET: /^\/(?:auth\/me|subjects|library|documents\/\d+\/pdf|admin\/(?:documents|uploads(?:\/jobs\/[0-9a-f-]{36})?)|progress|study\/(?:models|history\/[0-9a-f-]{36})|exam\/(?:papers|topics)|sessions\/\d+(?:\/result|\/review\/\d+)?)$/,
+  GET: /^\/(?:auth\/me|subjects|library|documents\/\d+\/pdf|admin\/(?:documents|uploads(?:\/jobs\/[0-9a-f-]{36})?)|progress|study\/(?:models|history\/[0-9a-f-]{36})|exam\/(?:papers|topics|lecture-topics)|sessions\/\d+(?:\/result|\/review\/\d+)?)$/,
   POST: /^\/(?:auth\/(?:register|login|refresh|logout)|admin\/(?:subjects|uploads(?:\/\d+\/process)?)|ask|agent\/chat|practice\/generate|sessions(?:\/\d+\/(?:advance|submit|grade|answers\/\d+\/handwriting))?)$/,
   PUT: /^\/sessions\/\d+\/answers\/\d+$/,
 };

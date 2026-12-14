@@ -501,6 +501,9 @@ button:disabled { opacity: .65; cursor: default; }
 .timer-choice { border: 1px solid var(--border); border-radius: 7px; padding: 8px 12px 12px; }
 .timer-choice legend { padding: 0 7px; font-weight: 650; }
 .timer-choice label { display: flex; align-items: center; gap: 6px; margin: 4px 0; }
+.paper-years { grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 18px; }
+.paper-years span { color: var(--muted); }
+.paper-years p { flex-basis: 100%; }
 .exam-summary { padding: 10px; background: #f2edf8; border-left: 3px solid var(--accent); }
 .generation-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; }
 .quiz-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(190px, 265px); gap: 18px; align-items: start; }

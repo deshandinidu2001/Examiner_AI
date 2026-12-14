@@ -216,6 +216,8 @@ On submission, the UI requests `POST /sessions/{id}/grade` for essays. The resul
 
 Choose **Timed practice → Multiple choice → Topic practice** to practise original MCQs by subject. The topic list counts the eligible questions under the selected year and origin. The session opens each original PDF page and displays the printed question number alongside the session position. The stored marking key determines the score.
 
+In **Timed practice → Multiple choice → Lecture topic**, choose a subject and one of its topics. All years with eligible questions for that topic are checked initially. Clear any years you want to skip. Practice includes every keyed past-paper MCQ for that topic in the checked years, grouped by paper from newest to oldest. The setup calculates the total from the selected questions. Essay lecture practice keeps its text search.
+
 The local topic pass assigned one primary topic to all 240 keyed MCQs in the six available papers, covering History 2023–2025 and Science 2021, 2024 and 2025. The subject catalog limits Gemini to named History and Science topics. It reads only the relevant past-paper page for each group of questions. Classification accuracy has yet to be measured against a human-labeled set. Questions with uncertain classifications can still be taken in their original paper.
 
 Run the report first to preview assignment coverage. With the configured Gemini key, use `--apply` to store topic tags. Add `--only-unassigned` after importing more papers to skip questions already grouped in the catalog. These commands preserve paper IDs, wording, and answer keys.

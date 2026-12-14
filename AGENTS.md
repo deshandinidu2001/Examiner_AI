@@ -170,6 +170,7 @@ Run from the repository root in PowerShell. The [Docker demo](README.md#run-the-
 | E2 | Missed MCQ review with textbook quotes and essay paper beside the editor | done | 31 |
 | E3 | Gemini topic, chapter and section for missed MCQs, including scan-only questions | done | 32 |
 | C2 | Past-paper MCQ topic groups, filtered question counts and original question references | done | 33 |
+| C3 | Subject-specific lecture MCQ topics and selectable past-paper years | done | 34 |
 
 ## Decisions
 
@@ -260,3 +261,4 @@ Run from the repository root in PowerShell. The [Docker demo](README.md#run-the-
 | 31 | feat(study): add Gemini selection and textbook-linked practice review | 2026-11-30 | Added configurable Gemini study and generated essay models, draft validation, missed MCQ review and the split essay workspace. |
 | 32 | feat(exam): show textbook topics and sections for missed MCQs | 2026-12-14 | Used Gemini to match missed questions to quoted textbook passages, including a scanned page fallback, and displayed the indexed chapter and section. |
 | 33 | feat(practice): group original past-paper MCQs by topic | 2026-12-14 | Applied Gemini-assisted topic tags to all 240 keyed History and Science questions in six practice papers. Filtered topic counts by year and origin and displayed the original question reference during practice. |
+| 34 | feat(practice): select past-paper years for lecture MCQs | 2026-12-14 | Added subject-specific lecture topic and year selection. Sessions include all keyed original MCQs from checked years without a manual origin or question count. |

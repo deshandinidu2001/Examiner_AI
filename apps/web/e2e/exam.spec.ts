@@ -4,6 +4,7 @@ import { sourcePdf } from "./fixtures/source-pdf";
 
 async function fixtureApi(page: Page, withSource = false) {
   const subject = { id: 2, slug: "science", name_en: "Science", name_si: "විද්‍යාව" };
+  const history = { id: 3, slug: "history", name_en: "History", name_si: "ඉතිහාසය" };
   const papers = [
     { id: 10, document_id: 11, year: 2025, type: "mcq", available_questions: 2 },
     { id: 20, document_id: 11, year: 2025, type: "essay", available_questions: 2 },
@@ -11,7 +12,7 @@ async function fixtureApi(page: Page, withSource = false) {
   let state: ExamView | undefined;
   await page.route("**/api/**", async (route) => {
     const request = route.request();
-    const path = new URL(request.url()).pathname;
+    const { pathname: path, searchParams } = new URL(request.url());
     const method = request.method();
     if (path === "/api/auth/refresh") {
       await route.fulfill({ json: {
@@ -21,12 +22,17 @@ async function fixtureApi(page: Page, withSource = false) {
       return;
     }
     if (path === "/api/subjects" || path === "/api/exam/papers") {
-      await route.fulfill({ json: path.endsWith("subjects") ? [subject] : papers });
+      await route.fulfill({ json: path.endsWith("subjects") ? [subject, history] : papers });
       return;
     }
     if (path === "/api/exam/topics") return route.fulfill({ json: [
       { id: 9, name: "Water and resources", available_questions: 2 },
     ] });
+    if (path === "/api/exam/lecture-topics") return route.fulfill({ json: searchParams.get("subject_id") === "3" ? [
+      { id: 12, name: "Ancient kingdoms", paper_years: [
+        { year: 2025, available_questions: 3 }, { year: 2024, available_questions: 2 },
+      ] },
+    ] : [{ id: 9, name: "Water and resources", paper_years: [{ year: 2025, available_questions: 2 }] }] });
     if (path === "/api/documents/11/pdf" || path === "/api/documents/12/pdf") {
       return route.fulfill({ contentType: "application/pdf", body: sourcePdf() });
     }
@@ -254,4 +260,34 @@ test("topic practice shows its count and navigates to the original numbered ques
   await expect(page.getByText("Past paper · 2025", { exact: true })).toBeVisible();
   await expect(page.getByText("Topic covered · Water and resources")).toBeVisible();
   await expect(page.getByRole("region", { name: "Original paper" }).getByRole("status")).toHaveText("Page 2 / 2");
+});
+
+test("lecture MCQs follow the subject and include only the checked past-paper years", async ({ page }) => {
+  await fixtureApi(page);
+  await page.goto("/");
+  await page.getByRole("button", { name: "Timed practice", exact: true }).click();
+  await page.getByLabel("Question source").selectOption("lecture");
+  const topics = page.getByRole("combobox", { name: "Select a lecture topic" });
+  await topics.selectOption({ label: "Water and resources" });
+  await page.getByRole("combobox", { name: "Subject", exact: true }).selectOption({ label: "History" });
+  await topics.selectOption({ label: "Ancient kingdoms" });
+  await expect(topics.getByRole("option", { name: "Water and resources" })).toHaveCount(0);
+  await expect(page.getByLabel("Question origin")).toHaveCount(0);
+  await expect(page.getByLabel("Number of questions")).toHaveCount(0);
+  const newer = page.getByRole("checkbox", { name: /^2025/ });
+  const older = page.getByRole("checkbox", { name: /^2024/ });
+  await expect(newer).toBeChecked();
+  await expect(older).toBeChecked();
+  await newer.uncheck();
+  await older.uncheck();
+  const start = page.getByRole("button", { name: "Start practice" });
+  await expect(start).toBeDisabled();
+  await older.check();
+  await expect(page.getByText(/^2 questions · 2:00/)).toBeVisible();
+  const request = page.waitForRequest("**/api/sessions");
+  await start.click();
+  const setup = (await request).postDataJSON();
+  expect(setup).toMatchObject({ mode: "mcq", source: "lecture", subject_id: 3, topic_id: 12, years: [2024] });
+  expect(setup.question_count).toBeUndefined();
+  expect(setup.question_source).toBeNull();
 });

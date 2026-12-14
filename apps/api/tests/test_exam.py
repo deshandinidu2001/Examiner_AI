@@ -305,6 +305,60 @@ def test_topic_practice_preserves_the_original_question_and_key(
 
 
 @pytest.mark.integration
+def test_lecture_mcqs_include_all_keyed_questions_from_checked_years(
+    exam_context, postgres_engine: Engine,
+) -> None:
+    client, papers, _ = exam_context
+    with Session(postgres_engine) as db, db.begin():
+        original = db.scalar(select(Question).where(Question.paper_id == papers["mcq"]))
+        assert original and original.topic_id
+        subject_id, topic_id = original.subject_id, original.topic_id
+        document = Document(
+            subject_id=subject_id, type="paper", path="synthetic 2024 exam", year=2024,
+            sha256="b" * 64,
+        )
+        db.add(document)
+        db.flush()
+        paper = Paper(
+            subject_id=subject_id, document_id=document.id, year=2024,
+            type="mcq", duration_minutes=10, total_marks=Decimal(2),
+        )
+        db.add(paper)
+        db.flush()
+        earlier = Question(
+            paper_id=paper.id, subject_id=subject_id, topic_id=topic_id, type="mcq",
+            number=7, marks=Decimal(1), source_pdf_page=2, language="si", text="ජලය",
+        )
+        db.add(earlier)
+        db.flush()
+        db.add_all([
+            McqOption(
+                question_id=earlier.id, position=i, label=str(i), text=str(i), is_correct=i == 2,
+            )
+            for i in (1, 2)
+        ])
+        earlier_id = earlier.id
+        document_id = document.id
+
+    response = client.get(f"/exam/lecture-topics?subject_id={subject_id}")
+    assert response.json() == [{"id": topic_id, "name": "ජලය", "paper_years": [
+        {"year": 2025, "available_questions": 3}, {"year": 2024, "available_questions": 1},
+    ]}]
+    setup = {"mode": "mcq", "source": "lecture", "subject_id": subject_id, "topic_id": topic_id}
+    combined = client.post("/sessions", json={**setup, "years": [2024, 2025]})
+    assert combined.status_code == 201
+    assert [question["source_year"] for question in combined.json()["questions"]] == [
+        2025, 2025, 2025, 2024,
+    ]
+    older = client.post("/sessions", json={**setup, "years": [2024]})
+    assert older.status_code == 201
+    question, = older.json()["questions"]
+    assert (question["id"], question["number"], question["source_pdf_page"]) == (earlier_id, 7, 2)
+    assert question["source_document_id"] == document_id
+    assert client.post("/sessions", json={**setup, "years": []}).status_code == 422
+
+
+@pytest.mark.integration
 def test_evidence_feedback_is_saved_once_for_a_submitted_essay(exam_context) -> None:
     client, papers, _ = exam_context
     text = "ශ්‍රී ලංකාවේ වැසි ජලය බඳුනක රැස් කරයි."
