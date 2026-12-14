@@ -1,5 +1,7 @@
+import sys
 from hashlib import sha256
 from pathlib import Path
+from types import SimpleNamespace
 
 import numpy as np
 import pymupdf
@@ -23,6 +25,7 @@ from app.ingest.topics import chapter_slug
 from app.llm.gemini import GeminiSettings
 from app.main import app
 from app.models import Document, Subject, TextbookChunk, Topic, User
+from app.retrieval.rerank import BgeReranker
 from app.retrieval.search import HybridRetriever, Passage, fuse, word_query
 from app.routers.study import study_service
 from app.schemas.study import AskRequest
@@ -192,6 +195,30 @@ def test_rrf_promotes_documents_seen_by_both_retrievers() -> None:
     assert [item.id for item in fuse([SOURCE, second], [second])] == [5, 3]
     assert word_query("සූර්ය බලය (OR #3)") == '"සූර්ය" OR "බලය" OR "or"'
     assert run_smoke() == {"en": 5, "si": 5}
+
+
+def test_auto_reranker_retries_on_cpu_after_cuda_memory_error(monkeypatch, tmp_path) -> None:
+    class OutOfMemoryError(RuntimeError):
+        pass
+
+    devices = []
+    cleared = []
+    cuda = SimpleNamespace(is_available=lambda: True, empty_cache=lambda: cleared.append(True))
+    monkeypatch.setitem(sys.modules, "torch", SimpleNamespace(
+        cuda=cuda, OutOfMemoryError=OutOfMemoryError,
+    ))
+    reranker = BgeReranker(tmp_path, "auto")
+
+    def score(question, passages):
+        devices.append(reranker.device)
+        if reranker.device == "cuda":
+            raise OutOfMemoryError()
+        return [0.9]
+
+    monkeypatch.setattr(reranker, "_score", score)
+    assert reranker.score("වැසි ජලය?", [SOURCE.text]) == [0.9]
+    assert reranker.score("වැසි ජලය?", [SOURCE.text]) == [0.9]
+    assert devices == ["cuda", "cpu", "cpu"] and cleared == [True]
 
 
 @pytest.mark.integration

@@ -33,40 +33,45 @@ function ReviewAnswer({ path, copy: t, onSource }: {
   copy: ExamCopy;
   onSource: (source: TextbookReference) => void;
 }) {
-  const [review, setReview] = useState<McqReview | "loading" | "error">();
+  const [review, setReview] = useState<McqReview>();
+  const [lookup, setLookup] = useState<"loading" | "done" | "error">();
   const [open, setOpen] = useState(false);
-  async function toggle() {
-    if (open && review !== "error") {
-      setOpen(false);
-      return;
-    }
-    setOpen(true);
-    if (typeof review === "object" && !review.lookup_failed) return;
-    setReview("loading");
+  async function load() {
+    if (lookup === "loading" || lookup === "done") return;
+    setLookup("loading");
     try {
-      setReview(await examRequest<McqReview>(path));
+      if (!review) setReview(await examRequest<McqReview>(`${path}&include_textbook=false`));
+      const full = await examRequest<McqReview>(path);
+      setReview(full);
+      setLookup(full.lookup_failed ? "error" : "done");
     } catch {
-      setReview("error");
+      setLookup("error");
     }
   }
   return <div className="exam-review">
-    <button className="secondary" type="button" aria-expanded={open} disabled={review === "loading"}
-      onClick={() => void toggle()}>{t.reviewAnswer}</button>
-    {open && review === "loading" && <p role="status" className="muted">{t.searchingTextbook}</p>}
-    {open && review === "error" && <p role="alert" className="error">{t.reviewError}</p>}
-    {open && typeof review === "object" && <div className="exam-review-content">
+    <button className="secondary" type="button" aria-expanded={open} onClick={() => {
+      setOpen(!open);
+      if (!open) void load();
+    }}>{t.reviewAnswer}</button>
+    {open && review && <div className="exam-review-content">
       <p><strong>{t.correctChoices}</strong></p>
       <ul>{review.correct_options.map((option) =>
-        <li key={option.id}>{option.label}{option.text && ` · ${option.text}`}</li>,
+        <li key={option.id}>{option.position ?? option.label}{option.text && ` · ${option.text}`}</li>,
       )}</ul>
       {review.topic && <p><strong>{t.coveredTopic}</strong> · {review.topic}</p>}
-      {review.location ? <>
-        {review.location.match === "topic" && <p className="muted">{t.relatedSection}</p>}
-        <TextbookLink source={review.location} copy={t} onSource={onSource} />
-      </> : <p className="muted">{review.lookup_failed ? t.lookupUnavailable : t.noTextbookMatch}</p>}
       {review.paper && <button className="secondary" type="button" onClick={() => {
         if (review.paper) onSource({ ...review.paper, book: t.originalPaper, kind: "paper" });
       }}>{t.originalPaper} · {t.page} {review.paper.pdf_page}</button>}
+      {review.location && <>
+        {review.location.match === "topic" && <p className="muted">{t.relatedSection}</p>}
+        <TextbookLink source={review.location} copy={t} onSource={onSource} />
+      </>}
+    </div>}
+    {open && lookup === "loading" && <p role="status" className="muted">{t.searchingTextbook}</p>}
+    {open && lookup === "done" && !review?.location && <p className="muted">{t.noTextbookMatch}</p>}
+    {open && lookup === "error" && <div>
+      <p role="alert" className="error">{review ? t.lookupUnavailable : t.reviewError}</p>
+      <button className="secondary" type="button" onClick={() => void load()}>{t.retryReview}</button>
     </div>}
   </div>;
 }

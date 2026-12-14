@@ -9,6 +9,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
 
+from app.core.telemetry import timed
 from app.exam.engine import lock_exam
 from app.grading.attempts import grade_attempt
 from app.grading.essay import EssayGrader, GradingUnavailable, Location
@@ -52,6 +53,7 @@ def has_choice_text(text: str) -> bool:
 def review_mcq(
     session_id: RecordId, question_id: RecordId, engine: Store, actor: Actor,
     model: ModelChoice | None = None, language: Literal["en", "si"] = "en",
+    include_textbook: bool = True,
 ) -> McqReview:
     with Session(engine) as db, db.begin():
         exam = lock_exam(db, session_id, actor.id)
@@ -80,7 +82,7 @@ def review_mcq(
             review.paper = PaperReference(
                 document_id=paper.document_id, pdf_page=question.source_pdf_page,
             )
-            if accepted and len(options) in (4, 5) and (
+            if include_textbook and accepted and len(options) in (4, 5) and (
                 not stem or not all(has_choice_text(option.text) for option in accepted)
             ):
                 document = db.get(Document, paper.document_id)
@@ -104,8 +106,11 @@ def review_mcq(
                     block = candidates[0].body
         positions = [option.position for option in accepted]
 
+    if not include_textbook:
+        return review
+
     try:
-        with llm_actor(actor.id):
+        with llm_actor(actor.id), timed("exam.review.textbook"):
             _, default = study_model_choices()
             selected = model or default
             parsed = parse_question(block, len(options)) if block and positions else None

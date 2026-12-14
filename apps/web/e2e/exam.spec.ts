@@ -2,7 +2,7 @@ import { expect, test, type Page } from "@playwright/test";
 import type { ExamMode, ExamView, QuizItem, TimerRule } from "../app/lib/exam";
 import { sourcePdf } from "./fixtures/source-pdf";
 
-async function fixtureApi(page: Page, withSource = false) {
+async function fixtureApi(page: Page, withSource = false, lookupReady?: Promise<void>) {
   const subject = { id: 2, slug: "science", name_en: "Science", name_si: "විද්‍යාව" };
   const history = { id: 3, slug: "history", name_en: "History", name_si: "ඉතිහාසය" };
   const papers = [
@@ -92,8 +92,13 @@ async function fixtureApi(page: Page, withSource = false) {
       return;
     }
     if (path === "/api/sessions/25/review/2") {
+      const correct_options = [{ id: 21, position: 1, label: "A", text: "A water tank" }];
+      if (searchParams.get("include_textbook") === "false") {
+        return route.fulfill({ json: { correct_options, paper: { document_id: 11, pdf_page: 1 } } });
+      }
+      await lookupReady;
       return route.fulfill({ json: {
-        correct_options: [{ id: 21, label: "A", text: "A water tank" }],
+        correct_options,
         location: {
           document_id: 12, book: "Water textbook", pdf_page: 2, printed_page: "7",
           quote: "A water tank holds rainwater.",
@@ -131,7 +136,8 @@ async function fixtureApi(page: Page, withSource = false) {
 }
 
 test("a student can set up, flag, and submit a timed MCQ", async ({ page }) => {
-  await fixtureApi(page);
+  const lookup = Promise.withResolvers<void>();
+  await fixtureApi(page, false, lookup.promise);
   await page.goto("/");
   await page.getByRole("button", { name: "Timed practice", exact: true }).click();
   await expect(page.getByRole("button", { name: "Admin", exact: true })).toHaveCount(0);
@@ -158,6 +164,14 @@ test("a student can set up, flag, and submit a timed MCQ", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Practice results" })).toBeVisible();
   await expect(page.getByText("1 / 2 marks")).toBeVisible();
   await page.getByRole("button", { name: "Review answer", exact: true }).click();
+  try {
+    await expect(page.getByText("1 · A water tank", { exact: true })).toBeVisible();
+    await expect(page.getByRole("button", { name: "Original paper · Page 1" })).toBeVisible();
+    await expect(page.getByText("Searching textbooks…")).toBeVisible();
+    await expect(page.getByText("A water tank holds rainwater.")).toHaveCount(0);
+  } finally {
+    lookup.resolve();
+  }
   await expect(page.getByText("A water tank holds rainwater.")).toBeVisible();
   await expect(page.getByText("Topic covered · Rainwater storage")).toBeVisible();
   await expect(page.getByText("Water in our environment", { exact: true })).toBeVisible();

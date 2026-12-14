@@ -7,6 +7,8 @@ sample counts, median and nearest-rank p95 in milliseconds. Set
 `EXAMINER_TRACE_CONSOLE=1` in the process environment to export OpenTelemetry spans.
 [OpenTelemetry instrumentation](https://opentelemetry.io/docs/languages/python/instrumentation/)
 
+Study Desk and textbook answer review share the same reranker. `STUDY_RERANKER_DEVICE=auto` uses CUDA when available and falls back to CPU if GPU memory runs out. `cpu` and `cuda` select a device explicitly. Compare `study.rerank` across requests after the first model load. The `exam.review.textbook` stage measures the optional textbook lookup. The marking key and original paper reference are available from the review endpoint with `include_textbook=false`.
+
 `llm_usage` records provider-supplied token counts, model, operation, latency and
 the authenticated account when available. Set both `LLM_INPUT_USD_PER_MILLION`
 and `LLM_OUTPUT_USD_PER_MILLION` to estimate the primary model cost. Unknown

@@ -1,3 +1,4 @@
+import logging
 from collections.abc import Sequence
 from pathlib import Path
 from threading import Lock
@@ -6,17 +7,35 @@ from app.ingest.bge_m3 import EmbeddingError
 
 MODEL_ID = "BAAI/bge-reranker-v2-m3"
 MODEL_REVISION = "953dc6f6f85a1b2dbfca4c34a2796e7dde08d41e"
+LOGGER = logging.getLogger("uvicorn.error")
 
 
 class BgeReranker:
-    def __init__(self, directory: Path, device: str = "cpu") -> None:
+    def __init__(self, directory: Path, device: str = "auto") -> None:
         self.directory = directory
         self.device = device
+        self.automatic = device == "auto"
         self._lock = Lock()
         self._loaded = None
 
     def score(self, question: str, passages: Sequence[str]) -> list[float]:
         with self._lock:
+            try:
+                import torch
+            except ImportError as exc:
+                raise EmbeddingError("Install PyTorch and the index extra for reranking.") from exc
+            if self.device == "auto":
+                self.device = "cuda" if torch.cuda.is_available() else "cpu"
+                LOGGER.info("Textbook reranker using %s.", self.device)
+            try:
+                return self._score(question, passages)
+            except torch.OutOfMemoryError as exc:
+                if not self.automatic or self.device != "cuda":
+                    raise EmbeddingError("The textbook reranker ran out of memory.") from exc
+            LOGGER.warning("The textbook reranker ran out of GPU memory. Switching to CPU.")
+            self._loaded = None
+            self.device = "cpu"
+            torch.cuda.empty_cache()
             return self._score(question, passages)
 
     def _score(self, question: str, passages: Sequence[str]) -> list[float]:
@@ -47,6 +66,8 @@ class BgeReranker:
                     .to(self.device)
                     .eval()
                 )
+            except torch.OutOfMemoryError:
+                raise
             except (OSError, RuntimeError, ValueError) as exc:
                 raise EmbeddingError("The local reranker could not be loaded.") from exc
             self._loaded = tokenizer, model

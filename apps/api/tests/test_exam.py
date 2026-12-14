@@ -231,6 +231,8 @@ def test_full_paper_uses_mcqs_before_essays(exam_context) -> None:
 def test_missed_mcq_review_requires_submission_and_uses_stored_key(
     exam_context, monkeypatch: pytest.MonkeyPatch,
 ) -> None:
+    lookups = []
+
     class Service:
         llm = object()
 
@@ -238,6 +240,7 @@ def test_missed_mcq_review_requires_submission_and_uses_stored_key(
             return self
 
     def locate(service, subject, stem, accepted, language):
+        lookups.append(subject)
         assert subject == "science"
         assert accepted == ["මුල් පිළිතුර 1"]
         assert language == "si"
@@ -256,6 +259,12 @@ def test_missed_mcq_review_requires_submission_and_uses_stored_key(
     assert client.get(review).status_code == 409
     client.put(f"{path}/answers/{question['id']}", json={"option_id": question["options"][1]["id"]})
     assert client.post(f"{path}/submit").status_code == 200
+    quick = client.get(review + "&include_textbook=false")
+    assert quick.status_code == 200
+    assert quick.json()["location"] is None
+    assert quick.json()["correct_options"] == [question["options"][0]]
+    assert quick.json()["paper"]["pdf_page"] == 1
+    assert not lookups
     response = client.get(review)
     assert response.status_code == 200
     assert response.json()["correct_options"] == [question["options"][0]]
@@ -263,6 +272,7 @@ def test_missed_mcq_review_requires_submission_and_uses_stored_key(
     assert response.json()["location"]["pdf_page"] == 7
     assert response.json()["location"]["section"] == "Collection"
     assert response.json()["topic"] == "වැසි ජලය"
+    assert lookups == ["science"]
     assert client.get(f"{path}/review/99999").status_code == 404
 
 

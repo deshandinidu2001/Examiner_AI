@@ -37,7 +37,7 @@ class StudySettings(BaseSettings):
     model_config = SettingsConfigDict(env_file=".env", extra="ignore", hide_input_in_errors=True)
     study_ollama_model: str = "qwen3:4b"
     study_embedding_device: Literal["auto", "cpu", "cuda"] = "auto"
-    study_reranker_device: Literal["cpu", "cuda"] = "cpu"
+    study_reranker_device: Literal["auto", "cpu", "cuda"] = "auto"
     study_minimum_relevance: float = Field(default=0.45, ge=0, le=1)
     study_models_dir: Path = Path("models")
 
