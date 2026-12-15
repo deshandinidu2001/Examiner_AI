@@ -1,9 +1,9 @@
-import { ArrowUpRight, Clock3, Play } from "lucide-react";
+import { Clock3, Play } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api, type Language, type Subject } from "../lib/api";
-import type { ExamMode, Paper } from "../lib/exam";
+import type { ExamMode } from "../lib/exam";
 import { examCopy } from "./exam-copy";
-import { SubjectSketch } from "./subject-sketch";
+import { Choice } from "./choice";
 
 const copy = {
   en: {
@@ -40,7 +40,7 @@ type HomeProps = {
   resume: (id: number) => Promise<void>;
 };
 
-function ResumePractice({ accountId, language, subjects, resume }: Pick<HomeProps,
+export function ResumePractice({ accountId, language, subjects, resume }: Pick<HomeProps,
   "accountId" | "language" | "subjects" | "resume">) {
   const [session, setSession] = useState<SessionSummary>();
   const [status, setStatus] = useState<"idle" | "opening" | "failed" | "unavailable">("idle");
@@ -77,6 +77,7 @@ function ResumePractice({ accountId, language, subjects, resume }: Pick<HomeProp
   </div>;
   if (!session) return null;
   const subject = subjects.find((item) => item.id === session.subject_id);
+  if (!subject) return null;
   const name = language === "si" ? subject?.name_si : subject?.name_en;
   return <>
     <button className="resume-practice" disabled={status === "opening"} onClick={async () => {
@@ -95,46 +96,21 @@ function ResumePractice({ accountId, language, subjects, resume }: Pick<HomeProp
   </>;
 }
 
-export function SubjectsHome({ title, language, subjects, catalogue, retry, openSubject,
-  accountId, resume }: HomeProps) {
-  const [years, setYears] = useState(new Map<number, number>());
-  const t = copy[language];
-  useEffect(() => {
-    const controller = new AbortController();
-    api("/exam/papers", { signal: controller.signal }).then(async (response) => {
-      if (!response.ok) return;
-      const papers: Paper[] = await response.json();
-      const latest = new Map<number, number>();
-      for (const paper of papers) {
-        if (paper.year > (latest.get(paper.subject_id) ?? 0)) latest.set(paper.subject_id, paper.year);
-      }
-      if (!controller.signal.aborted) setYears(latest);
-    }).catch(() => { /* Paper years are optional. The catalogue stays usable. */ });
-    return () => controller.abort();
-  }, []);
+const covers = new Map(Object.entries({ buddhism:0, history:1, science:2, mathematics:3, geography:4 }));
 
-  return <section className="subjects-home" aria-labelledby="subjects-title">
-    <h2 id="subjects-title">{title}</h2>
-    <ResumePractice accountId={accountId} language={language} subjects={subjects} resume={resume} />
+export function SubjectsHome({ language, subjects, catalogue, retry, openSubject }:
+  Omit<HomeProps, "accountId" | "resume" | "title">) {
+  const t = copy[language];
+  return <section className="choice-page" aria-labelledby="subjects-title">
+    <h2 className="page-title" id="subjects-title">{language === "si" ? "විෂයක් තෝරන්න" : "Choose a subject"}</h2>
     {catalogue === "loading" && <p role="status">{t.loading}</p>}
     {catalogue === "failed" && <div className="catalogue-message" role="alert">
       {t.failed}<button className="secondary" onClick={retry}>{t.retry}</button>
     </div>}
     {catalogue === "ready" && (subjects.length === 0 ? <p role="status">{t.empty}</p> :
-      <ul className="subject-shelf">
-        {subjects.map((subject) => {
-          const name = language === "si" ? subject.name_si : subject.name_en;
-          const year = years.get(subject.id);
-          return <li key={subject.id}>
-            <button className="subject-cover" onClick={() => openSubject(subject.slug)}>
-              <span className="subject-plate"><SubjectSketch slug={subject.slug} /></span>
-              <span className="subject-caption">
-                <span><strong>{name}</strong>{year && <small>{t.latest} · {year}</small>}</span>
-                <ArrowUpRight aria-hidden="true" size={22} />
-              </span>
-            </button>
-          </li>;
-        })}
-      </ul>)}
+      <div className="choices">
+        {subjects.map(subject => <Choice key={subject.id} art={covers.get(subject.slug) ?? 5}
+          label={language === "si" ? subject.name_si : subject.name_en} onClick={() => openSubject(subject.slug)} />)}
+      </div>)}
   </section>;
 }

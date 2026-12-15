@@ -2,7 +2,7 @@
 
 import { ChevronRight, Eye, EyeOff, LoaderCircle } from "lucide-react";
 import { AppHeader, Brand, LanguagePicker } from "./app-header";
-import { SubjectsHome } from "./subjects-home";
+import { ResumePractice, SubjectsHome } from "./subjects-home";
 import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
 import { activities, destination, subjectPath } from "../lib/navigation";
@@ -316,10 +316,11 @@ export function Workspace() {
               </nav>
             </section>}
             {section === "subjects" && <SubjectsHome
-              title={t.subjects} accountId={account.id} language={language}
+              language={language}
               subjects={subjects} catalogue={catalogue}
               retry={() => { setCatalogue("loading"); setReload((n) => n + 1); }}
-              openSubject={(slug) => navigate(subjectPath(slug))}
+              openSubject={(slug) => navigate(subjectPath(slug))} />}
+            {view === "papers" && subject && <ResumePractice accountId={account.id} language={language} subjects={[subject]}
               resume={async (id) => {
                 const desk = examDesk.current;
                 if (!desk) return;

@@ -37,7 +37,7 @@ test("a narrow Sinhala composer keeps the send button visible with a topic selec
     return route.fulfill({ json: [] });
   });
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "විෂයයන්" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "විෂයක් තෝරන්න" })).toBeVisible();
   await expect(page.getByRole("button", { name: "විද්‍යාව", exact: true })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   await page.getByRole("button", { name: "විද්‍යාව", exact: true }).click();

@@ -34,12 +34,14 @@ Step 0 used file names, sizes, and extensions. Classification below follows name
 
 ## Architecture
 
+- Subject cards use a local watercolor atlas and a fallback sketch. Resume is offered inside matching Paper Practice.
+
 - Login and registration share an illustrated bilingual form with password checks and internal return paths.
 
 - `AppHeader` shows the brand on Subjects and one contextual back action elsewhere. Subject activities return to the selected subject. The account disclosure contains the signed-in email, authorized Admin access and sign-out. The language picker remains available at all widths.
 
 - The web shell reads paths through `app/lib/navigation.ts`. The subject index lives at `/subjects/{slug}` with `study`, `papers`, `mcqs`, `progress` and `library` destinations. The running exam uses `/practice` with server-backed session restoration.
-- Subjects opens after sign-in at the root. The bilingual catalogue combines `/subjects` and optional latest years from `/exam/papers`. The authenticated `GET /exam/resume` checks ownership and deadlines before offering a session through the existing exam viewer.
+- Subjects opens after sign-in at the root. The bilingual catalogue reads `/subjects`. The authenticated `GET /exam/resume` checks ownership and deadlines before offering a session through the existing exam viewer.
 
 - Matched Part II sessions store a single validated Tiptap answer document separately from the parsed question bank. The session owns the booklet, paper references and review. [Part II guide](docs/answer-booklets.md)
 
@@ -200,7 +202,7 @@ This sequence supersedes the pending navigation plan. Commits 42 and 43 provide 
 | --- | --- | --- | --- |
 | 1 | Contextual navigation, account controls and shared styles | done | 44 |
 | 2 | Illustrated sign-in and registration | done | 45 |
-| 3 | Illustrated subjects-only landing page | planned | 46 |
+| 3 | Illustrated subjects-only landing page | done | 46 |
 | 4 | Five illustrated subject activities | planned | 47 |
 | 5 | Conversational Study Desk and references | planned | 48 |
 | 6 | Paper type, year, confirmation and resume | planned | 49 |
@@ -254,6 +256,7 @@ This sequence supersedes the pending navigation plan. Commits 42 and 43 provide 
 | 2026-12-15 | Resolve the requested path in place after authentication and allow only known views and catalogue subjects. | Browser history and direct links retain context without accepting a redirect URL. |
 | 2026-12-15 | Use one contextual back action and put account actions in a keyboard-accessible disclosure. | Keeps the page width available for studying, including on phones. |
 | 2026-12-15 | redesign login and registration experience | Login and registration share an illustrated bilingual form with password checks and internal return paths. |
+| 2026-12-15 | build illustrated subjects-only landing page | Subject cards use a local watercolor atlas and a fallback sketch. Resume is offered inside matching Paper Practice. |
 
 ## Known issues and limits
 
@@ -321,3 +324,4 @@ This sequence supersedes the pending navigation plan. Commits 42 and 43 provide 
 | 43 | feat(web): define subject-first routes and navigation | 2026-12-15 | Added subject and activity addresses, guarded access, browser navigation and sign-in return tests. |
 | 44 | refactor(web): replace dashboard shell with contextual navigation | 2026-12-15 | Removed the sidebar, introduced the bilingual header and account disclosure, and updated the navigation and exam browser tests. |
 | 45 | feat(auth): redesign login and registration experience | 2026-12-15 | Login and registration share an illustrated bilingual form with password checks and internal return paths. |
+| 46 | feat(web): build illustrated subjects-only landing page | 2026-12-15 | Subject cards use a local watercolor atlas and a fallback sketch. Resume is offered inside matching Paper Practice. |

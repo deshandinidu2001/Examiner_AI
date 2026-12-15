@@ -443,9 +443,9 @@ test("lecture MCQs follow the subject and include only the checked past-paper ye
 test("Subjects opens the filtered library and resumes an owned exam on a new device", async ({ page }) => {
   await fixtureApi(page);
   await page.goto("/");
-  await expect(page.getByRole("heading", { name: "Subjects" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Choose a subject" })).toBeVisible();
   await expect(page.getByRole("button", { name: "History", exact: true })).toBeVisible();
-  const science = page.getByRole("button", { name: "Science Latest paper · 2025" });
+  const science = page.getByRole("button", { name: "Science", exact:true });
   await science.focus();
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/subjects\/science$/);
@@ -468,6 +468,9 @@ test("Subjects opens the filtered library and resumes an owned exam on a new dev
     sessionStorage.clear();
   });
   await page.goto("/");
+  await expect(page.getByRole("button", { name: /Resume practice/ })).toHaveCount(0);
+  await science.click();
+  await activities.getByRole("button", { name: "Paper Practice" }).click();
   await page.getByRole("button", { name: /Resume practice/ }).click();
   await expect(page.getByRole("heading", { name: "Question 2 / 2" })).toBeVisible();
   await page.getByRole("button", { name: "Submit practice" }).click();
@@ -530,7 +533,7 @@ test("subject routes select paper or topic setup and reject unavailable destinat
   await expect(page.getByRole("heading", { name: "Study desk" })).toHaveCount(0);
   await page.goto("/admin");
   await expect(page).toHaveURL("/");
-  await expect(page.getByRole("heading", { name: "Subjects" })).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Choose a subject" })).toBeVisible();
 });
 test("registration checks matching passwords and restores the selected language", async ({page}) => {
   await fixtureApi(page);
@@ -552,5 +555,5 @@ test("registration checks matching passwords and restores the selected language"
   await page.locator("#confirm").fill("example password");
   await page.getByRole("button",{name:"සිංහල"}).click();
   await page.locator("button[type=submit]").click();
-  await expect(page.getByRole("heading",{name:"විෂයයන්"})).toBeVisible();
+  await expect(page.getByRole("heading",{name:"විෂයක් තෝරන්න"})).toBeVisible();
 });

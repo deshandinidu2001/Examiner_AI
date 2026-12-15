@@ -695,75 +695,27 @@ button:disabled { opacity: .65; cursor: default; }
   .brand-icon { width: 30px; height: 30px; }
 }
 
-.subjects-home {
-  width: min(100%, var(--reading-width));
-  margin: clamp(8px, 5vh, 68px) auto;
-  color: var(--ink);
+.choice-page { max-width:var(--reading-width); margin:clamp(14px,6vh,84px) auto; text-align:center; }
+.choice-page .page-title { margin-bottom:clamp(26px,6vh,60px); }
+.choices { display:flex; flex-wrap:wrap; justify-content:center; gap:clamp(16px,2vw,30px); }
+.choice { display:grid; gap:22px; flex:0 1 350px; padding:30px; border-radius:24px; border:1px solid #2024380c; }
+.sketch { display:block; width:min(72%,210px); aspect-ratio:1; margin:auto; background:url(/notebook.webp) no-repeat; background-size:400% 400%; mix-blend-mode:multiply; }
+.choice > span:last-child { display:flex; justify-content:space-between; align-items:center; text-align:left; gap:10px; font: 500 clamp(1.55rem,2.2vw,2rem)/1.2 var(--display); letter-spacing:-.035em; overflow-wrap:anywhere; }
+.choice > span:last-child:lang(si) { font:620 1.28rem/1.6 var(--sinhala); letter-spacing:normal; }
+.choice svg { flex:none; }
+.choice:hover { border-color:var(--accent); }
+@media(prefers-reduced-motion:no-preference) {
+  .choice { transition:transform .16s ease; }
+  .choice .sketch { animation:open-account .28s ease-out; transition:transform .18s ease; }
+  .choice:is(:hover,:focus-visible) { transform:translateY(-3px); }
+  .choice:is(:hover,:focus-visible) .sketch { transform:rotate(-3deg) scale(1.04); }
 }
-.subjects-home h2 {
-  font: 500 var(--title-size)/1.15 var(--display);
-  letter-spacing: -.045em;
-  margin-bottom: clamp(24px, 4vh, 44px);
-}
-.subject-shelf {
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(min(100%, 305px), 1fr));
-  gap: clamp(18px, 2.2vw, 32px);
-}
-.subject-shelf li:only-child { max-width: 540px; }
-.subject-cover {
-  --sky: #f0efe8;
-  width: 100%;
-  height: 100%;
-  display: flex;
-  flex-direction: column;
-  text-align: left;
-  border-radius: 16px;
-  border: 1px solid #dad9d3;
-  overflow: hidden;
-  background: #fffefa;
-}
-.subject-plate {
-  display: grid;
-  place-items: center;
-  width: 100%;
-  padding: 22px;
-  background-color: var(--sky);
-  color: var(--accent-ink);
-  background-image: radial-gradient(#40457821 .8px, transparent 1px);
-  background-size: 14px 14px;
-}
-.subject-shelf li:nth-child(even) .subject-cover { --sky: #ecedf7; }
-.subject-plate svg { width: min(84%, 354px); overflow: visible; }
-.subject-caption {
-  border-top: 1px solid #22244a14;
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  flex: 1;
-  width: 100%;
-  gap: 16px;
-  padding: clamp(18px, 2vw, 30px);
-  overflow-wrap: anywhere;
-}
-.subject-caption strong {
-  font: 500 clamp(1.65rem, 2.45vw, 2.2rem)/1.2 var(--display);
-  letter-spacing: -.025em;
-}
-.subjects-home h2:lang(si), .subject-caption strong:lang(si) {
-  font-family: "Noto Sans Sinhala Variable", sans-serif;
-  font-weight: 650;
-  font-size: 1.5rem;
-  line-height: 1.6;
-  letter-spacing: normal;
-}
-.subjects-home h2:lang(si) { font-size: clamp(2rem, 4vw, 3rem); }
-.subject-caption small { display: block; margin-top: 7px; color: var(--muted); font-size: .93rem; }
-.subject-caption svg { flex: none; color: var(--accent); }
-.subject-cover:is(:hover, :focus-visible) { border-color: var(--accent); }
-@media (prefers-reduced-motion: no-preference) {
-  .subject-plate svg { transition: transform .22s ease; }
-  .subject-cover:is(:hover, :focus-visible) .subject-plate svg { transform: translateY(-4px); }
+@media(max-width:1160px) { .choice { flex-basis:30%; padding:20px; } }
+@media(max-width:850px) { .choice { flex-basis:43%; } }
+@media(max-width:600px) {
+ .choice { flex-basis:100%; grid-template-columns:30% 1fr; gap:18px; padding:18px; }
+ .choice .sketch { width:100%; }
+ .choice > span:last-child { font-size:1.36rem; }
 }
 .resume-practice, .catalogue-message {
   display: flex;
@@ -796,10 +748,7 @@ button:disabled { opacity: .65; cursor: default; }
 }
 .resume-practice:hover strong { background: var(--accent-ink); }
 @media (max-width: 680px) {
-  .subjects-home { margin-top: 4px; }
   .resume-practice strong { width: 100%; }
-  .subject-plate { padding: 16px; }
-  .subject-plate svg { width: min(75%, 245px); }
 }
 
 .subject-index button {
