@@ -1,5 +1,6 @@
 import { expect, test, type Page } from "@playwright/test";
 import type { ExamMode, ExamView, QuizItem, TimerRule } from "../app/lib/exam";
+import { preview } from "./preview";
 import { sourcePdf } from "./fixtures/source-pdf";
 
 async function fixtureApi(page: Page, withSource = false, lookupReady?: Promise<void>) {
@@ -204,6 +205,8 @@ test("a student can set up, flag, and submit a timed MCQ", async ({ page }) => {
   await page.getByRole("button", { name: "Next question" }).click();
   await expect(page.getByRole("heading", { name: "Question 2 / 2" })).toBeVisible();
   await page.getByRole("button", { name: "Submit practice" }).click();
+  await expect(page.getByRole("dialog")).toContainText("Unanswered");
+  await page.getByRole("button",{name:"Confirm submission"}).click();
   await expect(page.getByRole("heading", { name: "Practice results" })).toBeVisible();
   await expect(page.locator(".result-header").getByRole("button", { name: "Start another exam" })).toBeVisible();
   await expect(page.getByText("1 / 2 marks")).toBeVisible();
@@ -236,6 +239,7 @@ test("MCQ practice puts answers beside the original PDF and follows the selected
   const canvas = paper.locator("canvas");
   const radio = page.getByRole("radio", { name: "Answer 1", exact: true });
   await expect(canvas).toBeVisible({ timeout: 15000 });
+  await preview(page,7);
   const crop = paper.locator(".document-region");
   await expect(crop).toBeVisible();
   expect((await crop.boundingBox())!.height).toBeLessThan((await canvas.boundingBox())!.height);
@@ -365,8 +369,10 @@ test("a Sinhala essay answer survives autosave and browser reload", async ({ pag
   await page.clock.install();
   const snapshot = await fixtureApi(page);
   await openPaper(page);
-  await startPaper(page,"Essay");
-  await page.getByRole("button", { name: "සිංහල", exact: true }).click();
+  await page.getByRole("button",{name:"Essay Paper"}).click();
+  await page.getByRole("button",{name:"සිංහල"}).click();
+  await page.getByRole("button",{name:/2025/}).click();
+  await page.getByRole("button",{name:"අරඹන්න"}).click();
   const draft = "ශ්‍රී ලංකාවේ වැසි ජලය බඳුනක රැස් කරයි.";
   await page.getByRole("textbox", { name: "ඔබේ රචනා පිළිතුර" }).fill(draft);
   await page.clock.fastForward(12500);
@@ -477,8 +483,10 @@ test("Subjects opens the filtered library and resumes an owned exam on a new dev
   await page.getByRole("button", { name: /Resume practice/ }).click();
   await expect(page.getByRole("heading", { name: "Question 2 / 2" })).toBeVisible();
   await page.getByRole("button", { name: "Submit practice" }).click();
+  await expect(page.getByRole("dialog")).toContainText("Unanswered");
+  await page.getByRole("button",{name:"Confirm submission"}).click();
   await expect(page.getByRole("heading", { name: "Practice results" })).toBeVisible();
-  await page.getByRole("button", { name: "Subjects", exact: true }).click();
+  await page.getByRole("button", { name: "Start another exam", exact: true }).click();
   await expect(science).toBeVisible();
   await expect(page.getByRole("button", { name: /Resume practice/ })).toHaveCount(0);
 });

@@ -1,5 +1,6 @@
 "use client";
 
+import { ChevronLeft, ChevronRight, ZoomIn, ZoomOut } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { Document, Page, pdfjs } from "react-pdf";
@@ -38,6 +39,7 @@ export function PdfPane({ citation, language, anchor, question, originalRequest 
   question?: { number: number; regions?: PaperRegion[] | null };
   originalRequest?: number;
 }) {
+  const [zoom, magnify] = useState(1);
   const [file, setFile] = useState<ArrayBuffer>();
   const [failed, setFailed] = useState(false);
   const [pdf, setPdf] = useState<PDFDocumentProxy>();
@@ -67,7 +69,7 @@ export function PdfPane({ citation, language, anchor, question, originalRequest 
   const heightFraction = focus ? regions.reduce((sum, item) => sum + item.bottom - item.top, 0) / 1000 : 1;
   const availableHeight = Math.max(0, box.height - Math.max(0, regions.length - 1) * 10);
   const pageWidth = pageSize?.page === page
-    ? Math.floor(Math.min(box.width / widthFraction,
+    ? Math.floor(zoom * Math.min(box.width / widthFraction,
       fitWidth ? Infinity : availableHeight * pageSize.ratio / heightFraction))
     : 0;
   const pageHeight = pageWidth / (pageSize?.ratio ?? 1);
@@ -133,13 +135,13 @@ export function PdfPane({ citation, language, anchor, question, originalRequest 
       <div className="page-navigation">
         {!focus && <button className="secondary page-step" type="button" disabled={page <= 1}
           aria-label={t.previous} title={t.previous} onClick={() => move(-1)}>
-          <span aria-hidden="true">‹</span>
+          <ChevronLeft size={16}/>
         </button>}
         {question && <strong className="document-question">{t.question} {question.number}</strong>}
         <span role="status">{t.page} {page} / {pages}</span>
         {!focus && <button className="secondary page-step" type="button" disabled={page >= pages}
           aria-label={t.next} title={t.next} onClick={() => move(1)}>
-          <span aria-hidden="true">›</span>
+          <ChevronRight size={16}/>
         </button>}
       </div>
       <div className="page-navigation">
@@ -147,8 +149,10 @@ export function PdfPane({ citation, language, anchor, question, originalRequest 
           setSelection({ anchor, source: citation.pdf_page, page: citation.pdf_page, full: focus, originalRequest })}>
           {focus ? t.fullPage : t.focus}
         </button>}
+        <button className="secondary" disabled={zoom<=.75} onClick={()=>magnify(zoom-.25)} aria-label={language==="si"?"කුඩා කරන්න":"Zoom out"}><ZoomOut size={16}/></button>
+        <button className="secondary" disabled={zoom>=2} onClick={()=>magnify(zoom+.25)} aria-label={language==="si"?"විශාල කරන්න":"Zoom in"}><ZoomIn size={16}/></button>
         <button className="secondary fit-width" type="button" aria-pressed={fitWidth}
-          onClick={() => setFitWidth(!fitWidth)}>{t.fitWidth}</button>
+          onClick={() => { magnify(1);setFitWidth(!fitWidth); }}>{t.fitWidth}</button>
       </div>
     </div>}
     <div ref={stage} className="document-stage" data-fit-width={fitWidth} data-question-focus={focus}>

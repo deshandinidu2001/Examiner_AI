@@ -34,6 +34,8 @@ Step 0 used file names, sizes, and extensions. Classification below follows name
 
 ## Architecture
 
+- Exams use a compact timer strip, four-option original paper view, zoom controls and unanswered count before submission.
+
 - Paper Practice derives selectable years, question totals and combined durations from matching paper documents. The server controls timing.
 
 - Study Desk uses scoped chat IDs and a responsive reference pane. Markdown rendering excludes embedded links and images.
@@ -212,7 +214,7 @@ This sequence supersedes the pending navigation plan. Commits 42 and 43 provide 
 | 4 | Five illustrated subject activities | done | 47 |
 | 5 | Conversational Study Desk and references | done | 48 |
 | 6 | Paper type, year, confirmation and resume | done | 49 |
-| 7 | Original paper MCQ workspace | planned | 50 |
+| 7 | Original paper MCQ workspace | done | 50 |
 | 8 | Essay booklet and full paper | planned | 51 |
 | 9 | Grade and textbook topic selection | planned | 52 |
 | 10 | Topic sources and past-paper years | planned | 53 |
@@ -266,6 +268,7 @@ This sequence supersedes the pending navigation plan. Commits 42 and 43 provide 
 | 2026-12-15 | create five-card subject experience | Five illustrated activities share one choice component and retain the subject path. |
 | 2026-12-15 | redesign conversational study desk | Study Desk uses scoped chat IDs and a responsive reference pane. Markdown rendering excludes embedded links and images. |
 | 2026-12-15 | replace timed setup with paper type and year selection | Paper Practice derives selectable years, question totals and combined durations from matching paper documents. The server controls timing. |
+| 2026-12-15 | redesign original paper MCQ workspace | Exams use a compact timer strip, four-option original paper view, zoom controls and unanswered count before submission. |
 
 ## Known issues and limits
 
@@ -337,3 +340,4 @@ This sequence supersedes the pending navigation plan. Commits 42 and 43 provide 
 | 47 | feat(web): create five-card subject experience | 2026-12-15 | Five illustrated activities share one choice component and retain the subject path. |
 | 48 | feat(study): redesign conversational study desk | 2026-12-15 | Study Desk uses scoped chat IDs and a responsive reference pane. Markdown rendering excludes embedded links and images. |
 | 49 | feat(practice): replace timed setup with paper type and year selection | 2026-12-15 | Paper Practice derives selectable years, question totals and combined durations from matching paper documents. The server controls timing. |
+| 50 | feat(exam): redesign original paper MCQ workspace | 2026-12-15 | Exams use a compact timer strip, four-option original paper view, zoom controls and unanswered count before submission. |

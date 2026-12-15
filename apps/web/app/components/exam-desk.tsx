@@ -1,6 +1,7 @@
 "use client";
 
 import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
+import { Flag, LockKeyhole } from "lucide-react";
 import dynamic from "next/dynamic";
 import { api, type Language, type Subject } from "../lib/api";
 import { examRequest, timerLabel, type ExamResult, type ExamView, type McqReview, type Paper, type QuizItem, type TextbookReference } from "../lib/exam";
@@ -207,6 +208,7 @@ export function ExamDesk({
   const [reading, setReading] = useState(false);
   const [ocrError, setOcrError] = useState(false);
   const [originalRequest, setOriginalRequest] = useState(0);
+  const confirmSubmit = useRef<HTMLDialogElement>(null);
   const originalPaper = useRef<HTMLElement>(null);
   const pending = useRef<Record<number, string>>({});
   const mutating = useRef(false);
@@ -500,18 +502,36 @@ export function ExamDesk({
     });
   }
 
+  const unanswered = exam.questions.filter(q=>!q.selected_option_id && !q.answer_text?.trim() && !texts[q.id]?.trim()).length;
   const palette = <div className="quiz-numbers">{exam.questions.map((item) => (
     <button key={item.id} type="button" aria-label={`${t.goto} ${item.position}`}
       title={item.source_year ? `${t.originalQuestion} ${item.number} · ${item.source_year}` : undefined}
       aria-current={item.position === current.position ? "step" : undefined}
       data-answered={Boolean(item.selected_option_id || item.answer_text)}
       data-flagged={item.flagged}
-      disabled={closed || unavailable || (forwardOnly && item.position !== current.position)}
-      onClick={() => move(item.position)}>{item.position}</button>
+      disabled={closed || unavailable || item.locked || (forwardOnly && item.position !== current.position)}
+      onClick={() => move(item.position)}>{item.locked ? <LockKeyhole size={14}/> : item.position}{item.flagged && <Flag size={11}/>}</button>
   ))}</div>;
 
   return (
     <div className={splitPractice ? "quiz-layout quiz-with-paper" : "quiz-layout"}>
+      <header className="exam-strip">
+        <button className="secondary" type="button" disabled={unavailable} onClick={()=>{
+          if(current.type==="mcq") reset();
+          else void run(async()=>{await saveDraft(exam.id,current); reset();});
+        }}>{t.leave}</button>
+        {(exam.paper || current.source_year) &&
+          <strong>{t.paper} · {current.source_year ?? exam.paper?.year}</strong>}
+        {exam.mode==="full" && <strong>{current.type==="mcq"?"I":"II"}</strong>}
+        <TimerBox title={t.totalLeft} seconds={total} />
+        {per !== null && <TimerBox title={t.questionLeft} seconds={per} />}
+        {!exam.booklet && <button className="primary" disabled={unavailable} onClick={()=>confirmSubmit.current?.showModal()}>{t.submit}</button>}
+      </header>
+      <dialog className="confirm" ref={confirmSubmit}>
+        <h3>{t.submit}?</h3><p>{language==="si"?"පිළිතුරු නොදුන් ප්‍රශ්න":"Unanswered"} · {unanswered}</p>
+        <button className="secondary" onClick={()=>confirmSubmit.current?.close()}>{language==="si"?"ආපසු":"Go back"}</button>
+        <button className="primary" disabled={unavailable} onClick={()=>{confirmSubmit.current?.close();submit()}}>{language==="si"?"තහවුරු කරන්න":"Confirm submission"}</button>
+      </dialog>
       {paperSource && <section className="quiz-paper" aria-label={t.originalPaper}
         ref={originalPaper} tabIndex={paperMcq ? -1 : undefined}>
         <PdfPane key={paperSource.document_id} citation={paperSource} language={language} anchor={current.id}
@@ -527,15 +547,6 @@ export function ExamDesk({
         <p className="exam-question">{current.text}</p>
       </section>}
       <section className="panel quiz-main">
-        <div className="exam-session">
-          {(exam.paper || current.source_year) &&
-            <p className="exam-paper-title">{t.paper} · {current.source_year ?? exam.paper?.year}</p>}
-          <button className="secondary" type="button" disabled={unavailable} onClick={reset}>{t.leave}</button>
-          <div className="exam-timers">
-            <TimerBox title={t.totalLeft} seconds={total} />
-            {per !== null && <TimerBox title={t.questionLeft} seconds={per} />}
-          </div>
-        </div>
         {isWarn && <p role="status" className="exam-warning">{t.elapsed}</p>}
         <div className={paperMcq ? "quiz-heading quiz-original-heading" : "quiz-heading"}>
           <h2>{paperMcq ? `${t.originalQuestion} ${current.number}`
@@ -595,10 +606,10 @@ export function ExamDesk({
             onClick={() => move(current.position + 1)}>{t.next}</button>}
           {exam.booklet ? <button className="primary" type="button" disabled={unavailable}
             onClick={() => move(exam.questions.length + 1)}>{bookletCopy[language].part} · {bookletCopy[language].title}</button>
-            : <button className="primary" type="button" disabled={unavailable} onClick={submit}>{t.submit}</button>}
+            : null}
         </div>
         {splitPractice && <section className="quiz-palette quiz-palette-inline" aria-label={paletteTitle}>
-          <h2>{paletteTitle}</h2>
+          <h2>{paletteTitle} · {exam.questions.length-unanswered}/{exam.questions.length}</h2>
           {palette}
         </section>}
       </section>

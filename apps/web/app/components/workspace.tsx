@@ -305,9 +305,9 @@ export function Workspace() {
         </main>
       ) : (
         <>
-          <AppHeader key={pathname} account={account} language={language} onChange={setLanguage}
+          {view !== "practice" && <AppHeader key={pathname} account={account} language={language} onChange={setLanguage}
             back={back} notice={demo ? t.demo : undefined} onAdmin={() => navigate("/admin")}
-            signOut={signOut} error={error} />
+            signOut={signOut} error={error} />}
           <main className={`workspace-main workspace-${section}`}>
             {route?.slug && !subject && catalogue === "ready" && <p role="alert">{t.missing}</p>}
             {section === "subject" && subject && <section className="choice-page features">
