@@ -8,7 +8,7 @@ export type Destination =
   | { view: "subject" | Activity; slug: string };
 
 export function destination(path: string): Destination | null {
-  if (path === "/" || path === "/subjects") return { view: "subjects" };
+  if (path === "/login" || path === "/register" || path === "/" || path === "/subjects") return { view: "subjects" };
   const global = globalViews.find((view) => path === "/" + view);
   if (global) return { view: global };
 

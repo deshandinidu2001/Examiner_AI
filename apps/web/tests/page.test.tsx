@@ -6,11 +6,11 @@ import { NextRequest } from "next/server";
 import Home from "../app/page";
 import { GET, POST } from "../app/api/[...slug]/route";
 
-test("the scaffold renders an NFC Sinhala conjunct with a language tag", () => {
+test("sign in renders local language and password controls", () => {
   const html = renderToStaticMarkup(<Home />);
-
   assert.match(html, /<h1[^>]*>Examiner AI<\/h1>/);
-  assert.match(html, /<p[^>]*lang="si"[^>]*>ශ්\u200dරී ලංකාවේ සිසුන් සඳහා විභාග පුහුණුව<\/p>/u);
+  assert.match(html, /lang="si"[^>]*>සිංහල/);
+  assert.match(html, /current-password/);
   assert.equal(html, html.normalize("NFC"));
 });
 

@@ -34,6 +34,8 @@ Step 0 used file names, sizes, and extensions. Classification below follows name
 
 ## Architecture
 
+- Login and registration share an illustrated bilingual form with password checks and internal return paths.
+
 - `AppHeader` shows the brand on Subjects and one contextual back action elsewhere. Subject activities return to the selected subject. The account disclosure contains the signed-in email, authorized Admin access and sign-out. The language picker remains available at all widths.
 
 - The web shell reads paths through `app/lib/navigation.ts`. The subject index lives at `/subjects/{slug}` with `study`, `papers`, `mcqs`, `progress` and `library` destinations. The running exam uses `/practice` with server-backed session restoration.
@@ -197,7 +199,7 @@ This sequence supersedes the pending navigation plan. Commits 42 and 43 provide 
 | Step | Feature | Status | Commit |
 | --- | --- | --- | --- |
 | 1 | Contextual navigation, account controls and shared styles | done | 44 |
-| 2 | Illustrated sign-in and registration | planned | 45 |
+| 2 | Illustrated sign-in and registration | done | 45 |
 | 3 | Illustrated subjects-only landing page | planned | 46 |
 | 4 | Five illustrated subject activities | planned | 47 |
 | 5 | Conversational Study Desk and references | planned | 48 |
@@ -251,6 +253,7 @@ This sequence supersedes the pending navigation plan. Commits 42 and 43 provide 
 | 2026-12-15 | Prefer the open session saved on this device, then the latest resumable session for the account. | Students can resume after switching browsers. The exam engine enforces per-question expiry. |
 | 2026-12-15 | Resolve the requested path in place after authentication and allow only known views and catalogue subjects. | Browser history and direct links retain context without accepting a redirect URL. |
 | 2026-12-15 | Use one contextual back action and put account actions in a keyboard-accessible disclosure. | Keeps the page width available for studying, including on phones. |
+| 2026-12-15 | redesign login and registration experience | Login and registration share an illustrated bilingual form with password checks and internal return paths. |
 
 ## Known issues and limits
 
@@ -317,3 +320,4 @@ This sequence supersedes the pending navigation plan. Commits 42 and 43 provide 
 | 42 | feat(web): add the subject-first home screen | 2026-12-15 | Added localized illustrated subject cards, a filtered Library entry, session resume and browser coverage for catalogue states. |
 | 43 | feat(web): define subject-first routes and navigation | 2026-12-15 | Added subject and activity addresses, guarded access, browser navigation and sign-in return tests. |
 | 44 | refactor(web): replace dashboard shell with contextual navigation | 2026-12-15 | Removed the sidebar, introduced the bilingual header and account disclosure, and updated the navigation and exam browser tests. |
+| 45 | feat(auth): redesign login and registration experience | 2026-12-15 | Login and registration share an illustrated bilingual form with password checks and internal return paths. |

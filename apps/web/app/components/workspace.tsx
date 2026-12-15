@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronRight } from "lucide-react";
+import { ChevronRight, Eye, EyeOff, LoaderCircle } from "lucide-react";
 import { AppHeader, Brand, LanguagePicker } from "./app-header";
 import { SubjectsHome } from "./subjects-home";
 import dynamic from "next/dynamic";
@@ -91,7 +91,11 @@ export function Workspace() {
   const [modelOptions, setModelOptions] = useState<StudyModels>();
   const [modelPreference, setModelPreference] = useState("");
   const [source, setSource] = useState<ViewerSource>();
-  const [create, setCreate] = useState(false);
+  const authRoute = pathname === "/login" || pathname === "/register";
+  const [registerHere, setCreate] = useState(false);
+  const create = authRoute ? pathname === "/register" : registerHere;
+  const [visible, reveal] = useState(false);
+  const [confirmed, revealConfirm] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const t = copy[language];
@@ -105,8 +109,8 @@ export function Workspace() {
   const librarySubject = subject ? String(subject.id) : "";
 
   useEffect(() => {
-    if (account && invalid) window.history.replaceState(null, "", "/");
-  }, [account, invalid]);
+    if (account && (invalid || authRoute)) window.history.replaceState(null, "", "/");
+  }, [account, invalid, authRoute]);
 
   useEffect(() => {
     function closeOverlays() {
@@ -163,11 +167,16 @@ export function Workspace() {
 
   async function signIn(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (busy) return;
     setBusy(true);
     setError("");
     const data = new FormData(event.currentTarget);
     try {
       const credentials = { email: data.get("email"), password: data.get("password") };
+      if (create && data.get("confirm") !== credentials.password) {
+        setError(language === "si" ? "මුරපද දෙක සමාන විය යුතුය." : "The passwords don’t match. Check both entries.");
+        return;
+      }
       const response = await fetch(create ? "/api/auth/register" : "/api/auth/login", {
         method: "POST",
         headers: { "Content-Type": "application/json" },
@@ -175,6 +184,8 @@ export function Workspace() {
       });
       if (response.ok) {
         const session = await response.json() as AccountSession;
+        reveal(false);
+        revealConfirm(false);
         storeSession(session);
         setAccount(session.account);
         setLanguage(session.account.preferred_language);
@@ -212,7 +223,7 @@ export function Workspace() {
   }
 
   function navigate(path: string) {
-    if (!account || !destination(path)) return;
+    if (!destination(path)) return;
     if (path !== window.location.pathname) window.history.pushState(null, "", path);
     window.scrollTo(0, 0);
     setSource(undefined);
@@ -245,36 +256,43 @@ export function Workspace() {
       <title>{title}</title>
       {!account ? (
         <main className="auth-layout">
-          <section className="study-cover">
-            <div className="cover-content">
-              <h2>{t.tagline}</h2>
-              <p lang="si">ශ්‍රී ලංකාවේ සිසුන් සඳහා විභාග පුහුණුව</p>
-              {demo && <p className="demo-notice">{t.demo}</p>}
-            </div>
-            <div className="cover-art" aria-hidden="true" />
+          <div className="auth-mast"><Brand /><LanguagePicker language={language} onChange={setLanguage} /></div>
+          <section className="island">
+            <div aria-hidden="true" />
+            <p>{t.tagline}</p>
+            {demo && <small>{t.demo}</small>}
           </section>
           <section className="auth-panel">
             <div className="auth-content">
-              <div className="auth-controls">
-                <Brand />
-                <LanguagePicker language={language} onChange={setLanguage} />
-              </div>
-              <h2>{create ? t.register : t.welcome}</h2>
-              <p className="muted">{create ? t.registerIntro : t.accessIntro}</p>
+              <h2 className="page-title">{create ? t.register : t.welcome}</h2>
               <form className="stack auth-form" onSubmit={signIn}>
                 <label>{t.email}<input name="email" type="email" autoComplete="email" required /></label>
-                <label>
-                  {t.password}
-                  <input name="password" type="password" minLength={create ? 10 : 1} maxLength={128}
-                    autoComplete={create ? "new-password" : "current-password"} required />
-                </label>
-                {create && <p className="muted">{t.passwordHint}</p>}
+                {(create ? ["password", "confirm"] : ["password"]).map((id) => {
+                  const first = id === "password";
+                  const show = first ? visible : confirmed;
+                  const label = first ? t.password : language === "si" ? "මුරපදය තහවුරු කරන්න" : "Confirm password";
+                  return <div className="secret" key={id}>
+                    <label htmlFor={id}>{label}</label>
+                    <div>
+                      <input id={id} name={id} type={show ? "text" : "password"} required
+                        minLength={create ? 10 : 1} maxLength={128} autoComplete={create ? "new-password" : "current-password"} />
+                      <button type="button" aria-pressed={show} aria-label={language === "si" ? label + " පෙන්වන්න" : "Show " + label.toLowerCase()}
+                        onClick={() => (first ? reveal : revealConfirm)(!show)}>
+                        {show ? <EyeOff size={19} /> : <Eye size={19} />}
+                      </button>
+                    </div>
+                    {create && first && <small>{t.passwordHint}</small>}
+                  </div>;
+                })}
+                {create && <small>{language === "si" ? "කැමති භාෂාව · සිංහල" : "Preferred language · English"}</small>}
                 {error && <p role="alert" className="error">{error}</p>}
-                <button type="submit" className="primary" disabled={busy}>{create ? t.register : t.login}</button>
+                <button type="submit" className="primary" disabled={busy} aria-busy={busy}>{busy && <LoaderCircle size={19} />}{create ? t.register : t.login}</button>
               </form>
               <div className="auth-switch">
                 <span>{create ? t.existingAccount : t.newAccount}</span>
-                <button type="button" onClick={() => { setError(""); setCreate(!create); }}>
+                <button type="button" disabled={busy} onClick={() => { setError(""); reveal(false); revealConfirm(false);
+                  if (pathname === "/" || authRoute) navigate(create ? "/login" : "/register");
+                  else setCreate(!create); }}>
                   {create ? t.login : t.register}
                 </button>
               </div>

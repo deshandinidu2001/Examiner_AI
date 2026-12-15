@@ -504,7 +504,7 @@ test("a direct subject link survives login and browser history in Sinhala", asyn
   await page.setViewportSize({ width: 360, height: 780 });
   await page.goto("/subjects/history/study?next=https://example.org");
   await page.getByLabel("Email address").fill("student@example.org");
-  await page.getByLabel("Password").fill("fixture password");
+  await page.getByLabel("Password", {exact:true}).fill("fixture password");
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByRole("combobox", { name: "විෂය", exact: true })).toHaveValue("history");
   await expect(page).toHaveTitle("ඉතිහාසය · අධ්‍යයන කවුළුව · Examiner AI");
@@ -531,4 +531,26 @@ test("subject routes select paper or topic setup and reject unavailable destinat
   await page.goto("/admin");
   await expect(page).toHaveURL("/");
   await expect(page.getByRole("heading", { name: "Subjects" })).toBeVisible();
+});
+test("registration checks matching passwords and restores the selected language", async ({page}) => {
+  await fixtureApi(page);
+  await page.route("**/api/auth/refresh", route => route.fulfill({status:401}));
+  await page.route("**/api/auth/register", route => {
+    expect(route.request().postDataJSON().preferred_language).toBe("si");
+    return route.fulfill({json:{access_token:"test", expires_in:800, account:{id:4, email:"demo@example.org", preferred_language:"si", role:"student"}}});
+  });
+  await page.goto("/login");
+  await page.getByRole("button",{name:"Create account"}).click();
+  await expect(page).toHaveURL("/register");
+  await page.getByLabel("Email address").fill("demo@example.org");
+  await page.locator("#password").fill("example password");
+  await page.getByRole("button",{name:"Show password"}).click();
+  await expect(page.locator("#password")).toHaveAttribute("type","text");
+  await page.locator("#confirm").fill("other password");
+  await page.locator("button[type=submit]").click();
+  await expect(page.locator("form").getByRole("alert")).toContainText("match");
+  await page.locator("#confirm").fill("example password");
+  await page.getByRole("button",{name:"සිංහල"}).click();
+  await page.locator("button[type=submit]").click();
+  await expect(page.getByRole("heading",{name:"විෂයයන්"})).toBeVisible();
 });

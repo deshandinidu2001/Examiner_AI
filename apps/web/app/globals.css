@@ -111,66 +111,27 @@ button:disabled { opacity: .65; cursor: default; }
   box-shadow: 0 1px 4px #2024381c;
 }
 
-.auth-layout {
-  display: grid;
-  grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
-  min-height: 100dvh;
+.auth-layout { position: relative; display: grid; grid-template-columns: 52% 48%; min-height: 100dvh; background: white; }
+.auth-mast { position: absolute; inset: 0 0 auto; padding: 24px var(--gutter); display: flex; align-items:center; justify-content:space-between; }
+.island, .auth-panel { display:grid; place-content:center; padding: 100px var(--gutter) 54px; }
+.island { text-align:center; background: #f4f2fb; gap: 28px; grid-template-columns: minmax(0,680px); }
+.island div { background: center / contain no-repeat url(/study-island.webp); aspect-ratio: 4/3; mix-blend-mode: multiply; }
+.island p { font: italic clamp(1.3rem,2vw,2rem)/1.5 var(--display); }
+.island p:lang(si) { font: 560 1.3rem/1.8 var(--sinhala); }
+.auth-panel { grid-template-columns: minmax(0,390px); }
+.page-title { font: 500 var(--title-size)/1.2 var(--display); letter-spacing: -.045em; text-wrap: balance; }
+.page-title:lang(si) { font: 630 clamp(1.6rem,3vw,2.45rem)/1.55 var(--sinhala); letter-spacing: normal; }
+.secret > div { position:relative; margin-top:6px; }
+.secret button { position:absolute; inset:0 0 0 auto; display:grid; place-items:center; width:46px; color:var(--muted); }
+.auth-form.stack input[name] { padding-right: 48px; min-height:50px; background:var(--paper); }
+.auth-form small { color: var(--muted); }
+.auth-form .primary { display:flex; align-items:center; justify-content:center; gap:10px; min-height:50px; }
+@media(prefers-reduced-motion:no-preference) {
+  [aria-busy=true] svg { animation: spin-wait 1s linear infinite; }
+  @keyframes spin-wait { to { transform: rotate(360deg); } }
+  .island div { animation: open-account .3s ease-out; }
 }
-
-.study-cover {
-  display: flex;
-  flex-direction: column;
-  position: relative;
-  isolation: isolate;
-  min-width: 0;
-  background: var(--plum);
-  color: #fff9f2;
-}
-
-.cover-content {
-  position: relative;
-  z-index: 1;
-  padding: clamp(28px, 5vw, 84px) clamp(28px, 5.6vw, 98px) 0;
-}
-
-.cover-content h2 {
-  max-width: 12ch;
-  font-size: clamp(2.65rem, 5.5vw, 6rem);
-  font-weight: 630;
-  letter-spacing: -.067em;
-  line-height: .98;
-  text-wrap: balance;
-}
-
-:lang(si) .cover-content h2 {
-  max-width: 16ch;
-  font-size: clamp(2.2rem, 4vw, 4.2rem);
-  letter-spacing: -.035em;
-  line-height: 1.25;
-}
-
-.cover-content > p {
-  max-width: 34ch;
-  margin-top: 22px;
-  color: #f1d9d9;
-  line-height: 1.7;
-}
-
-.cover-content .demo-notice { margin-top: 13px; color: var(--peach); }
-
-.cover-art {
-  flex: 1;
-  min-height: clamp(230px, 35vh, 560px);
-  margin-top: 18px;
-  background:
-    linear-gradient(to bottom, var(--plum), #24193616 45%, #24193608),
-    url("/study-cover.webp") 54% 59% / cover no-repeat,
-    #332344;
-}
-
-.auth-panel { display: grid; place-items: center; background: #fcfbf9; padding: 42px var(--gutter); }
-.auth-content { width: min(100%, 392px); }
-.auth-content h2, .study-heading h2, .workspace-practice .panel h2, .workspace-progress .panel h2 {
+.study-heading h2, .workspace-practice .panel h2, .workspace-progress .panel h2 {
   margin: 0 0 8px;
   color: var(--ink);
   font-size: clamp(1.8rem, 3.2vw, 3rem);
@@ -710,11 +671,11 @@ button:disabled { opacity: .65; cursor: default; }
   .auth-layout, .study-layout, .quiz-layout, .exam-fields, .progress-layout { grid-template-columns: minmax(0, 1fr); }
   .study-layout { min-height: auto; }
   .source-list { border-left: 0; border-top: 1px solid var(--border); }
-  .study-cover .cover-content { padding: 24px 22px 0; }
-  .cover-content h2 { max-width: 18ch; }
-  .cover-content > p { margin-top: 12px; }
-  .cover-art { min-height: 118px; margin-top: 6px; background-position: center 59%; }
-  .auth-panel { padding: 24px 21px 28px; }
+  .auth-layout { grid-template-rows:auto auto 1fr; }
+  .auth-mast { position: static; background:#f4f2fb; padding:10px var(--gutter); }
+  .island { padding:4px 0 16px; grid-template-columns:min(43vw,22vh); }
+  .island p { display:none; }
+  .auth-panel { align-content:start; padding:25px var(--gutter); }
   .auth-form { margin-top: 20px; }
   .study-main { height: auto; padding: 0 var(--gutter) 15px; }
   .study-heading { padding-block: 10px; }
