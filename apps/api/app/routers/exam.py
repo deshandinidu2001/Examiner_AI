@@ -7,8 +7,8 @@ from sqlalchemy import Engine, func, select
 from sqlalchemy.orm import Session
 
 from app.exam.booklet import matched_pair
-from app.exam.chapters import Contents, chapters
-from app.exam.engine import eligibility, lock_exam, question_bank_filters, start_exam
+from app.exam.chapters import Contents
+from app.exam.engine import chapter_bank, eligibility, lock_exam, question_bank_filters, start_exam
 from app.exam.worker import enqueue_expiry
 from app.models import ExamSession, Paper, Question, Topic, User
 from app.schemas.exam import (
@@ -46,7 +46,7 @@ Schedule = Annotated[Callable[[int, datetime], Awaitable[None]], Depends(schedul
 @router.get("/exam/chapters")
 def contents(subject_id: int, engine: Store, user: Actor) -> list[Contents]:
     with Session(engine) as session:
-        return chapters(session, subject_id)[0]
+        return chapter_bank(session, subject_id)[0]
 
 
 @router.get("/exam/papers")

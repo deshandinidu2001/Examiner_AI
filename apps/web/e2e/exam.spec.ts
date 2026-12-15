@@ -64,14 +64,14 @@ async function fixtureApi(page: Page, withSource = false, lookupReady?: Promise<
       const now = Date.now();
       const quiz = settings.mode === "mcq";
       const questions: QuizItem[] = [1, 2].map((position) => ({
-        id: position, number: settings.source === "topic" ? position + 13 : position,
+        id: position, number: settings.source === "lecture" ? position + 13 : position,
         part: "", position, type: quiz ? "mcq" : "essay", source: "past_paper",
         text: quiz ? withSource && position === 2 ? "" : "Which container holds rainwater?" : "වැසි ජලය රැස් කිරීම විස්තර කරන්න.",
         ...(withSource ? { source_document_id: 11, source_pdf_page: quiz ? 1 : 2 } : {}),
         ...(withSource && quiz ? { source_regions: [
           { left: 100, top: 100 * position, right: 900, bottom: 100 * position + 125 },
         ] } : {}),
-        ...(settings.source === "topic" ? {
+        ...(settings.source === "lecture" ? {
           source_document_id: 11, source_pdf_page: 2, source_year: 2025, topic_name: "Water and resources",
         } : {}),
         marks: "1", selected_option_id: null, answer_text: null, flagged: false, locked: false,
@@ -534,4 +534,24 @@ test("full paper pairs the source document and uses official time",async ({page}
   const request=page.waitForRequest("**/api/sessions");
   await page.getByRole("button",{name:"Start exam"}).click();
   expect((await request).postDataJSON()).toMatchObject({paper_id:10,mode:"full",timer_mode:"total_only"});
+});
+test("lecture MCQs include only checked years and preserve original numbers",async({page})=>{
+  await fixtureApi(page);
+  await page.goto("/subjects/history/mcqs/10");
+  await page.getByText("Ancient kingdoms").click();
+  await page.getByRole("button",{name:"Past Paper MCQs"}).click();
+  const start=page.getByRole("button",{name:"Start practice"});
+  await page.getByRole("button",{name:"Clear"}).click();
+  await expect(start).toBeDisabled();
+  await page.getByLabel(/^2024/).check();
+  await expect(page.getByText("2 questions · 2:00")).toBeVisible();
+  await preview(page,10);
+  const request=page.waitForRequest("**/api/sessions");
+  await start.click();
+  expect((await request).postDataJSON()).toEqual({mode:"mcq",source:"lecture",subject_id:3,chapter_id:12,years:[2024]});
+  await expect(page.getByText("Original question 14",{exact:true})).toBeVisible();
+  await expect(page.locator(".quiz-numbers button")).toHaveText(["1","2"]);
+  await page.locator(".quiz-numbers button").nth(1).click();
+  await expect(page.getByRole("heading",{name:"Original question 15"})).toBeVisible();
+  await expect(page.getByRole("radio",{name:"Answer 1",exact:true})).toBeVisible();
 });

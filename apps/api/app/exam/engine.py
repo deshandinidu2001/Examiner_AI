@@ -8,6 +8,7 @@ from sqlalchemy import ColumnElement, case, exists, func, or_, select
 from sqlalchemy.orm import Session
 
 from app.exam.booklet import prepare_booklet
+from app.exam.chapters import chapters, match_question
 from app.exam.paper_focus import question_focus
 from app.models import (
     Attempt,
@@ -38,6 +39,32 @@ from app.services.progress import record_topic
 
 TOTAL_GRACE = timedelta(seconds=5)
 QUESTION_GRACE = timedelta(seconds=2)
+
+
+def chapter_bank(session: Session, subject: int):
+    contents, candidates, chunks, mapped = chapters(session, subject)
+    index = {c.id: c for c in contents}
+    matches: dict[int, list[int]] = defaultdict(list)
+    seen = set()
+    rows = session.execute(
+        select(Question, Paper.year, Document.sha256)
+        .join(Paper, Paper.id == Question.paper_id)
+        .join(Document, Document.id == Paper.document_id)
+        .where(Question.subject_id == subject, Paper.subject_id == subject,
+               Question.source == "past_paper", eligibility("mcq"))
+        .order_by(Paper.year.desc(), Paper.id, Question.number)
+    )
+    for question, year, checksum in rows:
+        identity = (checksum, question.number, question.part)
+        if identity in seen:
+            continue
+        key = match_question(question, candidates, chunks, mapped)
+        if key is not None:
+            seen.add(identity)
+            matches[key].append(question.id)
+            counts = index[key].years
+            counts[year] = counts.get(year, 0) + 1
+    return contents, matches
 
 
 def eligibility(mode: Mode) -> ColumnElement[bool]:
@@ -75,7 +102,10 @@ def eligible_questions(session: Session, setup: Setup) -> tuple[list[Question], 
         minutes = sum(item.duration_minutes for item in papers)
     else:
         query = query.where(Question.subject_id == setup.subject_id)
-    if setup.source == "topic" or setup.years:
+    if setup.chapter_id and setup.subject_id:
+        _, bank = chapter_bank(session, setup.subject_id)
+        query = query.where(Question.id.in_(bank.get(setup.chapter_id, [])))
+    elif setup.source == "topic" or setup.years:
         query = query.where(Question.topic_id == setup.topic_id)
     if setup.years:
         query = (

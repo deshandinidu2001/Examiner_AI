@@ -846,3 +846,9 @@ button:disabled { opacity: .65; cursor: default; }
 .contents-page details {margin:0 0 12px 48px;color:var(--muted);font-size:.9rem}
 .contents-page summary {cursor:pointer}
 @media(max-width:560px){.choices.grades{grid-template-columns:1fr}}
+.year-picker{max-width:600px;margin:auto;display:grid;gap:10px}
+.year-picker :is(label,div){display:flex;gap:16px;align-items:center;flex-wrap:wrap;padding:16px}
+.year-picker label{background:white;border:1px solid var(--border);border-radius:16px;cursor:pointer}
+.year-picker label:has(:checked){background:var(--accent-wash);border-color:var(--accent)}
+.year-picker input{width:20px;height:20px;accent-color:var(--accent)}
+.year-picker div :first-child,.year-picker label strong{margin-right:auto}

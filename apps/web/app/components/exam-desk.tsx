@@ -385,7 +385,7 @@ export function ExamDesk({
       {(error || noMatches) && <p className="error" role="alert">{t.loadError}</p>}</>;
   }
   if (setupSubject) return <TopicBrowser key={setupSubject.id} subject={setupSubject}
-    language={language} pathname={pathname} go={go} />;
+    language={language} pathname={pathname} go={go} start={start} busy={busy} error={error||noMatches} />;
   if (!exam && !result) return active ? <section className="choice-page">
     {error && <p role="alert">{t.loadError}</p>}
     <button className="primary" onClick={()=>go("/")}>{language==="si"?"විෂයක් තෝරන්න":"Choose a subject"}</button>

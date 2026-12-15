@@ -34,6 +34,8 @@ Step 0 used file names, sizes, and extensions. Classification below follows name
 
 ## Architecture
 
+- Chapter counts and sessions share one question selection function that deduplicates source checksums and excludes uncertain text matches.
+
 - The grade picker resolves textbook contents by subject and current document checksum. Chapter names and sections come from indexed textbooks.
 
 - The booklet keeps optional numbered answers, counts words, previews scanned pages before insertion and supports zoomable map drawing with shapes and erasing.
@@ -221,7 +223,7 @@ This sequence supersedes the pending navigation plan. Commits 42 and 43 provide 
 | 7 | Original paper MCQ workspace | done | 50 |
 | 8 | Essay booklet and full paper | done | 51 |
 | 9 | Grade and textbook topic selection | done | 52 |
-| 10 | Topic sources and past-paper years | planned | 53 |
+| 10 | Topic sources and past-paper years | done | 53 |
 | 11 | Validated textbook-grounded model MCQs | planned | 54 |
 | 12 | Exam results and answer review | planned | 55 |
 | 13 | Subject analytics and paper comparisons | planned | 56 |
@@ -277,6 +279,8 @@ This sequence supersedes the pending navigation plan. Commits 42 and 43 provide 
 | 2026-12-16 | redesign essay booklet and full paper experience | The booklet keeps optional numbered answers, counts words, previews scanned pages before insertion and supports zoomable map drawing with shapes and erasing. |
 
 | 2026-12-16 | implement grade and textbook topic selection | The grade picker resolves textbook contents by subject and current document checksum. Chapter names and sections come from indexed textbooks. |
+
+| 2026-12-16 | implement topic source and past-paper year selection | Chapter counts and sessions share one question selection function that deduplicates source checksums and excludes uncertain text matches. |
 
 ## Known issues and limits
 
@@ -351,3 +355,4 @@ This sequence supersedes the pending navigation plan. Commits 42 and 43 provide 
 | 50 | feat(exam): redesign original paper MCQ workspace | 2026-12-15 | Exams use a compact timer strip, four-option original paper view, zoom controls and unanswered count before submission. |
 | 51 | feat(exam): redesign essay booklet and full paper experience | 2026-12-16 | The booklet keeps optional numbered answers, counts words, previews scanned pages before insertion and supports zoomable map drawing with shapes and erasing. |
 | 52 | feat(mcq): implement grade and textbook topic selection | 2026-12-16 | The grade picker resolves textbook contents by subject and current document checksum. Chapter names and sections come from indexed textbooks. |
+| 53 | feat(mcq): implement topic source and past-paper year selection | 2026-12-16 | Chapter counts and sessions share one question selection function that deduplicates source checksums and excludes uncertain text matches. |
