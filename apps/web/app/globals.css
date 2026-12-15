@@ -751,25 +751,11 @@ button:disabled { opacity: .65; cursor: default; }
   .resume-practice strong { width: 100%; }
 }
 
-.subject-index button {
-  display: flex;
-  align-items: center;
-  gap: 10px;
-  min-height: 44px;
-  text-align: left;
-  overflow-wrap: anywhere;
-  color: var(--accent-ink);
-  font-weight: 580;
+.features { margin-block:clamp(8px,2vh,32px); }
+.features .page-title { margin-bottom:clamp(20px,4vh,42px); }
+@media(min-width:601px) {
+ .features .choice { gap:16px; padding:20px 26px; }
+ .features .sketch { width:min(65%,18vh,158px); }
+ .features .choice > span:last-child { font-size:clamp(1.32rem,2vw,1.66rem); }
+ .features .choice > span:last-child:lang(si) { font-size:1.12rem; }
 }
-.subject-index svg { flex: none; }
-.subject-index { max-width: 700px; margin: 0 auto; }
-.subject-index h2 { font: 500 var(--title-size)/1.2 var(--display); letter-spacing: -.04em; overflow-wrap: anywhere; }
-.subject-index h2:lang(si) { font-family: var(--sinhala); font-weight: 650; line-height: 1.6; letter-spacing: normal; }
-.subject-index nav { margin-top: 24px; }
-.subject-index button {
-  width: 100%;
-  padding: 18px 8px;
-  justify-content: space-between;
-  border-bottom: 1px solid var(--border);
-}
-.subject-index button:hover { background: var(--accent-wash); }

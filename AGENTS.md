@@ -34,6 +34,8 @@ Step 0 used file names, sizes, and extensions. Classification below follows name
 
 ## Architecture
 
+- Five illustrated activities share one choice component and retain the subject path.
+
 - Subject cards use a local watercolor atlas and a fallback sketch. Resume is offered inside matching Paper Practice.
 
 - Login and registration share an illustrated bilingual form with password checks and internal return paths.
@@ -203,7 +205,7 @@ This sequence supersedes the pending navigation plan. Commits 42 and 43 provide 
 | 1 | Contextual navigation, account controls and shared styles | done | 44 |
 | 2 | Illustrated sign-in and registration | done | 45 |
 | 3 | Illustrated subjects-only landing page | done | 46 |
-| 4 | Five illustrated subject activities | planned | 47 |
+| 4 | Five illustrated subject activities | done | 47 |
 | 5 | Conversational Study Desk and references | planned | 48 |
 | 6 | Paper type, year, confirmation and resume | planned | 49 |
 | 7 | Original paper MCQ workspace | planned | 50 |
@@ -257,6 +259,7 @@ This sequence supersedes the pending navigation plan. Commits 42 and 43 provide 
 | 2026-12-15 | Use one contextual back action and put account actions in a keyboard-accessible disclosure. | Keeps the page width available for studying, including on phones. |
 | 2026-12-15 | redesign login and registration experience | Login and registration share an illustrated bilingual form with password checks and internal return paths. |
 | 2026-12-15 | build illustrated subjects-only landing page | Subject cards use a local watercolor atlas and a fallback sketch. Resume is offered inside matching Paper Practice. |
+| 2026-12-15 | create five-card subject experience | Five illustrated activities share one choice component and retain the subject path. |
 
 ## Known issues and limits
 
@@ -325,3 +328,4 @@ This sequence supersedes the pending navigation plan. Commits 42 and 43 provide 
 | 44 | refactor(web): replace dashboard shell with contextual navigation | 2026-12-15 | Removed the sidebar, introduced the bilingual header and account disclosure, and updated the navigation and exam browser tests. |
 | 45 | feat(auth): redesign login and registration experience | 2026-12-15 | Login and registration share an illustrated bilingual form with password checks and internal return paths. |
 | 46 | feat(web): build illustrated subjects-only landing page | 2026-12-15 | Subject cards use a local watercolor atlas and a fallback sketch. Resume is offered inside matching Paper Practice. |
+| 47 | feat(web): create five-card subject experience | 2026-12-15 | Five illustrated activities share one choice component and retain the subject path. |

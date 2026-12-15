@@ -450,6 +450,8 @@ test("Subjects opens the filtered library and resumes an owned exam on a new dev
   await page.keyboard.press("Enter");
   await expect(page).toHaveURL(/\/subjects\/science$/);
   const activities = page.getByRole("navigation", { name: "Science" });
+  await expect(activities.getByRole("button")).toHaveCount(5);
+  await expect(activities.locator(".sketch")).toHaveCount(5);
   await activities.getByRole("button", { name: "Library" }).click();
   await expect(page.getByRole("combobox", { name: "Subject" })).toHaveValue("2");
   await page.goBack();

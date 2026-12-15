@@ -1,6 +1,7 @@
 "use client";
 
-import { ChevronRight, Eye, EyeOff, LoaderCircle } from "lucide-react";
+import { Choice } from "./choice";
+import { Eye, EyeOff, LoaderCircle } from "lucide-react";
 import { AppHeader, Brand, LanguagePicker } from "./app-header";
 import { ResumePractice, SubjectsHome } from "./subjects-home";
 import dynamic from "next/dynamic";
@@ -306,13 +307,12 @@ export function Workspace() {
             signOut={signOut} error={error} />
           <main className={`workspace-main workspace-${section}`}>
             {route?.slug && !subject && catalogue === "ready" && <p role="alert">{t.missing}</p>}
-            {section === "subject" && subject && <section className="subject-index">
-              <h2>{subjectName}</h2>
-              <nav aria-label={subjectName}>
-                {activities.map((activity) =>
-                  <button type="button" key={activity} onClick={() => navigate(subjectPath(subject.slug, activity))}>
-                    {t[activity]} <ChevronRight size={18} aria-hidden="true" />
-                  </button>)}
+            {section === "subject" && subject && <section className="choice-page features">
+              <h2 className="page-title">{subjectName}</h2>
+              <nav className="choices" aria-label={subjectName}>
+                {activities.map((activity, index) =>
+                  <Choice art={6 + index} label={t[activity]} key={activity}
+                    onClick={() => navigate(subjectPath(subject.slug, activity))} />)}
               </nav>
             </section>}
             {section === "subjects" && <SubjectsHome
