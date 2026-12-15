@@ -22,6 +22,7 @@ class Setup(BaseModel):
     subject_id: PositiveInt | None = None
     topic_id: PositiveInt | None = None
     year: ExamYear | None = None
+    generated_ids: list[PositiveInt] | None = Field(None, min_length=1, max_length=20)
     chapter_id: PositiveInt | None = None
     years: set[ExamYear] | None = Field(default=None, min_length=1, max_length=201)
     question_source: Literal["past_paper", "generated"] | None = None
@@ -46,6 +47,11 @@ class Setup(BaseModel):
             raise ValueError("Select a subject for practice.")
         if self.source == "topic" and not self.topic_id:
             raise ValueError("Select a topic.")
+        if self.generated_ids:
+            if (self.source!="mixed" or self.mode!="mcq" or self.question_count
+                or self.year or self.years or self.chapter_id or self.generated_question_id
+                or len(set(self.generated_ids)) != len(self.generated_ids)):
+                raise ValueError("Select one generated question set.")
         if self.chapter_id and (not self.years or self.topic_id):
             raise ValueError("Select one textbook chapter and paper years.")
         if self.years is not None:

@@ -11,6 +11,7 @@ from app.routers.exam import Store
 from app.routers.study import StudySettings, choose_model
 from app.services.auth import consume_usage
 from app.services.demo import DemoModel, enabled
+from app.services.model_mcqs import Ready, Request, generate
 from app.services.practice import (
     DraftRejected,
     GeneratedQuestion,
@@ -42,3 +43,15 @@ def create_generated_question(
         raise HTTPException(422, str(exc)) from exc
     except LocalModelError as exc:
         raise HTTPException(503, "Question generation is unavailable.") from exc
+@router.post("/practice/mcqs")
+def model_mcqs(
+    payload: Request,
+    engine: Store,
+    model: Annotated[StructuredLLM, Depends(generator)],
+    user: Annotated[User, Depends(consume_usage)],
+) -> Ready:
+    try:
+        with llm_actor(user.id):
+            return generate(engine, payload, choose_model(payload.model, model))
+    except LocalModelError as exc:
+        raise HTTPException(503, "Check Gemini availability and quota.") from exc

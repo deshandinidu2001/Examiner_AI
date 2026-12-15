@@ -555,3 +555,17 @@ test("lecture MCQs include only checked years and preserve original numbers",asy
   await expect(page.getByRole("heading",{name:"Original question 15"})).toBeVisible();
   await expect(page.getByRole("radio",{name:"Answer 1",exact:true})).toBeVisible();
 });
+test("model MCQs start only the verified subset",async({page})=>{
+  await fixtureApi(page);
+  await page.route("**/api/practice/mcqs",route=>route.fulfill({json:{ids:[8,9]}}));
+  await page.goto("/subjects/science/mcqs/10/9/model");
+  await page.getByLabel("Difficulty").selectOption("hard");
+  const req=page.waitForRequest("**/api/practice/mcqs");
+  await page.getByRole("button",{name:"Generate questions"}).click();
+  expect((await req).postDataJSON()).toEqual({count:5,model:"gemini-3.5-flash-lite",chapter_id:9,subject_id:2,difficulty:"hard"});
+  await expect(page.getByText("2 / 5 questions verified")).toBeVisible();
+  await preview(page,11);
+  const begin=page.waitForRequest("**/api/sessions");
+  await page.getByRole("button",{name:"Start practice"}).click();
+  expect((await begin).postDataJSON().generated_ids).toEqual([8,9]);
+});

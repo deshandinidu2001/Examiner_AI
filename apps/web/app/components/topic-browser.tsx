@@ -2,10 +2,12 @@ import { useEffect, useState } from "react";
 import { ChevronRight, Search } from "lucide-react";
 import type { Subject, Language } from "../lib/api";
 import { examRequest } from "../lib/exam";
+import type { ModelSelection } from "./model-picker";
 import { Choice } from "./choice";
 
 type Chapter={id:number;grade:number;name:string;chapter:string;sections:string[];years:Record<string,number>};
-export function TopicBrowser({subject,language,pathname,go,start,busy,error}:{
+export function TopicBrowser({subject,language,pathname,go,start,busy,error,selection}:{
+  selection:ModelSelection;
   start:(setup:object)=>Promise<void>;busy:boolean;error:boolean;
   subject:Subject;language:Language;pathname:string;go:(path:string)=>void;
 }){
@@ -36,7 +38,8 @@ export function TopicBrowser({subject,language,pathname,go,start,busy,error}:{
      :selected?<>
       {source==="past"?<YearPicker key={selected.id} si={si} item={selected} disabled={busy}
         submit={years=>start({mode:"mcq",source:"lecture",subject_id:subject.id,chapter_id:selected.id,years})}/>
-      :source==="model"?<p>{si?"ආදර්ශ ප්‍රශ්න":"Model MCQs"}</p>
+       :source==="model"?<Generate key={selected.id} item={selected} subject={subject.id} si={si}
+        selection={selection} start={start} busy={busy}/>
       :<div className="choices grades">
         <Choice art={7} label={si?"පසුගිය බහුවරණ ප්‍රශ්න":"Past Paper MCQs"} onClick={()=>go(pathname+"/past")}/>
         <Choice art={14} label={si?"ආදර්ශ ප්‍රශ්න":"Model MCQs"} onClick={()=>go(pathname+"/model")}/>
@@ -73,4 +76,39 @@ function YearPicker({item,si,disabled,submit}:{item:Chapter;si:boolean;disabled:
     <div><span aria-live="polite">{count} {si?"ප්‍රශ්න":"questions"} · {count}:00</span>
       <button className="primary" disabled={!count||disabled} onClick={()=>submit(picked)}>{si?"පුහුණුව අරඹන්න":"Start practice"}</button></div>
   </section>
+}
+function Generate({item,subject,si,selection,start,busy}:{item:Chapter;subject:number;si:boolean;selection:ModelSelection;start:(setup:object)=>Promise<void>;busy:boolean}){
+  const [count,setCount]=useState(5);
+  const [level,choose]=useState("mixed");
+  const [ids,ready]=useState<number[]>();
+  const [loading,wait]=useState(false);
+  const [error,fail]=useState(false);
+  const [chosen,select]=useState("");
+  const models=selection.options?.models.filter(m=>m.available && m.id.startsWith("gemini-"));
+  const model=chosen||models?.find(m=>m.id===selection.value)?.id||models?.[0]?.id;
+  async function generate(){
+    wait(true);fail(false);ready(undefined);
+    try {
+      const result=await examRequest<{ids:number[]}>("/practice/mcqs","POST",{subject_id:subject,
+        chapter_id:item.id,count,difficulty:level,model});
+      ready(result.ids);
+    }catch{fail(true)}finally{wait(false)}
+  }
+  return <fieldset className="year-picker generate" disabled={loading||busy} onChange={()=>ready(undefined)}>
+    <legend>{si?"ආදර්ශ ප්‍රශ්න":"Model MCQs"}</legend>
+    <label>{si?"ප්‍රශ්න ගණන":"Questions"}<select value={count} onChange={e=>setCount(+e.target.value)}>
+      {[5,10,15,20].map(n=><option key={n}>{n}</option>)}</select></label>
+    <label>{si?"මට්ටම":"Difficulty"}<select value={level} onChange={e=>choose(e.target.value)}>
+      {["easy","medium","hard","mixed"].map((v,i)=><option key={v} value={v}>{si?["පහසු","මධ්‍යම","අපහසු","මිශ්‍ර"][i]:["Easy","Medium","Hard","Mixed"][i]}</option>)}
+    </select></label>
+    {model?<label>{si?"AI ආකෘතිය":"AI model"}<select value={model} onChange={e=>select(e.target.value)}>
+      {models?.map(m=><option key={m.id} value={m.id}>{m.name}</option>)}</select></label>
+      :<p>{si?"Gemini ලබාගත නොහැක":"Gemini is unavailable. Check the server API key."}</p>}
+    <button className={ids?.length?"secondary":"primary"} disabled={!model} onClick={generate}>
+      {loading?(si?"තහවුරු කරමින්…":"Checking textbook evidence…"):(si?"ප්‍රශ්න සාදන්න":"Generate questions")}</button>
+    {error && <p role="alert">{si?"Gemini නැවත උත්සාහ කරන්න":"Check Gemini quota or try another chapter."}</p>}
+    {ids && <p role="status">{ids.length} / {count} {si?"තහවුරු කළ ප්‍රශ්න":"questions verified"}</p>}
+    {!!ids?.length && <button className="primary" onClick={()=>start({source:"mixed",subject_id:subject,mode:"mcq",generated_ids:ids})}>
+      {si?"පුහුණුව අරඹන්න":"Start practice"}</button>}
+  </fieldset>
 }

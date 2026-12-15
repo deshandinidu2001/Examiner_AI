@@ -114,6 +114,8 @@ def eligible_questions(session: Session, setup: Setup) -> tuple[list[Question], 
             .order_by(Paper.year.desc(), Paper.id)
         )
     query = query.where(*question_bank_filters(setup.year, setup.question_source))
+    if setup.generated_ids:
+        query = query.where(Question.id.in_(setup.generated_ids), Question.source == "generated")
     if setup.generated_question_id:
         query = query.where(
             Question.id == setup.generated_question_id, Question.source == "generated"
@@ -133,7 +135,7 @@ def eligible_questions(session: Session, setup: Setup) -> tuple[list[Question], 
         case((Question.type == "mcq", 0), else_=1), Question.number, Question.part, Question.id
     )
     rows = list(session.scalars(query if setup.years else query.limit(100)))
-    count = setup.question_count or len(rows)
+    count = setup.question_count or len(setup.generated_ids or rows)
     if count < 1 or count > len(rows):
         raise HTTPException(422, "The selected source has too few eligible questions.")
     if setup.mode != "full":

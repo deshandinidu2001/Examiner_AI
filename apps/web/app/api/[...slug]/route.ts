@@ -5,7 +5,7 @@ type Context = { params: Promise<{ slug: string[] }> };
 const routes = {
   // Keep the session-scoped booklet and scheme behind the authenticated proxy.
   GET: /^\/(?:auth\/me|subjects|library|documents\/\d+\/pdf|admin\/(?:documents|uploads(?:\/jobs\/[0-9a-f-]{36})?)|progress|study\/(?:models|history\/[0-9a-f-]{36})|exam\/(?:chapters|papers|topics|lecture-topics|resume)|sessions\/\d+(?:\/result|\/review\/\d+)?)$/,
-  POST: /^\/(?:auth\/(?:register|login|refresh|logout)|admin\/(?:subjects|uploads(?:\/\d+\/process)?)|ask|agent\/chat|practice\/generate|sessions(?:\/\d+\/(?:advance|submit|grade|answers\/\d+\/handwriting))?)$/,
+  POST: /^\/(?:auth\/(?:register|login|refresh|logout)|admin\/(?:subjects|uploads(?:\/\d+\/process)?)|ask|agent\/chat|practice\/(?:generate|mcqs)|sessions(?:\/\d+\/(?:advance|submit|grade|answers\/\d+\/handwriting))?)$/,
   PUT: /^\/sessions\/\d+\/answers\/\d+$/,
 };
 

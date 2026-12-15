@@ -852,3 +852,6 @@ button:disabled { opacity: .65; cursor: default; }
 .year-picker label:has(:checked){background:var(--accent-wash);border-color:var(--accent)}
 .year-picker input{width:20px;height:20px;accent-color:var(--accent)}
 .year-picker div :first-child,.year-picker label strong{margin-right:auto}
+.generate legend{font-weight:700;margin:0 auto 20px}
+.generate select{margin-left:auto;max-width:100%;padding:6px;color:var(--accent-ink);font-weight:600}
+.generate label{justify-content:space-between}
