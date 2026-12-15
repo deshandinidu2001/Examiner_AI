@@ -228,6 +228,45 @@ def test_study_search_normalizes_singlish_and_keeps_verified_sources(
     assert result.citations[0].quote == SOURCE.text
 
 
+@pytest.mark.parametrize("question", ["gamika mnd karanne", "gamikage karayabaraya mokkada"])
+def test_singlish_paraphrases_find_the_same_verified_textbook_page(question: str) -> None:
+    brief = "ගමිකයා කරන්නේ කුමක්ද?"
+    canonical = "ගමිකයාගේ කාර්යභාරය කුමක්ද?"
+    normalized = brief if question == "gamika mnd karanne" else canonical
+    source = Passage(
+        4, 2, "Synthetic history text", None, None, 43, "33",
+        "ගමිකයා ගමේ පොදු කටයුතු සංවිධානය කළේය.", 0.9,
+    )
+    weak = Passage(5, 2, source.book, None, None, 42, "32", "ගමක ගෙවල් තිබිණි.", 0.5)
+    queries = []
+
+    class Search:
+        def search(self, query, subject, topic_id):
+            assert (subject, topic_id) == ("history", 8)
+            queries.append(query)
+            return [source] if query == canonical else [weak]
+
+    class Model(FakeLLM):
+        def request(self, system, text, schema, *, max_output):
+            if schema is ScopeCheck:
+                return schema(allowed=True, sinhala_question=normalized)
+            if schema is Rewrite:
+                assert brief in text
+                return schema(question=canonical)
+            if schema is ClaimCheck:
+                return schema(grounded=source.text in text)
+            return super().request(system, text, schema, max_output=max_output)
+
+    model = Model()
+    answer = StudyService(Search(), model, policy=StudyPolicy(model)).answer(
+        AskRequest(question=question, subject="history", topic_id=8),
+    )
+    assert queries == ([brief, canonical] if normalized == brief else [canonical])
+    assert answer.language == "si" and not answer.refused
+    assert answer.citations[0].pdf_page == 43
+    assert answer.citations[0].printed_page == "33"
+
+
 def test_rrf_promotes_documents_seen_by_both_retrievers() -> None:
     second = Passage(5, 2, "Practice text", None, None, 8, None, "An original fact.")
     assert [item.id for item in fuse([SOURCE, second], [second])] == [5, 3]

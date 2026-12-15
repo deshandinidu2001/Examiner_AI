@@ -149,6 +149,8 @@ Use the web study desk or send an authenticated `POST /ask` with `question` and 
 
 Type Sinhala, Singlish such as `gamikayan kiyanne kuda`, or English in the Study Desk composer. The selected model converts recognized Singlish into Sinhala script for textbook search, including messages that mix Sinhala script with Singlish. The conversation keeps the original wording, and replies to these questions are in Sinhala by default. API callers can set `language` to choose the reply language explicitly.
 
+Common abbreviations such as `mnd` are expanded when the meaning is clear. If the first search for a converted Singlish question cannot produce a verified answer, Study Desk tries one alternate Sinhala phrasing with the same subject and topic filters. The reply must pass the same quote and claim checks.
+
 ```powershell
 curl.exe -N -H "Authorization: Bearer $accessToken" -H "Content-Type: application/json" -d '{"question":"What is evaporation?","subject":"science","language":"en"}' http://127.0.0.1:8000/ask
 .\.venv\Scripts\python.exe -X utf8 -m evals.smoke

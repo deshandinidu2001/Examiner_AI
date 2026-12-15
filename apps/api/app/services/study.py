@@ -91,6 +91,7 @@ class StudyService:
         )
         if question is None or blocked(question):
             return refusal
+        converted_from_singlish = question != original
         if history and self.policy:
             question = self.policy.rewrite(question, history)
         candidates = self.candidates(question, request)
@@ -100,8 +101,20 @@ class StudyService:
             and (translated := self.policy.sinhala_query(question))
         ):
             candidates = self.candidates(translated, request)
+        answer = self._verified_answer(question, candidates, language)
+        if answer is None and converted_from_singlish and self.policy:
+            alternative = self.policy.rephrase_sinhala(question)
+            if alternative:
+                answer = self._verified_answer(
+                    question, self.candidates(alternative, request), language,
+                )
+        return answer or refusal
+
+    def _verified_answer(
+        self, question: str, candidates: dict[int, Passage], language: Language,
+    ) -> StudyAnswer | None:
         if not candidates:
-            return refusal
+            return None
         started = perf_counter()
         answer = self.llm.request(
             "You are a tutor. Answer only from the passed textbook evidence. "
@@ -127,11 +140,11 @@ class StudyService:
             or not answer.answer
             or not (citations := citations_for(answer, candidates))
         ):
-            return refusal
+            return None
         if self.policy and not self.policy.grounded(
             question, answer.answer, [item.text for item in candidates.values()]
         ):
-            return refusal
+            return None
         return StudyAnswer(
             answer=redact(normalize("NFC", answer.answer)),
             language=language,

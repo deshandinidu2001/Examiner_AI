@@ -175,6 +175,7 @@ Run from the repository root in PowerShell. The [Docker demo](README.md#run-the-
 | D6 | Legible printed question number and direct navigation to the original highlighted PDF question | done | 36 |
 | E4 | Immediate marking-key review and hardware-aware shared textbook reranking | done | 37 |
 | B2 | Singlish and mixed-script questions in Study Desk and Tutor mode | done | 38 |
+| B3 | Verified textbook search for abbreviated Singlish paraphrases | done | 39 |
 
 ## Decisions
 
@@ -270,3 +271,4 @@ Run from the repository root in PowerShell. The [Docker demo](README.md#run-the-
 | 36 | fix(practice): clarify original MCQ questions and answer selection | 2026-12-14 | Made the printed question number more prominent, used stored choice positions, and added a reading link that outlines the original PDF question. Corrected the private transcription of the History 2023 question 7 table and choices against the scan. |
 | 37 | perf(study): accelerate textbook retrieval and answer review | 2026-12-14 | Selected the GPU for shared reranking when available, kept CPU fallback, and showed the marking key and original paper before the textbook lookup completes. |
 | 38 | feat(study): understand Singlish and mixed-script questions | 2026-12-14 | Converted recognized Singlish during the scope check, inferred the typed reply language, and preserved textbook citation and subject filtering behavior. |
+| 39 | fix(study): match abbreviated Singlish paraphrases | 2026-12-15 | Normalized shorthand questions about a role and retried one alternate textbook phrasing when the first Singlish answer could not be verified. |
