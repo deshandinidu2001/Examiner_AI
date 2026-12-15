@@ -8,7 +8,7 @@ import { examRequest, timerLabel, type ExamResult, type ExamView, type McqReview
 import { examCopy, type ExamCopy } from "./exam-copy";
 import type { ModelSelection } from "./model-picker";
 import { PaperBrowser } from "./paper-browser";
-import { PaperSetup } from "./paper-setup";
+import { TopicBrowser } from "./topic-browser";
 import { bookletCopy } from "./booklet-copy";
 
 const AnswerBooklet = dynamic(() => import("./answer-booklet").then((m) => m.AnswerBooklet), { ssr: false });
@@ -179,7 +179,7 @@ function Results({ result, copy: t, busy, failed, grade, reset, onSource, langua
 }
 
 export function ExamDesk({
-  pathname, go, accountId, active, language, subjects, setupSubject, topicPractice, openPractice, modelSelection, onSource, ref,
+  pathname, go, accountId, active, language, setupSubject, topicPractice, openPractice, modelSelection, onSource, ref,
 }: {
   pathname:string; go:(path:string)=>void;
   setupSubject?: Subject;
@@ -189,7 +189,7 @@ export function ExamDesk({
   accountId: number;
   active: boolean;
   language: Language;
-  subjects: Subject[];
+
   modelSelection: ModelSelection;
   onSource: (source: TextbookReference) => void;
 }) {
@@ -384,16 +384,8 @@ export function ExamDesk({
       disabled={busy} onStart={start} error={error || noMatches} />
       {(error || noMatches) && <p className="error" role="alert">{t.loadError}</p>}</>;
   }
-  if (!returnToPractice && setupSubject) {
-    return <>
-      <PaperSetup key={`${setupSubject?.id ?? "all"}-${topicPractice}`}
-        language={language} subjects={setupSubject ? [setupSubject] : subjects} papers={papers ?? []}
-        topicPractice={topicPractice} modelSelection={modelSelection}
-        copy={t} disabled={busy} onStart={start} onSource={onSource} />
-      {error && <p className="error" role="alert">{t.loadError}</p>}
-      {noMatches && <p className="error" role="alert">{t.tooFewQuestions}</p>}
-    </>;
-  }
+  if (setupSubject) return <TopicBrowser key={setupSubject.id} subject={setupSubject}
+    language={language} pathname={pathname} go={go} />;
   if (!exam && !result) return active ? <section className="choice-page">
     {error && <p role="alert">{t.loadError}</p>}
     <button className="primary" onClick={()=>go("/")}>{language==="si"?"විෂයක් තෝරන්න":"Choose a subject"}</button>

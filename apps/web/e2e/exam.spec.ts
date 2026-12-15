@@ -31,6 +31,9 @@ async function fixtureApi(page: Page, withSource = false, lookupReady?: Promise<
         id: state.id, mode: state.mode, subject_id: 2, year: 2025, remaining_seconds: 420,
       } : null });
     }
+    if (path === "/api/exam/chapters") return route.fulfill({json:searchParams.get("subject_id")==="3"?
+      [{id:12,grade:10,name:"Ancient kingdoms",sections:[],years:{2024:2,2025:1}}]:
+      [{id:9,grade:10,name:"Water and resources",sections:["Storage"],years:{2025:2}}]});
     if (path === "/api/exam/topics") return route.fulfill({ json: [
       { id: 9, name: "Water and resources", available_questions: 2 },
     ] });
@@ -386,69 +389,18 @@ test("a Sinhala essay answer survives autosave and browser reload", async ({ pag
   await expect(page.getByRole("textbox", { name: "Your essay answer" })).toHaveValue(draft);
 });
 
-test("practice generation sends the selected Gemini model", async ({ page }) => {
+test("grade topics are searchable and scoped to one book",async ({page})=>{
   await fixtureApi(page);
   await page.goto("/subjects/science/mcqs");
-  await page.getByLabel("Question type").selectOption("essay");
-  await page.getByLabel("Question source").selectOption("mixed");
-  await page.getByRole("combobox", { name: "AI model" }).selectOption("gemini-3.5-flash-lite");
-  const request = page.waitForRequest("**/api/practice/generate");
-  await page.getByRole("button", { name: "Generate a textbook question" }).click();
-  expect((await request).postDataJSON()).toMatchObject({ subject_id: 2, model: "gemini-3.5-flash-lite" });
-  await expect(page.getByRole("button", { name: /Generated question ready/ })).toBeVisible();
-});
-
-test("topic practice shows its count and navigates to the original numbered question", async ({ page }) => {
-  await fixtureApi(page);
-  await page.goto("/subjects/science/mcqs");
-  await page.getByLabel("Question source").selectOption("topic");
-  await page.getByLabel("Question origin").selectOption("past_paper");
-  await page.getByLabel("Filter by year").fill("2025");
-  await page.getByRole("combobox", { name: "Select a topic", exact: true }).selectOption("9");
-  await expect(page.getByRole("spinbutton", { name: "Number of questions" })).toHaveAttribute("max", "2");
-  const request = page.waitForRequest("**/api/sessions");
-  await page.getByRole("button", { name: "Start practice" }).click();
-  expect((await request).postDataJSON()).toMatchObject({
-    mode: "mcq", source: "topic", topic_id: 9, year: 2025, question_count: 2, question_source: "past_paper",
-  });
-  await expect(page.getByText("Original question 14", { exact: true })).toBeVisible();
-  await expect(page.locator(".quiz-numbers button")).toHaveText(["1", "2"]);
-  await page.locator(".quiz-numbers button").nth(1).click();
-  await expect(page.getByRole("heading", { name: "Original question 15" })).toBeVisible();
-  await expect(page.getByText("Past paper · 2025", { exact: true })).toBeVisible();
-  await expect(page.getByRole("radio", { name: "Answer 1", exact: true })).toBeVisible();
-  await expect(page.getByRole("region", { name: "Original paper" }).getByRole("status")).toHaveText("Page 2 / 2");
-});
-
-test("lecture MCQs follow the subject and include only the checked past-paper years", async ({ page }) => {
-  await fixtureApi(page);
-  await page.goto("/subjects/science/mcqs");
-  const topics = page.getByRole("combobox", { name: "Select a lecture topic" });
-  await topics.selectOption({ label: "Water and resources" });
-  await page.getByRole("banner").getByRole("button", { name: "Science" }).click();
-  await page.getByRole("button", { name: "Subjects", exact: true }).click();
-  await page.getByRole("button", { name: "History", exact: true }).click();
-  await page.getByRole("button", { name: "MCQ Practice" }).click();
-  await topics.selectOption({ label: "Ancient kingdoms" });
-  await expect(topics.getByRole("option", { name: "Water and resources" })).toHaveCount(0);
-  await expect(page.getByLabel("Question origin")).toHaveCount(0);
-  await expect(page.getByLabel("Number of questions")).toHaveCount(0);
-  const newer = page.getByRole("checkbox", { name: /^2025/ });
-  const older = page.getByRole("checkbox", { name: /^2024/ });
-  await expect(newer).toBeChecked();
-  await expect(older).toBeChecked();
-  await newer.uncheck();
-  await older.uncheck();
-  const start = page.getByRole("button", { name: "Start practice" });
-  await expect(start).toBeDisabled();
-  await older.check();
-  await expect(page.getByText(/^2 questions · 2:00/)).toBeVisible();
-  const request = page.waitForRequest("**/api/sessions");
-  await start.click();
-  const setup = (await request).postDataJSON();
-  expect(setup).toMatchObject({ mode: "mcq", source: "lecture", subject_id: 3, topic_id: 12, years: [2024] });
-  expect(setup.question_count).toBeUndefined();
-  expect(setup.question_source).toBeNull();
+  await expect(page.getByRole("button",{name:"Grade 11"})).toBeVisible();
+  await preview(page,9);
+  await page.getByRole("button",{name:"Grade 10"}).click();
+  await expect(page.getByText("Water and resources")).toBeVisible();
+  await page.getByRole("searchbox").fill("energy");
+  await expect(page.getByText("Water and resources")).toHaveCount(0);
+  await page.getByRole("searchbox").fill("");
+  await page.getByText("Sections · 1").click();
+  await expect(page.getByText("Storage")).toBeVisible();
 });
 
 test("Subjects opens the filtered library and resumes an owned exam on a new device", async ({ page }) => {
@@ -538,8 +490,7 @@ test("subject routes select paper or topic setup and reject unavailable destinat
   await page.goto("/subjects/history");
   const activities = page.getByRole("navigation", { name: "History" });
   await activities.getByRole("button", { name: "MCQ Practice" }).click();
-  await expect(page.getByLabel("Question source")).toHaveValue("lecture");
-  await expect(page.getByRole("combobox", { name: "Subject", exact: true })).toHaveValue("3");
+  await expect(page.getByRole("button",{name:"Grade 10"})).toBeVisible();
   await page.goBack();
   await activities.getByRole("button", { name: "Paper Practice" }).click();
   await expect(page.getByLabel("Question source")).toHaveCount(0);

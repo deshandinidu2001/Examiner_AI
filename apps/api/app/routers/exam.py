@@ -7,6 +7,7 @@ from sqlalchemy import Engine, func, select
 from sqlalchemy.orm import Session
 
 from app.exam.booklet import matched_pair
+from app.exam.chapters import Contents, chapters
 from app.exam.engine import eligibility, lock_exam, question_bank_filters, start_exam
 from app.exam.worker import enqueue_expiry
 from app.models import ExamSession, Paper, Question, Topic, User
@@ -40,6 +41,12 @@ def scheduler() -> Callable[[int, datetime], Awaitable[None]]:
 
 Clock = Annotated[datetime, Depends(utc_now)]
 Schedule = Annotated[Callable[[int, datetime], Awaitable[None]], Depends(scheduler)]
+
+
+@router.get("/exam/chapters")
+def contents(subject_id: int, engine: Store, user: Actor) -> list[Contents]:
+    with Session(engine) as session:
+        return chapters(session, subject_id)[0]
 
 
 @router.get("/exam/papers")

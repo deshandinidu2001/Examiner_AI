@@ -832,3 +832,17 @@ button:disabled { opacity: .65; cursor: default; }
 .booklet-main .booklet-tools {background:var(--accent-wash)}
 .booklet-sheet .tiptap {background:repeating-linear-gradient(white 0 calc(1.85em - 1px),#edefF6 calc(1.85em - 1px) 1.85em) 0 16px}
 .booklet-main .booklet-questions {flex-wrap:wrap}
+.contents-page {max-width:850px;margin:auto}
+.contents-page > p {color:var(--muted)}
+.choices.grades {grid-template-columns:repeat(2,minmax(0,1fr))}
+.topic-search,.contents-page article button {display:flex;align-items:center;gap:14px;padding:18px;width:100%;text-align:left}
+.topic-search {border:1px solid var(--border);background:white;border-radius:16px;margin:20px 0}
+.topic-search input {width:100%;min-width:0;outline:none}
+.topic-search:focus-within {outline:2px solid var(--accent)}
+.contents-page article {border-bottom:1px solid var(--border)}
+.contents-page article button:hover {background:var(--accent-wash);border-radius:12px}
+.contents-page article b {color:var(--accent)}
+.contents-page article strong {flex:1;overflow-wrap:anywhere}
+.contents-page details {margin:0 0 12px 48px;color:var(--muted);font-size:.9rem}
+.contents-page summary {cursor:pointer}
+@media(max-width:560px){.choices.grades{grid-template-columns:1fr}}
