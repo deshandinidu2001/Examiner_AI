@@ -5,7 +5,8 @@ import type { JSONContent } from "@tiptap/core";
 import { imageNode, mapCanvas } from "../lib/booklet-media";
 import type { BookletCopy } from "./booklet-copy";
 
-type Stroke = { points: [number, number][]; label: string; color: string };
+const tools = ["Pen","Line","Arrow","Rectangle","Circle","Eraser"] as const;
+type Stroke = { tool: typeof tools[number]; points: [number, number][]; label: string; color: string };
 
 export function DrawingPad({ documentId, page, t, insert, close }: {
   documentId: number; page: number; t: BookletCopy; insert: (node: JSONContent) => void; close: () => void;
@@ -14,6 +15,9 @@ export function DrawingPad({ documentId, page, t, insert, close }: {
   const canvas = useRef<HTMLCanvasElement>(null);
   const background = useRef<HTMLCanvasElement>(null);
   const strokes = useRef<Stroke[]>([]);
+  const [tool, choose] = useState<Stroke["tool"]>("Pen");
+  const [zoom, scale] = useState(1);
+  const si = t.pen !== "Pen";
   const [color, setColor] = useState(page ? "#c31037" : "#251d35");
   const [label, setLabel] = useState("");
   const [state, setState] = useState<"loading" | "error" | "ready">("loading");
@@ -50,6 +54,15 @@ export function DrawingPad({ documentId, page, t, insert, close }: {
       ctx.strokeStyle = ctx.fillStyle = stroke.color;
       ctx.lineWidth = 5;
       ctx.lineCap = ctx.lineJoin = "round";
+      if(stroke.tool==="Eraser"){
+        ctx.save();
+        ctx.beginPath();
+        for(const [a,b] of stroke.points){ctx.moveTo(a+22,b);ctx.arc(a,b,22,0,Math.PI*2);}
+        ctx.clip();
+        ctx.drawImage(background.current!,0,0);
+        ctx.restore();
+        continue;
+      }
       ctx.beginPath();
       ctx.arc(x, y, stroke.label ? 7 : 3, 0, Math.PI * 2);
       ctx.fill();
@@ -59,7 +72,20 @@ export function DrawingPad({ documentId, page, t, insert, close }: {
       } else {
         ctx.beginPath();
         ctx.moveTo(x, y);
-        for (const point of stroke.points) ctx.lineTo(...point);
+        const [a,b]=stroke.points.at(-1)!;
+        if(stroke.tool==="Rectangle") ctx.rect(x,y,a-x,b-y);
+        else if(stroke.tool==="Circle"){
+          ctx.beginPath();
+          ctx.arc(x,y,Math.hypot(a-x,b-y),0,2*Math.PI);
+        } else if(stroke.tool==="Pen") for (const point of stroke.points) ctx.lineTo(...point);
+        else {
+          ctx.lineTo(a,b);
+          if(stroke.tool==="Arrow") for(const offset of [-.52,.52]){
+            const angle=Math.atan2(b-y,a-x)+offset;
+            ctx.moveTo(a,b);
+            ctx.lineTo(a-30*Math.cos(angle),b-30*Math.sin(angle));
+          }
+        }
         ctx.stroke();
       }
     }
@@ -70,9 +96,9 @@ export function DrawingPad({ documentId, page, t, insert, close }: {
     if (state !== "ready" || !event.isPrimary) return;
     if (event.type === "pointerdown") {
       sheet.setPointerCapture(event.pointerId);
-      strokes.current.push({ points: [], color, label: label.trim() });
+      strokes.current.push({ points: [], color, tool, label: tool==="Eraser" ? "" : label.trim() });
       setCount(strokes.current.length);
-    } else if (!sheet.hasPointerCapture(event.pointerId) || label.trim()) return;
+    } else if (!sheet.hasPointerCapture(event.pointerId) || (label.trim() && tool!=='Eraser')) return;
     const rect = sheet.getBoundingClientRect();
     strokes.current.at(-1)?.points.push([
       (event.clientX - rect.x) * sheet.width / rect.width, (event.clientY - rect.y) * sheet.height / rect.height,
@@ -82,6 +108,13 @@ export function DrawingPad({ documentId, page, t, insert, close }: {
 
   return <dialog className="drawing-pad" ref={dialog} aria-label={page ? t.map : t.draw} onCancel={close}>
     <div className="drawing-controls">
+      <select aria-label={si?"මෙවලම":"Drawing tool"} value={tool} onChange={e=>{choose(e.target.value as Stroke["tool"]);setLabel("")}}>
+        {tools.map((item,i)=><option value={item} key={item}>{si?["පෑන","රේඛාව","ඊතලය","සෘජුකෝණය","වෘත්තය","මකනය"][i]:item}</option>)}
+      </select>
+      <select aria-label={si?"විශාලනය":"Magnification"} value={zoom} onChange={e=>scale(Number(e.target.value))}>
+        {[1,1.5,2,3].map(n=><option key={n} value={n}>{100*n}%</option>)}
+      </select>
+      <button className="secondary" disabled={!count} onClick={()=>{strokes.current=[];setCount(0);paint()}}>{si?"මකන්න":"Clear"}</button>
       <input aria-label={t.pen} type="color" value={color} onChange={(e) => setColor(e.target.value)} />
       <input type="text" aria-label={t.label} maxLength={45} placeholder={t.label} value={label}
         onChange={(e) => setLabel(e.target.value)} />
@@ -90,7 +123,7 @@ export function DrawingPad({ documentId, page, t, insert, close }: {
       }}>{t.undo}</button>
     </div>
     <p className="muted">{state === "error" ? t.mapError : state === "loading" ? t.reading : t.mark}</p>
-    <canvas hidden={state !== "ready"} ref={canvas} onPointerDown={draw} onPointerMove={draw} />
+    <div className="drawing-view"><canvas style={zoom>1?{width:zoom*100+"%",maxWidth:"none",maxHeight:"none"}:{}} hidden={state !== "ready"} ref={canvas} onPointerDown={draw} onPointerMove={draw} /></div>
     <div className="drawing-controls">
       <button type="button" className="secondary" onClick={close}>{t.cancel}</button>
       <button type="button" className="primary" disabled={!count} onClick={() => {

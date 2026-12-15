@@ -341,7 +341,9 @@ test("Part II keeps only chosen answers, tables, drawings, map labels and scanne
   await click("Table");
   await click("Add row");
   await expect(page.locator(".tiptap tr")).toHaveCount(4);
+  await preview(page,8);
   await click("Draw");
+  await page.getByLabel("Drawing tool").selectOption("Arrow");
   await page.locator("dialog canvas").click();
   await click("Insert drawing");
   await click("Mark map 1");
@@ -349,6 +351,8 @@ test("Part II keeps only chosen answers, tables, drawings, map labels and scanne
   await page.locator("dialog canvas").click();
   await click("Insert drawing");
   await page.locator("input[type=file]").setInputFiles({ name: "scan.pdf", mimeType: "application/pdf", buffer: sourcePdf() });
+  await click("Move earlier 2");
+  await click("Insert pages");
   await expect(page.locator(".tiptap > img")).toHaveCount(4);
   await click("Save");
   await expect(page.getByText("Saved", { exact: true })).toBeVisible();

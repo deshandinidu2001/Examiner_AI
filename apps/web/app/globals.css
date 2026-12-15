@@ -822,3 +822,13 @@ button:disabled { opacity: .65; cursor: default; }
  .exam-strip .exam-clock span { display:none; }
  .exam-strip button { font-size:.8rem; padding:6px; }
 }
+.drawing-view { overflow:auto;max-height:64dvh }
+.drawing-controls select,.scan-tray button {padding:7px;border:1px solid var(--border);border-radius:8px}
+.scan-tray > div {display:flex;overflow:auto;gap:8px}
+.scan-tray figure {flex:0 0 114px;text-align:center}
+.scan-tray img {height:130px;object-fit:contain}
+.booklet-layout .booklet-main {gap:8px}
+.booklet-layout .booklet-sheet {min-height:320px;border-radius:14px}
+.booklet-main .booklet-tools {background:var(--accent-wash)}
+.booklet-sheet .tiptap {background:repeating-linear-gradient(white 0 calc(1.85em - 1px),#edefF6 calc(1.85em - 1px) 1.85em) 0 16px}
+.booklet-main .booklet-questions {flex-wrap:wrap}

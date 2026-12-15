@@ -77,6 +77,8 @@ export function AnswerBooklet({ session, documentId, language, info, header, bus
   const [letter, setLetter] = useState(0);
   const [anchor, setAnchor] = useState(0);
   const [drawing, setDrawing] = useState<number>();
+  const si=language==="si";
+  const [pages,setPages]=useState<JSONContent[]>([]);
   const [reading, setReading] = useState(false);
   const [fileError, setFileError] = useState(false);
   const [status, setStatus] = useState<"saving" | "saved" | "failed" | "limit">();
@@ -148,7 +150,7 @@ export function AnswerBooklet({ session, documentId, language, info, header, bus
     setReading(true); setFileError(false);
     try {
       const nodes = await handwrittenPages(files, t.upload);
-      insert(nodes);
+      setPages(nodes);
     } catch {
       setFileError(true);
     } finally {
@@ -182,10 +184,10 @@ export function AnswerBooklet({ session, documentId, language, info, header, bus
     </section>
     <section className="panel quiz-main booklet-main">
       <div className="exam-session">{header}
-        <button className="secondary" type="button" disabled={busy || reading || leaving}
+        <button className="secondary" type="button" disabled={busy || reading || leaving || !!pages.length}
           onClick={() => editor ? void finish(leave) : leave()}>{copy.leave}</button>
       </div>
-      <h2>{t.title}</h2>
+      <h2>{t.part} · {t.title}</h2>
       <p className="muted">{t.instructions} {language === "si" ? "සිංග්ලිෂ් භාවිත කළ හැක." : "Singlish answers are welcome."}</p>
       <div className="booklet-questions" aria-label={copy.questionList}>
         {Array.from({ length: info.count }, (_, i) => i + 1).map((n) =>
@@ -221,7 +223,7 @@ export function AnswerBooklet({ session, documentId, language, info, header, bus
         <div className="booklet-content" ref={mount} />
       </div>
       <div className="booklet-upload">
-        <button type="button" className="secondary" disabled={locked} onClick={() => upload.current?.click()}>
+        <button type="button" className="secondary" disabled={locked || !!pages.length} onClick={() => upload.current?.click()}>
           {reading ? t.reading : t.upload}
         </button>
         <input hidden ref={upload} aria-label={t.upload} type="file" multiple accept="application/pdf,image/png,image/jpeg"
@@ -232,13 +234,25 @@ export function AnswerBooklet({ session, documentId, language, info, header, bus
           }} />
         <small>{t.file}</small>
       </div>
+      {reading && <progress aria-label={t.reading} />}
+      {!!pages.length && <section className="scan-tray">
+        <div>{pages.map((node,i)=><figure key={i}>
+          {/* eslint-disable-next-line @next/next/no-img-element */}
+          <img src={node.attrs?.src} alt={copy.page+" "+(i+1)} />
+          <figcaption>{i+1} <button disabled={!i} aria-label={(si?"පෙර පිටුවට ":"Move earlier ")+(i+1)}
+            onClick={()=>{const next=[...pages];next.splice(i-1,0,...next.splice(i,1));setPages(next)}}>←</button>
+          <button aria-label={(si?"ඉවත් කරන්න ":"Remove page ")+(i+1)} onClick={()=>setPages(pages.filter((_,j)=>i!==j))}>×</button></figcaption>
+        </figure>)}</div>
+        <button disabled={locked} className="primary" onClick={()=>{insert(pages);setPages([])}}>{si?"පිටු ඇතුළත් කරන්න":"Insert pages"}</button>
+      </section>}
       {fileError && <p className="error" role="alert">{t.error}</p>}
       {status === "failed" || status === "limit" ? <p className="error" role="alert">{status === "limit" ? t.limit : copy.saveError}</p> : null}
       <div className="quiz-actions">
-        {back && <button type="button" className="secondary" disabled={locked} onClick={() => void finish(back)}>{t.back}</button>}
+        {back && <button type="button" className="secondary" disabled={locked || !!pages.length} onClick={() => void finish(back)}>{t.back}</button>}
+        <small>{editor?.getText().trim().split(/\s+/).filter(Boolean).length ?? 0} {si?"වචන":"words"}</small>
         <span role="status" className="muted">{status === "saving" ? copy.saving : status === "saved" && storedRev === rev ? copy.saved : ""}</span>
         <button className="secondary" type="button" disabled={locked} onClick={() => void save()}>{t.save}</button>
-        <button type="button" className="primary" disabled={locked} onClick={() => void finish(submit)}>{copy.submit}</button>
+        <button type="button" className="primary" disabled={locked || !!pages.length} onClick={() => void finish(submit)}>{copy.submit}</button>
       </div>
       {drawing !== undefined && <DrawingPad documentId={documentId} page={drawing} t={t}
         insert={(node) => insert([node])} close={() => setDrawing(undefined)} />}

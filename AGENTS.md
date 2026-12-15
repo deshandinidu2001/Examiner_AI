@@ -34,6 +34,8 @@ Step 0 used file names, sizes, and extensions. Classification below follows name
 
 ## Architecture
 
+- The booklet keeps optional numbered answers, counts words, previews scanned pages before insertion and supports zoomable map drawing with shapes and erasing.
+
 - Exams use a compact timer strip, four-option original paper view, zoom controls and unanswered count before submission.
 
 - Paper Practice derives selectable years, question totals and combined durations from matching paper documents. The server controls timing.
@@ -215,7 +217,7 @@ This sequence supersedes the pending navigation plan. Commits 42 and 43 provide 
 | 5 | Conversational Study Desk and references | done | 48 |
 | 6 | Paper type, year, confirmation and resume | done | 49 |
 | 7 | Original paper MCQ workspace | done | 50 |
-| 8 | Essay booklet and full paper | planned | 51 |
+| 8 | Essay booklet and full paper | done | 51 |
 | 9 | Grade and textbook topic selection | planned | 52 |
 | 10 | Topic sources and past-paper years | planned | 53 |
 | 11 | Validated textbook-grounded model MCQs | planned | 54 |
@@ -269,6 +271,8 @@ This sequence supersedes the pending navigation plan. Commits 42 and 43 provide 
 | 2026-12-15 | redesign conversational study desk | Study Desk uses scoped chat IDs and a responsive reference pane. Markdown rendering excludes embedded links and images. |
 | 2026-12-15 | replace timed setup with paper type and year selection | Paper Practice derives selectable years, question totals and combined durations from matching paper documents. The server controls timing. |
 | 2026-12-15 | redesign original paper MCQ workspace | Exams use a compact timer strip, four-option original paper view, zoom controls and unanswered count before submission. |
+
+| 2026-12-16 | redesign essay booklet and full paper experience | The booklet keeps optional numbered answers, counts words, previews scanned pages before insertion and supports zoomable map drawing with shapes and erasing. |
 
 ## Known issues and limits
 
@@ -341,3 +345,4 @@ This sequence supersedes the pending navigation plan. Commits 42 and 43 provide 
 | 48 | feat(study): redesign conversational study desk | 2026-12-15 | Study Desk uses scoped chat IDs and a responsive reference pane. Markdown rendering excludes embedded links and images. |
 | 49 | feat(practice): replace timed setup with paper type and year selection | 2026-12-15 | Paper Practice derives selectable years, question totals and combined durations from matching paper documents. The server controls timing. |
 | 50 | feat(exam): redesign original paper MCQ workspace | 2026-12-15 | Exams use a compact timer strip, four-option original paper view, zoom controls and unanswered count before submission. |
+| 51 | feat(exam): redesign essay booklet and full paper experience | 2026-12-16 | The booklet keeps optional numbered answers, counts words, previews scanned pages before insertion and supports zoomable map drawing with shapes and erasing. |
