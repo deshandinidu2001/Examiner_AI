@@ -5,8 +5,19 @@ import pytest
 from PIL import Image
 from pydantic import ValidationError
 
-from app.schemas.booklet import JPEG_PREFIX, Script
+from app.grading.booklet import valid_review
+from app.schemas.booklet import JPEG_PREFIX, ReviewPoint, Script, ScriptReview
 from app.schemas.exam import Setup
+
+
+def test_only_attempted_questions_and_supplied_scheme_pages_are_accepted() -> None:
+    point = ReviewPoint(number=2, scheme_page=8, awarded=1, possible=2, feedback="ජලය")
+    report = ScriptReview(questions=[point], note="")
+    assert valid_review(report, [8, 9], [2], 9)
+    assert not valid_review(report, [8, 9], [1], 9)
+    assert not valid_review(report, [12, 13], [2], 9)
+    report.questions.append(point)
+    assert not valid_review(report, [8, 9], [2], 9)
 
 
 def test_booklet_normalizes_text_and_preserves_the_order_of_images() -> None:

@@ -180,7 +180,7 @@ Run from the repository root in PowerShell. The [Docker demo](README.md#run-the-
 | B2 | Singlish and mixed-script questions in Study Desk and Tutor mode | done | 38 |
 | B3 | Verified textbook search for abbreviated Singlish paraphrases | done | 39 |
 | D7 | Sequential practice navigation, full Part II answer booklet, map drawing and handwritten scheme review | done | 40 |
-| D8 | Reliable Gemini review, Singlish answers and paper-style numbering | planned | 41 |
+| D8 | Reliable Gemini review, Singlish answers and paper-style numbering | done | 41 |
 
 ## Decisions
 
@@ -217,6 +217,7 @@ Run from the repository root in PowerShell. The [Docker demo](README.md#run-the-
 | 2026-11-29 | Keep four recent answered turns and a bounded redacted summary in Redis for one hour | Supports follow-ups without retaining unbounded conversation history. |
 | 2026-11-29 | Limit the tutor to four tool calls and bind account and submitted-session IDs at the API | Tool results use the same permissions as direct service calls. |
 | 2026-12-15 | Keep a single timed Part II booklet and use the matching PDF scheme for optional Gemini review. | Parsed rubrics cover only some questions. Allow students to choose questions and inspect the original scheme after submission. |
+| 2026-12-15 | Label each Gemini image with its role and source page. | Printed page numbers and attachment positions can differ from PDF pages. |
 
 ## Known issues and limits
 
@@ -279,3 +280,4 @@ Run from the repository root in PowerShell. The [Docker demo](README.md#run-the-
 | 38 | feat(study): understand Singlish and mixed-script questions | 2026-12-14 | Converted recognized Singlish during the scope check, inferred the typed reply language, and preserved textbook citation and subject filtering behavior. |
 | 39 | fix(study): match abbreviated Singlish paraphrases | 2026-12-15 | Normalized shorthand questions about a role and retried one alternate textbook phrasing when the first Singlish answer could not be verified. |
 | 40 | feat(exam): complete Part II booklets and scheme review | 2026-12-15 | Added sequential MCQ navigation, top results action, full-paper writing and map tools, multi-page scans, and optional Gemini feedback with scheme page links. Revision 0011 stores booklets separately. |
+| 41 | fix(exam): verify Singlish booklet reviews and scheme references | 2026-12-15 | Added paper-style markers, Singlish grading instructions, labelled scheme pages and one retry for invalid reviews. |

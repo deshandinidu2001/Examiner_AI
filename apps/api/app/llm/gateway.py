@@ -123,7 +123,8 @@ class Gateway:
 
     def call(
         self, provider: LocalStructuredLLM | GeminiStructuredLLM, system: str, text: str,
-        schema: type[Response], max_output: int, jpeg: bytes | list[tuple[str, bytes]] | None = None,
+        schema: type[Response], max_output: int,
+        jpeg: bytes | list[tuple[str, bytes]] | None = None,
     ) -> Response | None:
         marker = token_usage.set(None)
         start = perf_counter()
