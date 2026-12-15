@@ -73,3 +73,17 @@ def test_repeated_tools_terminate_the_tutor_graph() -> None:
         Tutor(RepeatingLLM(), tools).updates(TutorRequest(question="Practice on my weak areas."))
     )
     assert states[-1]["seen"] == ["get_progress"] and len(tools.calls) == 1
+
+
+def test_tutor_uses_the_normalized_singlish_question_and_sinhala_reply_language() -> None:
+    class SinglishLLM(FakeLLM):
+        def request(self, system, text, schema, *, max_output):
+            if schema is ScopeCheck:
+                return ScopeCheck(allowed=True, sinhala_question="මට අපහසු මාතෘකාවක් පුහුණු කරමු.")
+            if schema is ToolPlan:
+                assert json.loads(text)["question"] == "මට අපහසු මාතෘකාවක් පුහුණු කරමු."
+            return super().request(system, text, schema, max_output=max_output)
+
+    tutor = Tutor(SinglishLLM(), FakeTools())
+    frames = "".join(events(tutor, TutorRequest(question="mata apahasu mathrukawak puhunu karamu")))
+    assert '"language": "si"' in frames and '"refused": false' in frames

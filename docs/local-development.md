@@ -147,6 +147,8 @@ ollama pull qwen3:4b
 
 Use the web study desk or send an authenticated `POST /ask` with `question` and optional `subject`, `language`, and `model` fields. Responses arrive as server-sent events with `status`, `citations`, `delta`, and `done`. A citation includes the textbook document ID, PDF page, and printed page when available. The service checks that a cited quote appears in the retrieved passage before streaming the answer.
 
+Type Sinhala, Singlish such as `gamikayan kiyanne kuda`, or English in the Study Desk composer. The selected model converts recognized Singlish into Sinhala script for textbook search, including messages that mix Sinhala script with Singlish. The conversation keeps the original wording, and replies to these questions are in Sinhala by default. API callers can set `language` to choose the reply language explicitly.
+
 ```powershell
 curl.exe -N -H "Authorization: Bearer $accessToken" -H "Content-Type: application/json" -d '{"question":"What is evaporation?","subject":"science","language":"en"}' http://127.0.0.1:8000/ask
 .\.venv\Scripts\python.exe -X utf8 -m evals.smoke

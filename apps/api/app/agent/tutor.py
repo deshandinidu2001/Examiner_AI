@@ -6,8 +6,7 @@ from typing import Literal, Protocol, TypedDict
 from langgraph.graph import END, START, StateGraph
 from pydantic import BaseModel, ConfigDict, Field, PositiveInt
 
-from app.guardrails.policy import StudyPolicy, blocked, redact
-from app.ingest.page_text import score_text
+from app.guardrails.policy import StudyPolicy, blocked, has_sinhala, redact
 from app.llm.provider import StructuredLLM
 from app.schemas.study import AskRequest, Citation
 
@@ -112,9 +111,7 @@ class Tutor:
             (item.topic_id for item in reversed(state["observations"]) if item.topic_id),
             request.topic_id,
         )
-        language = request.language or (
-            "si" if score_text(query, "embedded").language == "si" else "en"
-        )
+        language = request.language or ("si" if has_sinhala(query) else "en")
         LOGGER.info("Tutor tool=%s step=%s", plan.tool, len(state["seen"]) + 1)
         if blocked(query) or (plan.tool == "grade_answer" and request.session_id is None):
             response = Observation(
@@ -133,11 +130,12 @@ class Tutor:
         }
 
     def updates(self, request: TutorRequest) -> Iterator[TutorState]:
-        question = redact(request.question)
-        if blocked(question) or not StudyPolicy(self.model).allow(question):
+        question = StudyPolicy(self.model).prepare_question(request.question)
+        if question is None:
             return
+        language = request.language or ("si" if has_sinhala(question) else "en")
         initial: TutorState = {
-            "request": request,
+            "request": request.model_copy(update={"language": language}),
             "question": question,
             "plan": None,
             "seen": [],

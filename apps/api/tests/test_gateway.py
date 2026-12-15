@@ -45,3 +45,17 @@ def test_report_uses_observed_samples() -> None:
     assert report(["Uvicorn starting", *rows]) == {
         "study.embed": {"count": 20, "p50_ms": 10.5, "p95_ms": 19.0}
     }
+
+
+def test_scope_conversion_is_not_written_to_the_cache() -> None:
+    result = ScopeCheck(allowed=True, sinhala_question="වැසි ජලය යනු කුමක්ද?")
+    primary = MagicMock(model="fixture")
+    primary.request.return_value = result
+    redis = MagicMock()
+    redis.get.return_value = None
+    transaction = redis.pipeline.return_value.__enter__.return_value
+    transaction.incr.return_value.expire.return_value.execute.return_value = (1, True)
+    gateway = Gateway(primary, GatewaySettings(), redis)
+    example = "wesi jalaya kiyanne mokakda?"
+    assert gateway.request("scope", example, ScopeCheck, max_output=50) == result
+    redis.set.assert_not_called()

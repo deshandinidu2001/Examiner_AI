@@ -3,7 +3,7 @@ import { expect, test } from "@playwright/test";
 test("a narrow Sinhala composer keeps the send button visible with a topic selected", async ({ page }) => {
   await page.setViewportSize({ width: 320, height: 740 });
   const topic = "පාසල් වත්තේ වැසි ජලය එකතු කර ආරක්ෂා කරන ක්‍රම";
-  const text = "වැසි ජලය ගබඩා කරන්නේ කෙසේද?";
+  const text = "wesi jalaya gabada karanne kohomada?";
   await page.route("**/api/**", async (route) => {
     const path = new URL(route.request().url()).pathname;
     if (path === "/api/auth/refresh") {
@@ -48,8 +48,11 @@ test("a narrow Sinhala composer keeps the send button visible with a topic selec
   expect(bounds!.x + bounds!.width).toBeLessThanOrEqual(320);
   const request = page.waitForRequest("**/api/ask");
   await send.click();
-  expect((await request).postDataJSON()).toMatchObject({
-    question: text, subject: "science", topic_id: 8, language: "si", model: "gemini-3.8-flash",
+  const payload = (await request).postDataJSON();
+  expect(payload).toMatchObject({
+    question: text, subject: "science", topic_id: 8, model: "gemini-3.8-flash",
   });
+  expect(payload.language).toBeUndefined();
+  await expect(page.getByText(text, { exact: true })).toBeVisible();
   await expect(page.getByText("ජලය ටැංකියක ගබඩා කරයි.")).toBeVisible();
 });

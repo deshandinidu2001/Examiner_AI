@@ -20,7 +20,7 @@ from app.grading.review import (
     locate_mcq_topic,
     scanned_context,
 )
-from app.guardrails.policy import ClaimCheck, ScopeCheck, SearchTranslation, StudyPolicy
+from app.guardrails.policy import ClaimCheck, Rewrite, ScopeCheck, SearchTranslation, StudyPolicy
 from app.ingest.topics import chapter_slug
 from app.llm.gemini import GeminiSettings
 from app.main import app
@@ -188,6 +188,44 @@ def test_english_retry_uses_sinhala_and_keeps_subject_and_topic() -> None:
     answer = service.answer(AskRequest(question=en, subject="science", topic_id=8, language="en"))
     assert queries == [en, si]
     assert answer.language == "en" and answer.citations[0].pdf_page == SOURCE.pdf_page
+
+
+@pytest.mark.parametrize(("question", "normalized", "preference", "expected_language"), [
+    ("wesi jalaya ekathu karanne kohomada?", "වැසි ජලය එකතු කරන්නේ කෙසේද?", None, "si"),
+    ("වැසි ජලය එකතු කරන්නේ kohomada?", "වැසි ජලය එකතු කරන්නේ කෙසේද?", None, "si"),
+    ("wesi jalaya kiyanne mokakda?", "වැසි ජලය යනු කුමක්ද?", "en", "en"),
+    ("What is rainwater?", None, None, "en"),
+])
+def test_study_search_normalizes_singlish_and_keeps_verified_sources(
+    question, normalized, preference, expected_language,
+) -> None:
+    query = normalized or question
+
+    class Search:
+        def search(self, text, subject, topic_id):
+            assert (text, subject, topic_id) == (query, "science", 8)
+            return [SOURCE]
+
+    class Model(FakeLLM):
+        def request(self, system, text, schema, *, max_output):
+            if schema is ScopeCheck:
+                return schema(allowed=True, sinhala_question=normalized)
+            if schema is Rewrite:
+                assert query in text
+                return schema(question=query)
+            if schema is ClaimCheck:
+                assert query in text
+                return schema(grounded=True)
+            assert f"Answer in {'Sinhala' if expected_language == 'si' else 'English'}." in system
+            return super().request(system, text, schema, max_output=max_output)
+
+    model = Model()
+    result = StudyService(Search(), model, policy=StudyPolicy(model)).answer(
+        AskRequest(question=question, subject="science", topic_id=8, language=preference),
+        {"summary": "වැසි ජලය ගැන කලින් කතා කළා."},
+    )
+    assert result.language == expected_language and not result.refused
+    assert result.citations[0].quote == SOURCE.text
 
 
 def test_rrf_promotes_documents_seen_by_both_retrievers() -> None:

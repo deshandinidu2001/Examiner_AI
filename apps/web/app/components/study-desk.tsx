@@ -20,7 +20,7 @@ const copy = {
   en: {
     title: "Study desk", newChat: "New conversation", prompt: "What are you studying today?",
     intro: "Ask a question from your textbook or choose a subject to narrow the search.",
-    question: "Your question", placeholder: "Ask Examiner AI…", subject: "Subject", all: "All subjects",
+    question: "Your question", placeholder: "Ask in Sinhala, Singlish, or English…", subject: "Subject", all: "All subjects",
     topic: "Topic", allTopics: "All topics", tutor: "Tutor mode", send: "Send question",
     searching: "Searching textbooks…", sources: "Textbook sources", open: "Browse library",
     empty: "Open the exact textbook page when a reply includes a source.",
@@ -31,7 +31,7 @@ const copy = {
   si: {
     title: "අධ්‍යයන කවුළුව", newChat: "නව සංවාදයක්", prompt: "අද ඔබ ඉගෙන ගන්නේ කුමක්ද?",
     intro: "පෙළපොත ගැන ප්‍රශ්නයක් අසන්න. සෙවුම සීමා කිරීමට විෂයක් තෝරන්න.",
-    question: "ඔබේ ප්‍රශ්නය", placeholder: "ප්‍රශ්නයක් අසන්න…", subject: "විෂය", all: "සියලු විෂයයන්",
+    question: "ඔබේ ප්‍රශ්නය", placeholder: "සිංහලෙන්, Singlish හෝ ඉංග්‍රීසියෙන් අසන්න…", subject: "විෂය", all: "සියලු විෂයයන්",
     topic: "මාතෘකාව", allTopics: "සියලු මාතෘකා", tutor: "උපකාරක ගුරු ප්‍රකාරය", send: "ප්‍රශ්නය යවන්න",
     searching: "පෙළපොත් සොයමින්…", sources: "පෙළපොත් මූලාශ්‍ර", open: "පුස්තකාලයට යන්න",
     empty: "පිළිතුරේ මූලාශ්‍රයක් තිබේ නම් අදාළ පෙළපොත් පිටුව විවෘත කරන්න.",
@@ -141,7 +141,7 @@ export function StudyDesk({
         method: "POST", signal: controller.signal,
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
-          question: text, subject: subject || null, language, topic_id: topic ?? null, model: modelSelection.value,
+          question: text, subject: subject || null, topic_id: topic ?? null, model: modelSelection.value,
           conversation_id: identifier, ...(tutor ? { subject_id: selected?.id } : {}),
         }),
       });

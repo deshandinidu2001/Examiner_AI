@@ -3,9 +3,8 @@ from dataclasses import replace
 from time import perf_counter
 from unicodedata import normalize
 
-from app.guardrails.policy import StudyPolicy, blocked, redact
+from app.guardrails.policy import StudyPolicy, blocked, has_sinhala, redact
 from app.ingest.mcq import clean
-from app.ingest.page_text import score_text
 from app.ingest.textbook_chunks import grapheme_boundaries, grapheme_floor
 from app.llm.provider import StructuredLLM
 from app.retrieval.search import Passage, Search, stage
@@ -14,7 +13,6 @@ from app.schemas.study import AskRequest, Citation, GroundedAnswer, Language, St
 LANGUAGE_PROMPT = {
     "en": "Answer in English.",
     "si": "Answer in Sinhala.",
-    "mixed": "Match the user's mix of Sinhala and English.",
 }
 
 
@@ -80,8 +78,10 @@ class StudyService:
         }
 
     def answer(self, request: AskRequest, history: dict[str, object] | None = None) -> StudyAnswer:
-        language: Language = (
-            request.language or score_text(request.question, "embedded").language or "en"
+        original = redact(request.question)
+        question = self.policy.prepare_question(original) if self.policy else original
+        language: Language = request.language or (
+            "si" if has_sinhala(question or original) else "en"
         )
         refusal = StudyAnswer(
             answer="මම දන්නේ නැහැ." if language == "si" else "I don't know.",
@@ -89,15 +89,14 @@ class StudyService:
             citations=[],
             refused=True,
         )
-        question = redact(request.question)
-        if blocked(question) or (self.policy and not self.policy.allow(question)):
+        if question is None or blocked(question):
             return refusal
         if history and self.policy:
             question = self.policy.rewrite(question, history)
         candidates = self.candidates(question, request)
         if (
             not candidates and self.translate_english and self.policy
-            and language == "en" and score_text(question, "embedded").language in ("en", None)
+            and not has_sinhala(question)
             and (translated := self.policy.sinhala_query(question))
         ):
             candidates = self.candidates(translated, request)

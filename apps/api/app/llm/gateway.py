@@ -89,7 +89,7 @@ class Gateway:
         self, system: str, text: str, schema: type[Response], *, max_output: int,
         jpeg: bytes | None = None,
     ) -> Response | None:
-        # Scope responses contain only an allow/deny flag. Prompts never enter Redis.
+        # Cache only the allow/deny decision. Converted questions may include private text.
         key = None
         if jpeg is None and schema.__name__ == "ScopeCheck":
             body = json.dumps([
@@ -114,7 +114,7 @@ class Gateway:
             except LocalModelError:
                 if index == len(providers) - 1:
                     raise
-        if key and result is not None:
+        if key and result is not None and not getattr(result, "sinhala_question", None):
             try:
                 self.redis.set(key, result.model_dump_json(), ex=120)
             except RedisError:

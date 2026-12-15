@@ -10,8 +10,8 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.agent.tools import TutoringTools
 from app.agent.tutor import Tutor, TutorRequest
 from app.grading.essay import GradingUnavailable
+from app.guardrails.policy import has_sinhala
 from app.ingest.bge_m3 import EmbeddingError
-from app.ingest.page_text import score_text
 from app.llm.gateway import llm_actor
 from app.llm.local import LocalModelError
 from app.llm.provider import StructuredLLM
@@ -29,9 +29,6 @@ def events(tutor: Tutor, request: TutorRequest, user_id: int | None = None) -> I
     yield event("status", {"state": "planning"})
     state = None
     count = 0
-    language = request.language or (
-        "si" if score_text(request.question, "embedded").language == "si" else "en"
-    )
     try:
         updates = iter(tutor.updates(request))
         while True:
@@ -56,6 +53,8 @@ def events(tutor: Tutor, request: TutorRequest, user_id: int | None = None) -> I
         yield event("error", {"message": "The tutor could not complete that request."})
         return
     observations = state["observations"] if state else []
+    resolved = state["request"] if state else request
+    language = resolved.language or ("si" if has_sinhala(request.question) else "en")
     if observations:
         text = "\n\n".join(item.text for item in observations)
         citations = {
