@@ -230,7 +230,10 @@ export function Workspace() {
     setSource(undefined);
   }
 
-  const back = !route?.slug && section === "subjects" ? undefined : {
+  const depth = pathname.split("/").length;
+  const back = view === "papers" && depth > 4 ? {
+    label: t.papers, action:()=>navigate(pathname.split("/").slice(0,-1).join("/")),
+  } : !route?.slug && section === "subjects" ? undefined : {
     label: subjectName && section !== "subject" ? subjectName : t.subjects,
     action: () => {
       if (subject && section !== "subject") {
@@ -320,7 +323,7 @@ export function Workspace() {
               subjects={subjects} catalogue={catalogue}
               retry={() => { setCatalogue("loading"); setReload((n) => n + 1); }}
               openSubject={(slug) => navigate(subjectPath(slug))} />}
-            {view === "papers" && subject && <ResumePractice accountId={account.id} language={language} subjects={[subject]}
+            {view === "papers" && depth===4 && subject && <ResumePractice accountId={account.id} language={language} subjects={[subject]}
               resume={async (id) => {
                 const desk = examDesk.current;
                 if (!desk) return;
@@ -333,7 +336,7 @@ export function Workspace() {
               onLibrary={() => navigate(subject ? subjectPath(subject.slug, "library") : "/library")} />}
             {section === "library" && <LibraryDesk key={librarySubject} initialSubject={librarySubject} language={language} subjects={subject ? [subject] : subjects} onOpen={setSource} />}
             <div hidden={section !== "practice"}>
-              <ExamDesk ref={examDesk} accountId={account.id} active={section === "practice"} language={language}
+              <ExamDesk pathname={pathname} go={navigate} ref={examDesk} accountId={account.id} active={section === "practice"} language={language}
                 setupSubject={section === "practice" ? subject : undefined} topicPractice={view === "mcqs"}
                 openPractice={() => navigate("/practice")}
                 subjects={subjects} modelSelection={modelSelection} onSource={setSource} />

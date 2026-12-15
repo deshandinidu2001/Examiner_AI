@@ -788,3 +788,12 @@ button:disabled { opacity: .65; cursor: default; }
  .chat-composer { padding:9px; }
  .chat-intro .sketch { width:76px; }
 }
+.year-grid { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(240px,100%),1fr)); gap:18px; max-width:880px; margin:24px auto; }
+.year-card { display:grid; gap:10px; background:white; border:1px solid var(--border); border-radius:18px; padding:26px; color:var(--muted); }
+.year-card strong { font:500 2.2rem var(--display); color:var(--accent-ink); }
+.year-card:hover,.year-card:has(:checked) { background:var(--accent-wash); border-color:var(--accent); }
+.confirm { margin:auto; border-radius:24px; padding:32px; width:min(92%,425px); color:var(--ink); }
+.confirm h3 { font-size:1.65rem; margin:12px 0; font-weight:640; }
+.confirm button { margin:22px 4px 0; }
+.confirm::backdrop { background:#19163866; }
+.resume-practice { max-width:900px; margin-inline:auto; }

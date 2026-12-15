@@ -140,6 +140,12 @@ async function fixtureApi(page: Page, withSource = false, lookupReady?: Promise<
   return () => state;
 }
 
+async function startPaper(page:Page, mode="MCQ") {
+  await page.getByRole("button",{name:mode+" Paper",exact:true}).click();
+  await page.getByRole("button",{name:/2025/}).click();
+  await page.getByRole("button",{name:"Start exam"}).click();
+}
+
 async function openPaper(page: Page) {
   await page.goto("/");
   await page.getByRole("button", { name: /^Science/ }).click();
@@ -186,11 +192,11 @@ test("a student can set up, flag, and submit a timed MCQ", async ({ page }) => {
   await openPaper(page);
   await page.reload();
   await expect(page.getByRole("banner").getByRole("button", { name: "Science" })).toBeVisible();
-  await page.getByRole("radio", { name: "Total and per question" }).check();
-  await page.getByRole("button", { name: "Start practice" }).click();
+  await expect(page.getByRole("main").getByRole("button")).toHaveCount(3);
+  await startPaper(page);
   await expect(page.getByText("Past paper · 2025", { exact: true })).toBeVisible();
   await expect(page.getByLabel("Time remaining")).toBeVisible();
-  await expect(page.getByLabel("Question time", { exact: true })).toBeVisible();
+  await expect(page.getByLabel("Question time", { exact: true })).toHaveCount(0);
   await page.getByRole("radio", { name: /A water tank/ }).check();
   await page.getByRole("button", { name: "Flag for review" }).click();
   await expect(page.getByRole("button", { name: "Question 1", exact: true }))
@@ -225,7 +231,7 @@ test("MCQ practice puts answers beside the original PDF and follows the selected
   await page.setViewportSize({ width: 1366, height: 768 });
   const snapshot = await fixtureApi(page, true);
   await openPaper(page);
-  await page.getByRole("button", { name: "Start practice" }).click();
+  await startPaper(page);
   const paper = page.getByRole("region", { name: "Original paper" });
   const canvas = paper.locator("canvas");
   const radio = page.getByRole("radio", { name: "Answer 1", exact: true });
@@ -272,8 +278,7 @@ test("an essay opens its original paper beside the editor", async ({ page }) => 
   await fixtureApi(page, true);
   await page.setViewportSize({ width: 1366, height: 768 });
   await openPaper(page);
-  await page.getByLabel("Question type").selectOption("essay");
-  await page.getByRole("button", { name: "Start practice" }).click();
+  await startPaper(page,"Essay");
   const paper = page.getByRole("region", { name: "Original paper" });
   await expect(paper.getByRole("status")).toHaveText("Page 2 / 2", { timeout: 15000 });
   const box = (await paper.boundingBox())!;
@@ -316,10 +321,7 @@ test("Part II keeps only chosen answers, tables, drawings, map labels and scanne
   const click = (name: string) => page.getByRole("button", { name, exact: true }).click();
   await page.goto("/subjects/history");
   await click("Paper Practice");
-  await page.getByLabel("Question type").selectOption("essay");
-  await expect(page.getByRole("combobox", { name: "Subject", exact: true })).toHaveValue("3");
-  await expect(page.getByLabel("Number of questions")).toHaveCount(0);
-  await click("Start practice");
+  await startPaper(page,"Essay");
   await click("Question 7");
   await expect(page.getByText("Page 2 / 2")).toBeVisible();
   await click("Insert number");
@@ -363,8 +365,7 @@ test("a Sinhala essay answer survives autosave and browser reload", async ({ pag
   await page.clock.install();
   const snapshot = await fixtureApi(page);
   await openPaper(page);
-  await page.getByLabel("Question type").selectOption("essay");
-  await page.getByRole("button", { name: "Start practice" }).click();
+  await startPaper(page,"Essay");
   await page.getByRole("button", { name: "සිංහල", exact: true }).click();
   const draft = "ශ්‍රී ලංකාවේ වැසි ජලය බඳුනක රැස් කරයි.";
   await page.getByRole("textbox", { name: "ඔබේ රචනා පිළිතුර" }).fill(draft);
@@ -377,7 +378,7 @@ test("a Sinhala essay answer survives autosave and browser reload", async ({ pag
 
 test("practice generation sends the selected Gemini model", async ({ page }) => {
   await fixtureApi(page);
-  await openPaper(page);
+  await page.goto("/subjects/science/mcqs");
   await page.getByLabel("Question type").selectOption("essay");
   await page.getByLabel("Question source").selectOption("mixed");
   await page.getByRole("combobox", { name: "AI model" }).selectOption("gemini-3.5-flash-lite");
@@ -389,7 +390,7 @@ test("practice generation sends the selected Gemini model", async ({ page }) => 
 
 test("topic practice shows its count and navigates to the original numbered question", async ({ page }) => {
   await fixtureApi(page);
-  await openPaper(page);
+  await page.goto("/subjects/science/mcqs");
   await page.getByLabel("Question source").selectOption("topic");
   await page.getByLabel("Question origin").selectOption("past_paper");
   await page.getByLabel("Filter by year").fill("2025");
@@ -462,7 +463,7 @@ test("Subjects opens the filtered library and resumes an owned exam on a new dev
   await expect(page.getByRole("combobox", { name: "Subject" })).toHaveValue("2");
   await page.getByRole("banner").getByRole("button", { name: "Science" }).click();
   await activities.getByRole("button", { name: "Paper Practice" }).click();
-  await page.getByRole("button", { name: "Start practice" }).click();
+  await startPaper(page);
   await page.getByRole("button", { name: "Next question" }).click();
   await expect(page.getByRole("heading", { name: "Question 2 / 2" })).toBeVisible();
   await page.evaluate(() => {
@@ -529,7 +530,9 @@ test("subject routes select paper or topic setup and reject unavailable destinat
   await expect(page.getByRole("combobox", { name: "Subject", exact: true })).toHaveValue("3");
   await page.goBack();
   await activities.getByRole("button", { name: "Paper Practice" }).click();
-  await expect(page.getByLabel("Question source")).toHaveValue("paper");
+  await expect(page.getByLabel("Question source")).toHaveCount(0);
+  await page.getByRole("button",{name:"Full Paper"}).click();
+  await expect(page.getByText("No playable papers yet.")).toBeVisible();
   await page.goto("/subjects/unknown/study");
   await expect(page.getByRole("main").getByRole("alert")).toHaveText("This subject is unavailable.");
   await expect(page.getByRole("heading", { name: "Study desk" })).toHaveCount(0);
@@ -558,4 +561,14 @@ test("registration checks matching passwords and restores the selected language"
   await page.getByRole("button",{name:"සිංහල"}).click();
   await page.locator("button[type=submit]").click();
   await expect(page.getByRole("heading",{name:"විෂයක් තෝරන්න"})).toBeVisible();
+});
+test("full paper pairs the source document and uses official time",async ({page})=>{
+  await fixtureApi(page);
+  await openPaper(page);
+  await page.getByRole("button",{name:"Full Paper"}).click();
+  await page.getByRole("button",{name:/2025/}).click();
+  await expect(page.getByRole("dialog")).toContainText("4 questions · 16 min");
+  const request=page.waitForRequest("**/api/sessions");
+  await page.getByRole("button",{name:"Start exam"}).click();
+  expect((await request).postDataJSON()).toMatchObject({paper_id:10,mode:"full",timer_mode:"total_only"});
 });

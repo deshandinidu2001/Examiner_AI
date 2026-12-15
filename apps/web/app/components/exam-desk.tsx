@@ -6,6 +6,7 @@ import { api, type Language, type Subject } from "../lib/api";
 import { examRequest, timerLabel, type ExamResult, type ExamView, type McqReview, type Paper, type QuizItem, type TextbookReference } from "../lib/exam";
 import { examCopy, type ExamCopy } from "./exam-copy";
 import type { ModelSelection } from "./model-picker";
+import { PaperBrowser } from "./paper-browser";
 import { PaperSetup } from "./paper-setup";
 import { bookletCopy } from "./booklet-copy";
 
@@ -177,8 +178,9 @@ function Results({ result, copy: t, busy, failed, grade, reset, onSource, langua
 }
 
 export function ExamDesk({
-  accountId, active, language, subjects, setupSubject, topicPractice, openPractice, modelSelection, onSource, ref,
+  pathname, go, accountId, active, language, subjects, setupSubject, topicPractice, openPractice, modelSelection, onSource, ref,
 }: {
+  pathname:string; go:(path:string)=>void;
   setupSubject?: Subject;
   topicPractice: boolean;
   openPractice: () => void;
@@ -192,7 +194,7 @@ export function ExamDesk({
 }) {
   const t = examCopy[language];
   const storageKey = `examiner.session.${accountId}`;
-  const [papers, setPapers] = useState<Paper[]>([]);
+  const [papers, setPapers] = useState<Paper[]>();
   const [snapshot, setSnapshot] = useState<Snapshot>();
   const [result, setResult] = useState<ExamResult>();
   const [now, setNow] = useState(0);
@@ -356,6 +358,7 @@ export function ExamDesk({
   }
 
   function reset() {
+    if (!setupSubject) go("/");
     localStorage.removeItem(storageKey);
     setResult(undefined);
     setNoMatches(false);
@@ -372,16 +375,27 @@ export function ExamDesk({
       </button>
     </section>
   );
-  if (!returnToPractice && (setupSubject || (!result && !exam))) {
+  if (setupSubject && !topicPractice) {
+    const [, , , , mode, year] = pathname.split("/");
+    return <><PaperBrowser subject={setupSubject} language={language} papers={papers}
+      mode={mode as ExamView["mode"]} year={year ? Number(year) : undefined} go={go}
+      disabled={busy} onStart={start} error={error || noMatches} />
+      {(error || noMatches) && <p className="error" role="alert">{t.loadError}</p>}</>;
+  }
+  if (!returnToPractice && setupSubject) {
     return <>
       <PaperSetup key={`${setupSubject?.id ?? "all"}-${topicPractice}`}
-        language={language} subjects={setupSubject ? [setupSubject] : subjects} papers={papers}
+        language={language} subjects={setupSubject ? [setupSubject] : subjects} papers={papers ?? []}
         topicPractice={topicPractice} modelSelection={modelSelection}
         copy={t} disabled={busy} onStart={start} onSource={onSource} />
       {error && <p className="error" role="alert">{t.loadError}</p>}
       {noMatches && <p className="error" role="alert">{t.tooFewQuestions}</p>}
     </>;
   }
+  if (!exam && !result) return active ? <section className="choice-page">
+    {error && <p role="alert">{t.loadError}</p>}
+    <button className="primary" onClick={()=>go("/")}>{language==="si"?"විෂයක් තෝරන්න":"Choose a subject"}</button>
+  </section> : null;
   if (result) return <Results result={result} copy={t} busy={busy} failed={error} reset={reset} onSource={onSource}
     language={language} selection={modelSelection}
     onReview={(next) => setResult((current) => current?.session_id === next.session_id ? next : current)}
