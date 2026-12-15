@@ -3,6 +3,7 @@ import type { NextRequest } from "next/server";
 type Context = { params: Promise<{ slug: string[] }> };
 
 const routes = {
+  // Keep the session-scoped booklet and scheme behind the authenticated proxy.
   GET: /^\/(?:auth\/me|subjects|library|documents\/\d+\/pdf|admin\/(?:documents|uploads(?:\/jobs\/[0-9a-f-]{36})?)|progress|study\/(?:models|history\/[0-9a-f-]{36})|exam\/(?:papers|topics|lecture-topics)|sessions\/\d+(?:\/result|\/review\/\d+)?)$/,
   POST: /^\/(?:auth\/(?:register|login|refresh|logout)|admin\/(?:subjects|uploads(?:\/\d+\/process)?)|ask|agent\/chat|practice\/generate|sessions(?:\/\d+\/(?:advance|submit|grade|answers\/\d+\/handwriting))?)$/,
   PUT: /^\/sessions\/\d+\/answers\/\d+$/,
@@ -42,7 +43,11 @@ async function proxy(request: NextRequest, context: Context) {
   const { slug } = await context.params;
   const path = "/" + slug.join("/");
   const method = request.method as keyof typeof routes;
-  if (!routes[method]?.test(path)) {
+  const booklet = /^\/sessions\/\d+\/booklet$/;
+  const bookletRoute = ((method === "GET" || method === "PUT") && booklet.test(path))
+    || (method === "GET" && /^\/sessions\/\d+\/booklet\/scheme$/.test(path))
+    || (method === "POST" && /^\/sessions\/\d+\/booklet\/review$/.test(path));
+  if (!bookletRoute && !routes[method]?.test(path)) {
     return Response.json({ detail: "Route unavailable." }, { status: 404 });
   }
   const origin = request.headers.get("origin");

@@ -113,7 +113,10 @@ function Results({ result, copy: t, busy, failed, grade, reset, onSource, langua
   const showReview = Boolean(result.session_id && missed.length);
   return (
     <section className="panel">
-      <h2>{t.result}</h2>
+      <div className="result-header">
+        <h2>{t.result}</h2>
+        <button className="secondary" type="button" disabled={busy} onClick={reset}>{t.again}</button>
+      </div>
       <div className="exam-score">{Number(result.earned_marks)} / {Number(result.possible_marks)} {t.points}</div>
       {result.pending && <p className="muted">{t.pending}</p>}
       <div className="exam-table-wrap">
@@ -156,7 +159,6 @@ function Results({ result, copy: t, busy, failed, grade, reset, onSource, langua
       {failed && <p role="alert" className="error">{t.failedGrade}</p>}
       <div className="quiz-actions">
         {result.pending && <button className="primary" type="button" disabled={busy} onClick={grade}>{busy ? t.grading : t.grade}</button>}
-        <button className="secondary" type="button" disabled={busy} onClick={reset}>{t.again}</button>
       </div>
     </section>
   );
@@ -416,13 +418,13 @@ export function ExamDesk({ accountId, active, language, subjects, modelSelection
   }
 
   const palette = <div className="quiz-numbers">{exam.questions.map((item) => (
-    <button key={item.id} type="button" aria-label={item.source_year && item.type === "mcq"
-      ? `${t.originalQuestion} ${item.number} · ${item.source_year}` : `${t.goto} ${item.position}`}
+    <button key={item.id} type="button" aria-label={`${t.goto} ${item.position}`}
+      title={item.source_year ? `${t.originalQuestion} ${item.number} · ${item.source_year}` : undefined}
       aria-current={item.position === current.position ? "step" : undefined}
       data-answered={Boolean(item.selected_option_id || item.answer_text)}
       data-flagged={item.flagged}
       disabled={closed || unavailable || (forwardOnly && item.position !== current.position)}
-      onClick={() => move(item.position)}>{item.source_year && item.type === "mcq" ? item.number : item.position}</button>
+      onClick={() => move(item.position)}>{item.position}</button>
   ))}</div>;
 
   return (

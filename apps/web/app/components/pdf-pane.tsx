@@ -74,7 +74,9 @@ export function PdfPane({ citation, language, anchor, question, originalRequest 
 
   useEffect(() => {
     const controller = new AbortController();
-    api(`/documents/${citation.document_id}/pdf`, { signal: controller.signal })
+    const url = citation.bookletSession ? `/sessions/${citation.bookletSession}/booklet/scheme`
+      : `/documents/${citation.document_id}/pdf`;
+    api(url, { signal: controller.signal })
       .then(async (response) => {
         if (!response.ok) throw new Error("PDF unavailable");
         const data = await response.arrayBuffer();
@@ -82,7 +84,7 @@ export function PdfPane({ citation, language, anchor, question, originalRequest 
       })
       .catch(() => { if (!controller.signal.aborted) setFailed(true); });
     return () => controller.abort();
-  }, [citation.document_id]);
+  }, [citation.document_id, citation.bookletSession]);
   useEffect(() => {
     const element = stage.current;
     if (!element) return;

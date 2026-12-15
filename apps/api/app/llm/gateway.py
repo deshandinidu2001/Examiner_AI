@@ -87,7 +87,7 @@ class Gateway:
 
     def request(
         self, system: str, text: str, schema: type[Response], *, max_output: int,
-        jpeg: bytes | None = None,
+        jpeg: bytes | list[bytes] | None = None,
     ) -> Response | None:
         # Cache only the allow/deny decision. Converted questions may include private text.
         key = None
@@ -123,7 +123,7 @@ class Gateway:
 
     def call(
         self, provider: LocalStructuredLLM | GeminiStructuredLLM, system: str, text: str,
-        schema: type[Response], max_output: int, jpeg: bytes | None = None,
+        schema: type[Response], max_output: int, jpeg: bytes | list[bytes] | None = None,
     ) -> Response | None:
         marker = token_usage.set(None)
         start = perf_counter()

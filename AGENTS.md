@@ -175,6 +175,7 @@ Run from the repository root in PowerShell. The [Docker demo](README.md#run-the-
 | D6 | Legible printed question number and direct navigation to the original highlighted PDF question | done | 36 |
 | E4 | Immediate marking-key review and hardware-aware shared textbook reranking | done | 37 |
 | B2 | Singlish and mixed-script questions in Study Desk and Tutor mode | done | 38 |
+| D7 | Sequential practice navigation, full Part II answer booklet, map drawing and handwritten scheme review | planned | 40 |
 | B3 | Verified textbook search for abbreviated Singlish paraphrases | done | 39 |
 
 ## Decisions

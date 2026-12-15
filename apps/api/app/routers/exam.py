@@ -8,7 +8,7 @@ from sqlalchemy.orm import Session
 
 from app.exam.engine import eligibility, lock_exam, question_bank_filters, start_exam
 from app.exam.worker import enqueue_expiry
-from app.models import Paper, Question, Topic, User
+from app.models import Document, Paper, Question, Topic, User
 from app.schemas.exam import (
     Advance,
     ExamResult,
@@ -45,13 +45,26 @@ def available_papers(engine: Store, user: Actor) -> list[PaperOption]:
     with Session(engine) as session:
         rows = session.execute(
             select(Paper, func.count(Question.id))
-            .join_from(Paper, Question)
-            .where(eligibility("full"))
+            .outerjoin(Question, (Question.paper_id == Paper.id) & eligibility("full"))
             .group_by(Paper.id)
             .order_by(Paper.subject_id, Paper.year.desc(), Paper.type)
         )
-        return [
+        options = []
+        for paper, count in rows:
+            booklet = False
+            if paper.type == "essay" and paper.scheme_document_id:
+                source = session.get(Document, paper.document_id)
+                scheme = session.get(Document, paper.scheme_document_id)
+                booklet = bool(source and scheme and source.type == "paper"
+                    and scheme.type == "scheme" and all(
+                        d.status == "extracted" and d.subject_id == paper.subject_id
+                        and d.year == paper.year for d in (source, scheme)
+                    ))
+            if not count and not booklet:
+                continue
+            options.append(
             PaperOption(
+                booklet=booklet,
                 id=paper.id,
                 document_id=paper.document_id,
                 subject_id=paper.subject_id,
@@ -59,10 +72,11 @@ def available_papers(engine: Store, user: Actor) -> list[PaperOption]:
                 type=paper.type,
                 status=paper.parse_status,
                 duration_minutes=paper.duration_minutes,
-                available_questions=count,
+                available_questions=paper.expected_question_count if booklet
+                and paper.expected_question_count else count,
             )
-            for paper, count in rows
-        ]
+            )
+        return options
 
 
 @router.post("/sessions", status_code=201)

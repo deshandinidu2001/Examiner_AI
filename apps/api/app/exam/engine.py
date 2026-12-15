@@ -7,6 +7,7 @@ from fastapi import HTTPException
 from sqlalchemy import ColumnElement, case, exists, func, or_, select
 from sqlalchemy.orm import Session
 
+from app.exam.booklet import prepare_booklet
 from app.exam.paper_focus import question_focus
 from app.models import (
     Attempt,
@@ -154,12 +155,18 @@ class RunningExam:
     rows: list[tuple[SessionAnswer, Question]]
 
     @property
+    def in_booklet(self) -> bool:
+        return self.record.booklet is not None and self.record.current_position > len(self.rows)
+
+    @property
     def current(self) -> SessionAnswer:
         return self.rows[self.record.current_position - 1][0]
 
     def activate(self, position: int, time: datetime) -> None:
         self.record.current_position = position
         self.record.active_since = time
+        if self.in_booklet:
+            return
         active = self.current
         if active.question_started_at is None:
             active.question_started_at = time
@@ -176,7 +183,8 @@ class RunningExam:
         return max(0, int((min(time, cutoff) - since).total_seconds()))
 
     def settle(self, time: datetime) -> None:
-        self.current.time_spent += self.active_seconds(time)
+        if not self.in_booklet:
+            self.current.time_spent += self.active_seconds(time)
         self.record.active_since = time
 
     def synchronize(self, now: datetime) -> None:
@@ -250,7 +258,7 @@ class RunningExam:
             )
 
     def public_view(self, now: datetime) -> ExamView:
-        deadline = self.current.question_deadline_at
+        deadline = None if self.in_booklet else self.current.question_deadline_at
         warning = bool(deadline and deadline <= now and self.record.on_expiry == "warn_only")
         all_options = self.options()
         paper = self.transaction.get(Paper, self.record.paper_id) if self.record.paper_id else None
@@ -316,6 +324,7 @@ class RunningExam:
                 )
             )
         return ExamView(
+            booklet=self.record.booklet,
             id=self.record.id,
             status=self.record.status,
             mode=self.record.mode,
@@ -374,7 +383,7 @@ class RunningExam:
         if now >= self.record.deadline_at:
             raise HTTPException(409, "The session timer has ended.")
         target = move.position or self.record.current_position + 1
-        if target > len(self.rows):
+        if target > len(self.rows) + int(self.record.booklet is not None):
             raise HTTPException(422, "There is no question at that position.")
         if target == self.record.current_position:
             return
@@ -423,6 +432,7 @@ class RunningExam:
                 )
             )
         return ExamResult(
+            booklet=self.record.booklet,
             session_id=self.record.id,
             attempt_id=attempt.id,
             earned_marks=attempt.earned_marks,
@@ -450,15 +460,33 @@ def lock_exam(session: Session, session_id: int, user_id: int | None = None) -> 
         .order_by(SessionAnswer.position)
     )
     rows = [(answer, question) for answer, question in records]
-    if not rows or exam.current_position > len(rows):
+    if exam.current_position > len(rows) + int(exam.booklet is not None):
         raise HTTPException(409, "The session has no active question.")
     return RunningExam(session, exam, rows)
 
 
 def start_exam(session: Session, user_id: int, setup: Setup, now: datetime) -> RunningExam:
-    questions, paper_minutes = eligible_questions(session, setup)
+    booklet = None
+    if setup.booklet:
+        paper = session.get(Paper, setup.paper_id)
+        if not paper or paper.type != ("essay" if setup.mode == "essay" else "mcq"):
+            raise HTTPException(422, "Choose the matching paper type.")
+        writing = session.scalars(select(Paper).where(
+            Paper.document_id == paper.document_id, Paper.type == "essay",
+            Paper.year == paper.year, Paper.subject_id == paper.subject_id,
+        )).one_or_none()
+        if not writing:
+            raise HTTPException(422, "Part II is unavailable.")
+        booklet = prepare_booklet(session, writing)
+        questions, paper_minutes = [], writing.duration_minutes
+        if setup.mode == "full":
+            questions, minutes = eligible_questions(session, setup.model_copy(update={"mode": "mcq"}))
+            paper_minutes += minutes
+    else:
+        questions, paper_minutes = eligible_questions(session, setup)
     total, seconds, rule = timer_settings(setup, len(questions), paper_minutes)
     record = ExamSession(
+        booklet=booklet,
         user_id=user_id,
         paper_id=setup.paper_id if setup.source == "paper" else None,
         mode=setup.mode,

@@ -56,6 +56,8 @@ export function PaperSetup({ language, subjects, papers, modelSelection, copy: t
   const selectedYears = paperYears.filter((item) => years.includes(item.year));
   const lectureCount = selectedYears.reduce((sum, item) => sum + item.available_questions, 0);
   const linked = mode === "full" && selected ? pairedEssay(selected) : undefined;
+  const booklet = source === "paper" && Boolean((linked ?? selected)?.booklet);
+  const timing = booklet ? "total_only" : timer;
   const availableCount = source === "paper" && selected
     ? selected.available_questions + (linked?.available_questions ?? 0)
     : source === "topic" ? Math.min(chosenTopic?.available_questions ?? 0, 100)
@@ -66,7 +68,7 @@ export function PaperSetup({ language, subjects, papers, modelSelection, copy: t
   const expiry = rule || (mode === "mcq" ? "lock_and_advance" : "warn_only");
   const minimum = mode === "mcq" ? 15 : 120;
   const perQuestion = Number(per) || Math.floor(totalSeconds / Math.max(numberOfQuestions, 1));
-  const invalidTimer = timer === "per_question"
+  const invalidTimer = timing === "per_question"
     && (perQuestion < minimum || perQuestion * numberOfQuestions > totalSeconds);
 
   useEffect(() => {
@@ -82,6 +84,7 @@ export function PaperSetup({ language, subjects, papers, modelSelection, copy: t
     event.preventDefault();
     void onStart({
       mode,
+      booklet,
       source,
       paper_id: source === "paper" ? selected?.id : null,
       subject_id: subjectId,
@@ -90,12 +93,12 @@ export function PaperSetup({ language, subjects, papers, modelSelection, copy: t
       year: source !== "paper" && !lectureMcq && filteredYear ? Number(filteredYear) : null,
       years: lectureMcq ? selectedYears.map((item) => item.year) : undefined,
       question_source: source !== "paper" && !lectureMcq ? origin || null : null,
-      generated_question_id: !lectureMcq && origin === "generated" ? generated?.question_id : undefined,
-      question_count: lectureMcq ? undefined : count ? Number(count) : source === "paper" ? null : numberOfQuestions,
-      timer_mode: timer,
+      generated_question_id: source !== "paper" && !lectureMcq && origin === "generated" ? generated?.question_id : undefined,
+      question_count: lectureMcq || booklet ? undefined : count ? Number(count) : source === "paper" ? null : numberOfQuestions,
+      timer_mode: timing,
       total_seconds: total ? Number(total) : null,
-      per_question_seconds: timer === "per_question" && per ? Number(per) : null,
-      on_expiry: timer === "per_question" ? expiry : null,
+      per_question_seconds: timing === "per_question" && per ? Number(per) : null,
+      on_expiry: timing === "per_question" ? expiry : null,
     });
   }
 
@@ -160,7 +163,7 @@ export function PaperSetup({ language, subjects, papers, modelSelection, copy: t
             <select value={selected?.id ?? ""} onChange={(event) => { setPaper(Number(event.target.value)); setCount(""); }}>
               {!matches.length && <option value="">{t.noPapers}</option>}
               {matches.map((item) => <option key={item.id} value={item.id}>
-                {item.year}{item.status === "partial" ? ` (${t.partial})` : ""}
+                {item.year}{item.status === "partial" && !item.booklet ? ` (${t.partial})` : ""}
               </option>)}
             </select>
           </label>}
@@ -205,7 +208,7 @@ export function PaperSetup({ language, subjects, papers, modelSelection, copy: t
               }} />
             </label>}
           </>}
-          {!lectureMcq && <label>{t.count}
+          {!lectureMcq && !booklet && <label>{t.count}
             <input type="number" min={mode === "full" ? 2 : 1}
               max={source === "paper" || source === "topic" ? availableCount : 100}
               disabled={source === "topic" && !chosenTopic} value={count}
@@ -216,12 +219,12 @@ export function PaperSetup({ language, subjects, papers, modelSelection, copy: t
               onChange={(event) => setTotal(event.target.value)} placeholder={String(totalSeconds)} />
           </label>
         </div>
-        <fieldset className="timer-choice">
+        {!booklet && <fieldset className="timer-choice">
           <legend>{t.timerMode}</legend>
           <label><input type="radio" name="exam-timer" value="total_only" checked={timer === "total_only"} onChange={() => setTimer("total_only")} /> {t.totalOnly}</label>
           <label><input type="radio" name="exam-timer" value="per_question" checked={timer === "per_question"} onChange={() => setTimer("per_question")} /> {t.both}</label>
-        </fieldset>
-        {timer === "per_question" && <div className="exam-fields">
+        </fieldset>}
+        {timing === "per_question" && <div className="exam-fields">
           <label>{t.perSeconds}
             <input type="number" min={mode === "mcq" ? 15 : 120} max={86400}
               value={per} onChange={(event) => setPer(event.target.value)} placeholder={t.auto} />
@@ -232,7 +235,9 @@ export function PaperSetup({ language, subjects, papers, modelSelection, copy: t
             </select>
           </label>
         </div>}
-        <p className="exam-summary">{t.questionTotal(numberOfQuestions)} · {timerLabel(totalSeconds)} · {timer === "total_only" ? t.totalOnly : t.both}</p>
+        <p className="exam-summary">{t.questionTotal(numberOfQuestions)} · {timerLabel(totalSeconds)} · {timing === "total_only" ? t.totalOnly : t.both}
+          {booklet && <span> · {language === "si" ? "II කොටසේ උපදෙස් අනුව ප්‍රශ්න තෝරන්න." : "Choose questions as instructed in Part II."}</span>}
+        </p>
         {invalidTimer && <p className="error" role="status">{t.invalidTimer}</p>}
         <button className="primary" disabled={disabled || generating || invalidTimer || !subjectId
           || (source === "paper" && !selected) || (usesTopic && !chosenTopic) || (lectureMcq && !lectureCount)} type="submit">

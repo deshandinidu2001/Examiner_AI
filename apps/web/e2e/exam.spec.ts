@@ -294,6 +294,9 @@ test("topic practice shows its count and navigates to the original numbered ques
     mode: "mcq", source: "topic", topic_id: 9, year: 2025, question_count: 2, question_source: "past_paper",
   });
   await expect(page.getByText("Original question 14", { exact: true })).toBeVisible();
+  await expect(page.locator(".quiz-numbers button")).toHaveText(["1", "2"]);
+  await page.locator(".quiz-numbers button").nth(1).click();
+  await expect(page.getByRole("heading", { name: "Original question 15" })).toBeVisible();
   await expect(page.getByText("Past paper · 2025", { exact: true })).toBeVisible();
   await expect(page.getByRole("radio", { name: "Answer 1", exact: true })).toBeVisible();
   await expect(page.getByRole("region", { name: "Original paper" }).getByRole("status")).toHaveText("Page 2 / 2");

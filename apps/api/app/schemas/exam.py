@@ -5,6 +5,8 @@ from unicodedata import normalize
 
 from pydantic import BaseModel, ConfigDict, Field, PositiveInt, field_validator, model_validator
 
+from app.schemas.booklet import Booklet
+
 Mode = Literal["mcq", "essay", "full"]
 Timer = Literal["total_only", "per_question"]
 Expiry = Literal["lock_and_advance", "warn_only"]
@@ -14,6 +16,7 @@ ExamYear = Annotated[int, Field(ge=1900, le=2100)]
 class Setup(BaseModel):
     model_config = ConfigDict(extra="forbid")
     mode: Mode = "mcq"
+    booklet: bool = False
     source: Literal["paper", "topic", "mixed", "lecture"] = "paper"
     paper_id: PositiveInt | None = None
     subject_id: PositiveInt | None = None
@@ -31,6 +34,11 @@ class Setup(BaseModel):
 
     @model_validator(mode="after")
     def consistent(self) -> "Setup":
+        if self.booklet and (
+            self.source != "paper" or self.mode == "mcq" or self.timer_mode != "total_only"
+            or self.question_count or self.generated_question_id or self.question_source
+        ):
+            raise ValueError("Choose a complete essay or full paper with a total timer.")
         if self.source == "paper" and self.paper_id is None:
             raise ValueError("Select a paper.")
         if self.source != "paper" and not self.subject_id:
@@ -122,6 +130,7 @@ class PaperHeading(BaseModel):
 
 
 class ExamView(BaseModel):
+    booklet: Booklet | None = None
     id: int
     status: Literal["active", "submitted", "expired"]
     mode: Mode
@@ -156,6 +165,7 @@ class TopicResult(BaseModel):
 
 
 class ExamResult(BaseModel):
+    booklet: Booklet | None = None
     session_id: int
     attempt_id: int
     earned_marks: Decimal
@@ -166,6 +176,7 @@ class ExamResult(BaseModel):
 
 
 class PaperOption(BaseModel):
+    booklet: bool = False
     id: int
     document_id: int
     subject_id: int

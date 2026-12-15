@@ -3,6 +3,7 @@ import { api } from "./api";
 export type ExamMode = "mcq" | "essay" | "full";
 export type TimerRule = "lock_and_advance" | "warn_only";
 export type Paper = {
+  booklet?: boolean;
   id: number;
   year: number;
   document_id: number;
@@ -41,7 +42,20 @@ export type QuizItem = {
   question_deadline_at: string | null;
   time_spent: number;
 };
+export type Booklet = {
+  subject: string;
+  start_page: number;
+  scheme_start: number;
+  count: number;
+  pages: Record<number, number>;
+  maps: number[];
+  review?: {
+    note: string;
+    questions: { number: number; scheme_page: number; awarded: number; possible: number; feedback: string }[];
+  } | null;
+};
 export type ExamView = {
+  booklet?: Booklet | null;
   paper?: { document_id: number; year: number; expected_questions: number | null } | null;
   id: number;
   mode: ExamMode;
@@ -56,6 +70,7 @@ export type ExamView = {
   questions: QuizItem[];
 };
 export type ExamResult = {
+  booklet?: Booklet | null;
   session_id?: number;
   attempt_id: number;
   earned_marks: string;
@@ -76,6 +91,7 @@ export type ExamResult = {
 };
 
 export type TextbookReference = {
+  bookletSession?: number;
   document_id: number;
   book: string;
   pdf_page: number;

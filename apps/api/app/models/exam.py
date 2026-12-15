@@ -67,6 +67,8 @@ class ExamSession(Base):
     mode: Mapped[str] = mapped_column(String(5), server_default="mcq")
     current_position: Mapped[int] = mapped_column(server_default="1")
     active_since: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+    booklet: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True))
+    script: Mapped[dict | None] = mapped_column(JSONB(none_as_null=True), deferred=True)
 
 
 class SessionAnswer(Base):
@@ -104,7 +106,7 @@ class SessionAnswer(Base):
 class Attempt(Base):
     __tablename__ = "attempts"
     __table_args__ = (
-        CheckConstraint("possible_marks > 0", name="possible_marks"),
+        CheckConstraint("possible_marks >= 0", name="possible_marks"),
         CheckConstraint("earned_marks BETWEEN 0 AND possible_marks", name="earned_marks"),
     )
 
