@@ -327,10 +327,10 @@ export function Workspace() {
                 await desk.resume(id);
                 if (examDesk.current) navigate("/practice");
               }} />}
-            <StudyDesk key={subject?.slug ?? account.id} accountId={account.id} language={language}
+            {section === "study" && <StudyDesk key={subject?.slug ?? account.id} accountId={account.id} language={language}
               initialSubject={subject?.slug} subjects={subject ? [subject] : subjects}
               active={section === "study"} voiceEnabled={!demo} modelSelection={modelSelection}
-              onSource={setSource} onLibrary={() => navigate(subject ? subjectPath(subject.slug, "library") : "/library")} />
+              onLibrary={() => navigate(subject ? subjectPath(subject.slug, "library") : "/library")} />}
             {section === "library" && <LibraryDesk key={librarySubject} initialSubject={librarySubject} language={language} subjects={subject ? [subject] : subjects} onOpen={setSource} />}
             <div hidden={section !== "practice"}>
               <ExamDesk ref={examDesk} accountId={account.id} active={section === "practice"} language={language}

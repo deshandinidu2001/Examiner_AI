@@ -4,7 +4,14 @@ import { useEffect, useRef, useState, type FormEvent } from "react";
 import { api, events, type Citation, type Language, type Subject } from "../lib/api";
 import type { TextbookReference, Topic } from "../lib/exam";
 import { ModelPicker, type ModelSelection } from "./model-picker";
+import dynamic from "next/dynamic";
+import { ArrowUp, BookOpen, Copy, History, Plus, Square, X } from "lucide-react";
+import { Sketch } from "./choice";
+import Markdown from "react-markdown";
+import gfm from "remark-gfm";
 import { VoiceButton } from "./voice-button";
+
+const Reading = dynamic(() => import("./pdf-pane").then(m => m.PdfPane), {ssr:false});
 
 type StoredTurn = { question: string; answer: string; citations?: Citation[] };
 type Turn = {
@@ -18,7 +25,7 @@ type Turn = {
 
 const copy = {
   en: {
-    title: "Study desk", newChat: "New conversation", prompt: "What are you studying today?",
+    title: "Study desk", newChat: "New conversation", prompt: "What would you like to learn?",
     intro: "Ask a question from your textbook or choose a subject to narrow the search.",
     question: "Your question", placeholder: "Ask in Sinhala, Singlish, or English…", subject: "Subject", all: "All subjects",
     topic: "Topic", allTopics: "All topics", tutor: "Tutor mode", send: "Send question",
@@ -46,7 +53,7 @@ function pageLabel(source: Citation, label: string) {
 }
 
 export function StudyDesk({
-  accountId, language, subjects, initialSubject, active, voiceEnabled, modelSelection, onSource, onLibrary,
+  accountId, language, subjects, initialSubject, active, voiceEnabled, modelSelection, onLibrary,
 }: {
   accountId: number;
   language: Language;
@@ -55,7 +62,7 @@ export function StudyDesk({
   active: boolean;
   voiceEnabled: boolean;
   modelSelection: ModelSelection;
-  onSource: (source: TextbookReference) => void;
+
   onLibrary: () => void;
 }) {
   const [turns, setTurns] = useState<Turn[]>([]);
@@ -74,7 +81,20 @@ export function StudyDesk({
   const storageKey = `examiner.chat.${accountId}` + (initialSubject ? "." + initialSubject : "");
   const t = copy[language];
   const selected = subjects.find((item) => item.slug === subject);
-  const latestSources = turns.at(-1)?.citations ?? [];
+  const [source, onSource] = useState<TextbookReference>();
+  const [drawer, show] = useState<"history" | "sources">();
+  const [recent, setRecent] = useState<string[]>([]);
+  const [copyStatus, copied] = useState("");
+  const [session, change] = useState(0);
+  const si = language === "si";
+  const historyLabel = si ? "සංවාද" : "Recent chats";
+  const latestSources = turns.flatMap(turn => turn.citations);
+  const recentKey = storageKey + ".recent";
+  function toggle(panel: typeof drawer) {
+    setRecent((sessionStorage.getItem(recentKey) || "").split(",").filter(Boolean));
+    show(panel === drawer ? undefined : panel);
+    onSource(undefined);
+  }
 
   useEffect(() => {
     const identifier = sessionStorage.getItem(storageKey);
@@ -91,7 +111,7 @@ export function StudyDesk({
       })
       .catch(() => undefined);
     return () => controller.abort();
-  }, [storageKey]);
+  }, [storageKey, session]);
 
   useEffect(() => () => request.current?.abort(), []);
 
@@ -138,6 +158,8 @@ export function StudyDesk({
     try {
       const identifier = sessionStorage.getItem(storageKey) || crypto.randomUUID();
       sessionStorage.setItem(storageKey, identifier);
+      const previous = (sessionStorage.getItem(recentKey) ?? "").split(",").filter(Boolean);
+      sessionStorage.setItem(recentKey, Array.from(new Set([identifier,...previous])).slice(0,10).join(","));
       const response = await api(tutor ? "/agent/chat" : "/ask", {
         method: "POST", signal: controller.signal,
         headers: { "Content-Type": "application/json" },
@@ -168,33 +190,51 @@ export function StudyDesk({
       if (!controller.signal.aborted) fail(t.unavailable);
     } finally {
       request.current = null;
-      if (!controller.signal.aborted) setPending(undefined);
+      setPending(undefined);
     }
   }
 
   function newChat() {
     sessionStorage.removeItem(storageKey);
     setTurns([]);
+    setTopic(undefined);
+    toggle(undefined);
     setQuestion("");
     editor.current?.focus();
   }
 
-  return <div className="study-layout" hidden={!active}>
+  return <div className="study-layout" data-reading={!!source} hidden={!active}>
     <section className="study-main">
       <header className="study-heading">
         <h2>{t.title}</h2>
+        <div className="desk-tools">
+          <button type="button" aria-label={historyLabel} title={historyLabel} onClick={() => toggle("history")}><History /></button>
+          <button type="button" aria-label={t.sources} title={t.sources} onClick={() => toggle("sources")}><BookOpen /></button>
         <button className="secondary" type="button" disabled={!!pending || voiceActive} onClick={newChat}>
-          <span aria-hidden="true">+</span> {t.newChat}
-        </button>
+          <Plus size={18} />{t.newChat}
+        </button></div>
       </header>
+      {drawer && !source && <div className="desk-pop">
+        <strong>{drawer === "history" ? historyLabel : t.sources}</strong>
+        {drawer === "history" ? recent.length ? recent.map((id,index) =>
+          <button key={id} disabled={!!pending || voiceActive} onClick={()=>{
+            newChat(); sessionStorage.setItem(storageKey,id); change(n=>n+1);
+          }}>{t.conversation} · {recent.length-index}</button>) : <p>{si?"සංවාද නැත":"No recent chats"}</p>
+          : <>{!latestSources.length && <p>{t.empty}</p>}
+            {latestSources.map((entry,index)=><button key={index} onClick={()=>onSource(entry)}>{entry.book} · {pageLabel(entry,t.page)}</button>)}
+            <button onClick={onLibrary}>{t.open}</button></>}
+      </div>}
       <div ref={scroll} className="chat-log" aria-label={t.conversation} onScroll={(event) => {
         const view = event.currentTarget;
         follow.current = view.scrollHeight - view.clientHeight - view.scrollTop < 80;
       }}>
         {turns.length === 0 && <div className="chat-intro">
-          <span className="brand-icon" aria-hidden="true"><span /><span /></span>
+          <Sketch art={6} />
           <h3>{t.prompt}</h3>
-          <p className="muted">{t.intro}</p>
+          <div className="suggestions">{topics.slice(0,3).map(item=><button key={item.id} onClick={()=>{
+            setTopic(item.id); setQuestion(si ? item.name+" ගැන පැහැදිලි කරන්න" : "Explain "+item.name);
+            editor.current?.focus();
+          }}>{item.name}</button>)}</div>
         </div>}
         {turns.map((item) => <article key={item.id} className="chat-turn">
           <div className="chat-question">
@@ -206,7 +246,11 @@ export function StudyDesk({
             <span className="brand-icon" aria-hidden="true"><span /><span /></span>
             <div className="chat-reply-content">
               <span className="sr-only">Examiner AI</span>
-              {item.answer && <p>{item.answer}</p>}
+              {item.answer && <><Markdown remarkPlugins={[gfm]} skipHtml disallowedElements={["img","a"]} unwrapDisallowed>{item.answer}</Markdown>
+                <button className="copy-answer" onClick={async ()=>{
+                  try { await navigator.clipboard.writeText(item.answer); copied(item.id); }
+                  catch { copied("error"+item.id); }
+                }}><Copy size={14} />{copyStatus===item.id ? si?"පිටපත් කළා":"Copied" : copyStatus==="error"+item.id ? si?"පිටපත් කළ නොහැක":"Copy failed" : si?"පිටපත් කරන්න":"Copy"}</button></>}
               {pending === item.id && !item.answer &&
                 <p className="chat-wait" role="status">{t.searching}</p>}
               {item.error && <>
@@ -234,7 +278,7 @@ export function StudyDesk({
             }
           }} />
         <div className="composer-toolbar">
-          <label className="compact-select"><span className="sr-only">{t.subject}</span>
+          {!initialSubject && <label className="compact-select"><span className="sr-only">{t.subject}</span>
             <select value={subject} onChange={(event) => {
               setSubject(event.target.value); setTopic(undefined); setTopics([]);
             }}>
@@ -243,7 +287,7 @@ export function StudyDesk({
                 {language === "si" ? item.name_si : item.name_en}
               </option>)}
             </select>
-          </label>
+          </label>}
           {topics.length > 0 && <label className="compact-select composer-topic">
             <span className="sr-only">{t.topic}</span>
             <select value={topic ?? ""} onChange={(event) => setTopic(Number(event.target.value) || undefined)}>
@@ -254,29 +298,22 @@ export function StudyDesk({
           <ModelPicker selection={modelSelection} language={language} />
           <label className="composer-toggle"><input type="checkbox" checked={tutor}
             onChange={(event) => setTutor(event.target.checked)} /> {t.tutor}</label>
-          <button type="submit" className="primary send-button" aria-label={t.send} title={t.send}
-            disabled={!!pending || voiceActive || question.trim().length < 3}>
-            <span aria-hidden="true">↑</span>
-          </button>
-        </div>
-      </form>
       {voiceEnabled && active && <VoiceButton key={`${language}/${subject}/${topic ?? ""}`}
         language={language} subject={subject} topic={topic} disabled={!!pending}
         onActive={setVoiceActive} onSpeech={() => { voiceTurn.current = null; }}
         onTranscript={(text) => { if (text.trim()) voiceTurn.current = addTurn(text); }}
         onDelta={(text) => updateTurn(voiceTurn.current, (item) => ({ ...item, answer: item.answer + text }))}
         onCitations={(citations) => updateTurn(voiceTurn.current, (item) => ({ ...item, citations }))} />}
+          {pending ? <button type="button" className="primary send-button" aria-label={si?"නවත්වන්න":"Stop"}
+            onClick={()=>request.current?.abort()}><Square size={16} /></button> :
+          <button type="submit" className="primary send-button" aria-label={t.send} title={t.send}
+            disabled={voiceActive || question.trim().length < 3}><ArrowUp size={21}/></button>}
+        </div>
+      </form>
     </section>
-    <aside className="source-list">
-      <h2>{t.sources}</h2>
-      {latestSources.length ? latestSources.map((entry) => (
-        <button key={entry.chunk_id} type="button" className="citation" onClick={() => onSource(entry)}>
-          <strong>{entry.book}</strong>
-          <span>{pageLabel(entry, t.page)}</span>
-          <span>{entry.quote}</span>
-        </button>
-      )) : <p className="muted source-empty">{t.empty}</p>}
-      <button className="secondary library-shortcut" type="button" onClick={onLibrary}>{t.open}</button>
-    </aside>
+    {source && <aside className="reading">
+      <button onClick={()=>{onSource(undefined);show(undefined)}}><X />{source.book}</button>
+      <Reading key={source.document_id} citation={source} language={language} />
+    </aside>}
   </div>;
 }

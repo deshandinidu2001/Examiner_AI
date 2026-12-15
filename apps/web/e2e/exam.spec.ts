@@ -511,13 +511,13 @@ test("a direct subject link survives login and browser history in Sinhala", asyn
   await page.getByLabel("Email address").fill("student@example.org");
   await page.getByLabel("Password", {exact:true}).fill("fixture password");
   await page.getByRole("button", { name: "Sign in" }).click();
-  await expect(page.getByRole("combobox", { name: "විෂය", exact: true })).toHaveValue("history");
+  await expect(page.getByRole("button", { name:"ඉතිහාසය",exact:true })).toBeVisible();
   await expect(page).toHaveTitle("ඉතිහාසය · අධ්‍යයන කවුළුව · Examiner AI");
   await page.getByRole("button", { name: "ඉතිහාසය", exact: true }).click();
   await expect(page).toHaveTitle("ඉතිහාසය · Examiner AI");
   await expect(page.getByRole("heading", { name: "ඉතිහාසය" })).toBeVisible();
   await page.goBack();
-  await expect(page.getByRole("combobox", { name: "විෂය", exact: true })).toHaveValue("history");
+  await expect(page.getByRole("button", { name:"ඉතිහාසය",exact:true })).toBeVisible();
 });
 
 test("subject routes select paper or topic setup and reject unavailable destinations", async ({ page }) => {

@@ -34,6 +34,8 @@ Step 0 used file names, sizes, and extensions. Classification below follows name
 
 ## Architecture
 
+- Study Desk uses scoped chat IDs and a responsive reference pane. Markdown rendering excludes embedded links and images.
+
 - Five illustrated activities share one choice component and retain the subject path.
 
 - Subject cards use a local watercolor atlas and a fallback sketch. Resume is offered inside matching Paper Practice.
@@ -206,7 +208,7 @@ This sequence supersedes the pending navigation plan. Commits 42 and 43 provide 
 | 2 | Illustrated sign-in and registration | done | 45 |
 | 3 | Illustrated subjects-only landing page | done | 46 |
 | 4 | Five illustrated subject activities | done | 47 |
-| 5 | Conversational Study Desk and references | planned | 48 |
+| 5 | Conversational Study Desk and references | done | 48 |
 | 6 | Paper type, year, confirmation and resume | planned | 49 |
 | 7 | Original paper MCQ workspace | planned | 50 |
 | 8 | Essay booklet and full paper | planned | 51 |
@@ -260,6 +262,7 @@ This sequence supersedes the pending navigation plan. Commits 42 and 43 provide 
 | 2026-12-15 | redesign login and registration experience | Login and registration share an illustrated bilingual form with password checks and internal return paths. |
 | 2026-12-15 | build illustrated subjects-only landing page | Subject cards use a local watercolor atlas and a fallback sketch. Resume is offered inside matching Paper Practice. |
 | 2026-12-15 | create five-card subject experience | Five illustrated activities share one choice component and retain the subject path. |
+| 2026-12-15 | redesign conversational study desk | Study Desk uses scoped chat IDs and a responsive reference pane. Markdown rendering excludes embedded links and images. |
 
 ## Known issues and limits
 
@@ -329,3 +332,4 @@ This sequence supersedes the pending navigation plan. Commits 42 and 43 provide 
 | 45 | feat(auth): redesign login and registration experience | 2026-12-15 | Login and registration share an illustrated bilingual form with password checks and internal return paths. |
 | 46 | feat(web): build illustrated subjects-only landing page | 2026-12-15 | Subject cards use a local watercolor atlas and a fallback sketch. Resume is offered inside matching Paper Practice. |
 | 47 | feat(web): create five-card subject experience | 2026-12-15 | Five illustrated activities share one choice component and retain the subject path. |
+| 48 | feat(study): redesign conversational study desk | 2026-12-15 | Study Desk uses scoped chat IDs and a responsive reference pane. Markdown rendering excludes embedded links and images. |

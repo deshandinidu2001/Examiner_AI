@@ -1,5 +1,6 @@
 "use client";
 
+import { Mic, MicOff } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import { restoreSession, type Citation, type Language } from "../lib/api";
 import { browserVoice, voiceUrl } from "../lib/voice";
@@ -157,7 +158,7 @@ export function VoiceButton(props: Props) {
 
   return <div className="stack">
     <button type="button" className="secondary" onClick={toggle} disabled={disabled && !active}
-      aria-pressed={active}>{active ? t.stop : t.start}</button>
+      aria-pressed={active} aria-label={active?t.stop:t.start} title={active?t.stop:t.start}>{active?<MicOff size={18}/>:<Mic size={18}/> }</button>
     {status && <p role="status" className="muted">{status}</p>}
   </div>;
 }

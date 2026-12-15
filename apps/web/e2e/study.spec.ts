@@ -42,7 +42,9 @@ test("a narrow Sinhala composer keeps the send button visible with a topic selec
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
   await page.getByRole("button", { name: "විද්‍යාව", exact: true }).click();
   await page.getByRole("button", { name: "අධ්‍යයන කවුළුව" }).click();
-  await expect(page.getByRole("combobox", { name: "විෂය", exact: true })).toHaveValue("science");
+  await expect(page.getByRole("combobox", { name: "විෂය", exact: true })).toHaveCount(0);
+  await page.getByRole("button",{name:topic}).click();
+  await expect(page.locator("#chat-question")).toHaveValue(new RegExp(topic));
   await page.getByRole("combobox", { name: "මාතෘකාව", exact: true }).selectOption("8");
   await page.getByRole("combobox", { name: "AI ආකෘතිය" }).selectOption("gemini-3.8-flash");
   await page.getByRole("textbox", { name: "ඔබේ ප්‍රශ්නය" }).fill(text);
