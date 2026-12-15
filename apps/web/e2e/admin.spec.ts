@@ -7,6 +7,7 @@ test("an admin adds a subject, uploads a paper and key, and sees import results 
   const uploads: { id: number; subject_id: number; kind: string; title: string; year: number | null; status: string }[] = [];
   const imported = new Set<number>();
   let latestDocument = 0;
+  let created = false;
   await page.route("**/api/**", async (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
@@ -14,7 +15,9 @@ test("an admin adds a subject, uploads a paper and key, and sees import results 
       account: { id: 5, email: "admin@example.org", role: "admin", preferred_language: "en" },
       access_token: "original-admin-fixture", expires_in: 600,
     } });
+    if (path === "/api/subjects") return route.fulfill({ json: created ? [subject] : [] });
     if (path === "/api/admin/subjects") {
+      created = true;
       expect(request.postDataJSON()).toEqual({
         slug: subject.slug, name_en: subject.name_en, name_si: subject.name_si,
       });
@@ -80,5 +83,8 @@ test("an admin adds a subject, uploads a paper and key, and sees import results 
     if (kind === "scheme") await expect(page.getByText("MCQs imported · 40 / 40")).toBeVisible();
     if (kind === "textbook") await expect(page.getByText("Textbook indexed and ready in the library.")).toBeVisible();
   }
+  await page.getByRole("button", { name: "Show sidebar" }).click();
+  await page.getByRole("button", { name: "Subjects", exact: true }).click();
+  await expect(page.getByRole("button", { name: subject.name_en })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });

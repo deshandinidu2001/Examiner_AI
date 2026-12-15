@@ -9,7 +9,7 @@ from sqlalchemy.orm import Session
 from app.exam.booklet import matched_pair
 from app.exam.engine import eligibility, lock_exam, question_bank_filters, start_exam
 from app.exam.worker import enqueue_expiry
-from app.models import Paper, Question, Topic, User
+from app.models import ExamSession, Paper, Question, Topic, User
 from app.schemas.exam import (
     Advance,
     ExamResult,
@@ -18,6 +18,7 @@ from app.schemas.exam import (
     LectureYear,
     Mode,
     PaperOption,
+    ResumableExam,
     SaveAnswer,
     Setup,
     TopicOption,
@@ -71,6 +72,42 @@ def available_papers(engine: Store, user: Actor) -> list[PaperOption]:
                 )
             )
         return options
+
+
+@router.get("/exam/resume")
+def resumable_exam(
+    engine: Store, user: Actor, now: Clock, preferred: int | None = None,
+) -> ResumableExam | None:
+    candidates = (
+        select(ExamSession.id)
+        .where(
+            ExamSession.user_id == user.id,
+            ExamSession.status == "active",
+            ExamSession.deadline_at > now,
+        )
+        .order_by(
+            (ExamSession.id == preferred).desc(),
+            ExamSession.started_at.desc(),
+            ExamSession.id.desc(),
+        )
+    )
+    with Session(engine) as session, session.begin():
+        for session_id in session.scalars(candidates):
+            exam = lock_exam(session, session_id, user.id)
+            # Per-question locks may have ended the exam before the total deadline.
+            exam.synchronize(now)
+            record = exam.record
+            if record.status != "active":
+                continue
+            paper = session.get(Paper, record.paper_id) if record.paper_id else None
+            return ResumableExam(
+                id=record.id,
+                mode=record.mode,
+                subject_id=paper.subject_id if paper else exam.rows[0][1].subject_id,
+                year=paper.year if paper else None,
+                remaining_seconds=max(1, int((record.deadline_at - now).total_seconds())),
+            )
+    return None
 
 
 @router.post("/sessions", status_code=201)

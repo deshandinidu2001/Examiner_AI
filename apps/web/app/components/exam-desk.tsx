@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useRef, useState } from "react";
+import { useCallback, useEffect, useImperativeHandle, useRef, useState, type Ref } from "react";
 import dynamic from "next/dynamic";
 import { api, type Language, type Subject } from "../lib/api";
 import { examRequest, timerLabel, type ExamResult, type ExamView, type McqReview, type Paper, type QuizItem, type TextbookReference } from "../lib/exam";
@@ -176,7 +176,8 @@ function Results({ result, copy: t, busy, failed, grade, reset, onSource, langua
   );
 }
 
-export function ExamDesk({ accountId, active, language, subjects, modelSelection, onSource }: {
+export function ExamDesk({ accountId, active, language, subjects, modelSelection, onSource, ref }: {
+  ref: Ref<{ resume: (id: number) => Promise<void> }>;
   accountId: number;
   active: boolean;
   language: Language;
@@ -229,11 +230,33 @@ export function ExamDesk({ accountId, active, language, subjects, modelSelection
     const savedId = localStorage.getItem(storageKey);
     if (savedId) {
       examRequest<ExamView>(`/sessions/${savedId}`)
-        .then(async (record) => { if (active) await adopt(record); })
+        .then(async (record) => { if (active && localStorage.getItem(storageKey) === savedId) await adopt(record); })
         .catch(() => { if (active) setError(true); });
     }
     return () => { active = false; };
   }, [adopt, storageKey]);
+
+  useImperativeHandle(ref, () => ({
+    async resume(id: number) {
+      if (mutating.current) throw new Error("Save in progress");
+      mutating.current = true;
+      try {
+        const record = await examRequest<ExamView>(`/sessions/${id}`);
+        if (exam?.id !== id) {
+          setTexts({});
+          setChoice(undefined);
+          setStatus(undefined);
+          pending.current = {};
+        }
+        if (record.status === "active") setResult(undefined);
+        setError(false);
+        localStorage.setItem(storageKey, String(record.id));
+        await adopt(record);
+      } finally {
+        mutating.current = false;
+      }
+    },
+  }), [adopt, exam?.id, storageKey]);
 
   const saveDraft = useCallback(async (examId: number, question: QuizItem) => {
     const draft = pending.current[question.id];

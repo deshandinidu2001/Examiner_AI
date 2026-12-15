@@ -198,6 +198,26 @@ def exam_context(postgres_engine: Engine, migration_config: Config):
 
 
 @pytest.mark.integration
+def test_resume_prefers_owned_open_session_and_skips_expired_or_submitted(exam_context) -> None:
+    client, papers, clock = exam_context
+    assert client.get("/exam/resume").json() is None
+    setup = {"paper_id": papers["mcq"], "total_seconds": 60}
+    first = client.post("/sessions", json=setup).json()["id"]
+    second = client.post("/sessions", json=setup).json()["id"]
+    summary = client.get("/exam/resume").json()
+    assert summary["id"] == second and summary["remaining_seconds"] == 60
+    assert summary["year"] == 2025 and summary["mode"] == "mcq"
+    assert client.get(f"/exam/resume?preferred={first}").json()["id"] == first
+    assert client.post(f"/sessions/{second}/submit").status_code == 200
+    assert client.get("/exam/resume").json()["id"] == first
+    clock[0] += timedelta(seconds=60)
+    assert client.get("/exam/resume").json() is None
+    clock[0] = START
+    app.dependency_overrides[current_user] = lambda: User(id=999)
+    assert client.get(f"/exam/resume?preferred={first}").json() is None
+
+
+@pytest.mark.integration
 def test_total_timer_resume_free_navigation_and_reject_late_save(exam_context) -> None:
     client, papers, clock = exam_context
     created = client.post("/sessions", json={"paper_id": papers["mcq"], "total_seconds": 60})
@@ -258,6 +278,7 @@ def test_per_question_lock_advances_after_two_second_grace(exam_context) -> None
     assert resumed["questions"][1]["question_deadline_at"] == "2026-10-01T00:00:42Z"
     assert client.post(f"{path}/advance", json={"position": 1}).status_code == 409
     clock[0] = START + timedelta(seconds=69)
+    assert client.get("/exam/resume").json() is None
     assert client.get(path).json()["status"] == "expired"
     assert client.get(f"{path}/result").json()["earned_marks"] == "1.00"
 

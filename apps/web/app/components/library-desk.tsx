@@ -34,13 +34,14 @@ const copy = {
   },
 };
 
-export function LibraryDesk({ language, subjects, onOpen }: {
+export function LibraryDesk({ language, subjects, initialSubject, onOpen }: {
+  initialSubject: string;
   language: Language;
   subjects: Subject[];
   onOpen: (source: ViewerSource) => void;
 }) {
   const [kind, setKind] = useState<Kind>("textbook");
-  const [subject, setSubject] = useState("");
+  const [subject, setSubject] = useState(initialSubject);
   const [documents, setDocuments] = useState<Publication[]>();
   const [failed, setFailed] = useState(false);
   const [request, setRequest] = useState(0);

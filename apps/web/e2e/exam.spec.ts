@@ -25,6 +25,11 @@ async function fixtureApi(page: Page, withSource = false, lookupReady?: Promise<
       await route.fulfill({ json: path.endsWith("subjects") ? [subject, history] : papers });
       return;
     }
+    if (path === "/api/exam/resume") {
+      return route.fulfill({ json: state?.status === "active" ? {
+        id: state.id, mode: state.mode, subject_id: 2, year: 2025, remaining_seconds: 420,
+      } : null });
+    }
     if (path === "/api/exam/topics") return route.fulfill({ json: [
       { id: 9, name: "Water and resources", available_questions: 2 },
     ] });
@@ -408,4 +413,48 @@ test("lecture MCQs follow the subject and include only the checked past-paper ye
   expect(setup).toMatchObject({ mode: "mcq", source: "lecture", subject_id: 3, topic_id: 12, years: [2024] });
   expect(setup.question_count).toBeUndefined();
   expect(setup.question_source).toBeNull();
+});
+
+test("Subjects opens the filtered library and resumes an owned exam on a new device", async ({ page }) => {
+  await fixtureApi(page);
+  await page.goto("/");
+  await expect(page.getByRole("heading", { name: "Subjects" })).toBeVisible();
+  await expect(page.getByRole("button", { name: "History", exact: true })).toBeVisible();
+  const science = page.getByRole("button", { name: "Science Latest paper · 2025" });
+  await science.focus();
+  await page.keyboard.press("Enter");
+  await expect(page.getByRole("combobox", { name: "Subject" })).toHaveValue("2");
+  await page.getByRole("button", { name: "Timed practice" }).click();
+  await page.getByRole("button", { name: "Start practice" }).click();
+  await page.getByRole("button", { name: "Next question" }).click();
+  await expect(page.getByRole("heading", { name: "Question 2 / 2" })).toBeVisible();
+  await page.evaluate(() => {
+    localStorage.clear();
+    sessionStorage.clear();
+  });
+  await page.reload();
+  await page.getByRole("button", { name: /Resume practice/ }).click();
+  await expect(page.getByRole("heading", { name: "Question 2 / 2" })).toBeVisible();
+  await page.getByRole("button", { name: "Submit practice" }).click();
+  await expect(page.getByRole("heading", { name: "Practice results" })).toBeVisible();
+  await page.getByRole("button", { name: "Subjects", exact: true }).click();
+  await expect(science).toBeVisible();
+  await expect(page.getByRole("button", { name: /Resume practice/ })).toHaveCount(0);
+});
+
+test("a catalogue failure can be retried and is distinct from an empty catalogue", async ({ page }) => {
+  await fixtureApi(page);
+  const pending = Promise.withResolvers<void>();
+  let failed = false;
+  await page.route("**/api/subjects", async (route) => {
+    await pending.promise;
+    if (failed) return route.fulfill({ json: [] });
+    failed = true;
+    return route.fulfill({ status: 503, json: {} });
+  });
+  await page.goto("/");
+  await expect(page.getByText("Loading subjects…")).toBeVisible();
+  pending.resolve();
+  await page.getByRole("button", { name: "Try again" }).click();
+  await expect(page.getByText("No subjects have been added yet.")).toBeVisible();
 });

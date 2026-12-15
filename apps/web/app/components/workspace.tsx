@@ -1,5 +1,7 @@
 "use client";
 
+import { BookOpen, ChartNoAxesColumn, LayoutGrid, Library, Settings, Timer } from "lucide-react";
+import { SubjectsHome } from "./subjects-home";
 import dynamic from "next/dynamic";
 import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
 import {
@@ -15,7 +17,7 @@ import type { StudyModels } from "./model-picker";
 
 const PdfPane = dynamic(() => import("./pdf-pane").then(({ PdfPane }) => PdfPane), { ssr: false });
 const demo = process.env.NEXT_PUBLIC_EXAMINER_DEMO === "true";
-type Section = "study" | "library" | "practice" | "progress" | "admin";
+type Section = "subjects" | "study" | "library" | "practice" | "progress" | "admin";
 const narrowScreen = "(max-width: 850px)";
 
 function subscribeToScreen(callback: () => void) {
@@ -29,14 +31,14 @@ function isNarrowScreen() {
 }
 
 function restoredSection(account: Account): Section {
-  const saved = localStorage.getItem(`examiner.section.${account.id}`);
+  const saved = sessionStorage.getItem(`examiner.section.${account.id}`);
   if (saved === "admin" && account.role === "admin") return saved;
-  return saved === "practice" || saved === "progress" || saved === "library" ? saved : "study";
+  return saved === "practice" || saved === "progress" || saved === "library" || saved === "study" ? saved : "subjects";
 }
 
 const copy = {
   en: {
-    tagline: "An open book for your next exam.",
+    subjects: "Subjects", tagline: "An open book for your next exam.",
     login: "Sign in", register: "Create account", email: "Email address", password: "Password",
     welcome: "Welcome back", accessIntro: "Sign in to open your study workspace.",
     registerIntro: "Save your practice results and pick up where you left off.",
@@ -51,7 +53,7 @@ const copy = {
     unavailable: "The service is unavailable. Try again shortly.",
   },
   si: {
-    tagline: "ඔබේ ඊළඟ විභාගයට සූදානම් වන්න.",
+    subjects: "විෂයයන්", tagline: "ඔබේ ඊළඟ විභාගයට සූදානම් වන්න.",
     login: "පිවිසෙන්න", register: "ගිණුමක් සාදන්න", email: "විද්‍යුත් තැපැල් ලිපිනය",
     welcome: "නැවත සාදරයෙන් පිළිගනිමු", accessIntro: "ඔබේ අධ්‍යයන කවුළුව විවෘත කිරීමට පිවිසෙන්න.",
     registerIntro: "පුහුණු ප්‍රතිඵල සුරකින්න සහ නැවැත්වූ තැනින් නැවත අරඹන්න.",
@@ -69,11 +71,12 @@ const copy = {
 };
 
 const sections = [
-  { id: "study", icon: "◫" },
-  { id: "library", icon: "▤" },
-  { id: "practice", icon: "◷" },
-  { id: "progress", icon: "↗" },
-  { id: "admin", icon: "⚙" },
+  { id: "subjects", icon: LayoutGrid },
+  { id: "study", icon: BookOpen },
+  { id: "library", icon: Library },
+  { id: "practice", icon: Timer },
+  { id: "progress", icon: ChartNoAxesColumn },
+  { id: "admin", icon: Settings },
 ] as const;
 
 function Brand() {
@@ -118,9 +121,13 @@ function TextbookDialog({ source, language, onClose }: {
 
 export function Workspace() {
   const [language, setLanguage] = useState<Language>("en");
-  const [section, setSection] = useState<Section>("study");
+  const [section, setSection] = useState<Section>("subjects");
   const [account, setAccount] = useState<Account | null>(null);
   const [subjects, setSubjects] = useState<Subject[]>([]);
+  const [catalogue, setCatalogue] = useState<"loading" | "ready" | "failed">("loading");
+  const [reload, setReload] = useState(0);
+  const [librarySubject, setLibrarySubject] = useState("");
+  const examDesk = useRef<{ resume: (id: number) => Promise<void> }>(null);
   const [modelOptions, setModelOptions] = useState<StudyModels>();
   const [modelPreference, setModelPreference] = useState("");
   const [source, setSource] = useState<ViewerSource>();
@@ -152,8 +159,22 @@ export function Workspace() {
     if (!account) return;
     const controller = new AbortController();
     api("/subjects", { signal: controller.signal })
-      .then(async (response) => { if (response.ok) setSubjects(await response.json() as Subject[]); })
-      .catch(() => undefined);
+      .then(async (response) => {
+        if (!response.ok) throw new Error();
+        const items: Subject[] = await response.json();
+        if (!Array.isArray(items)) throw new Error();
+        if (!controller.signal.aborted) {
+          setSubjects(items);
+          setCatalogue("ready");
+        }
+      })
+      .catch(() => { if (!controller.signal.aborted) setCatalogue("failed"); });
+    return () => controller.abort();
+  }, [account, reload]);
+
+  useEffect(() => {
+    if (!account) return;
+    const controller = new AbortController();
     api("/study/models", { signal: controller.signal })
       .then(async (response) => {
         if (!response.ok) return;
@@ -180,7 +201,8 @@ export function Workspace() {
         storeSession(session);
         setAccount(session.account);
         setLanguage(session.account.preferred_language);
-        setSection(restoredSection(session.account));
+        sessionStorage.removeItem(`examiner.section.${session.account.id}`);
+        setSection("subjects");
         setSidebarPreference(localStorage.getItem(`examiner.sidebar.${session.account.id}`) !== "hidden");
         setModelPreference(localStorage.getItem(`examiner.model.${session.account.id}`) ?? "");
       } else {
@@ -202,6 +224,9 @@ export function Workspace() {
       }
       storeSession(null);
       setAccount(null);
+      setSubjects([]);
+      setCatalogue("loading");
+      setLibrarySubject("");
       setModelOptions(undefined);
       setModelPreference("");
       setCreate(false);
@@ -212,9 +237,11 @@ export function Workspace() {
     }
   }
 
-  function openSection(view: Section) {
+  function openSection(view: Section, subject = "") {
     if (!account) return;
-    localStorage.setItem(`examiner.section.${account.id}`, view);
+    if (view === "library") setLibrarySubject(subject);
+    if (view === "subjects") setReload((n) => n + 1);
+    sessionStorage.setItem(`examiner.section.${account.id}`, view);
     setSection(view);
     setSource(undefined);
     if (narrow) {
@@ -302,10 +329,10 @@ export function Workspace() {
             </div>
             <div id="sidebar-content" className="sidebar-content" hidden={!sidebarOpen}>
               <nav className="workspace-nav" aria-label={t.navigation}>
-                {sections.filter(({ id }) => id !== "admin" || account.role === "admin").map(({ id, icon }) => (
+                {sections.filter(({ id }) => id !== "admin" || account.role === "admin").map(({ id, icon: Icon }) => (
                   <button key={id} type="button" aria-current={section === id ? "page" : undefined}
                     onClick={() => openSection(id)}>
-                    <span aria-hidden="true">{icon}</span>{t[id]}
+                    <Icon size={19} aria-hidden="true" />{t[id]}
                   </button>
                 ))}
               </nav>
@@ -318,19 +345,33 @@ export function Workspace() {
             </div>
           </aside>
           <main className={`workspace-main workspace-${section}`}>
+            {section === "subjects" && <SubjectsHome
+              title={t.subjects} accountId={account.id} language={language}
+              subjects={subjects} catalogue={catalogue}
+              retry={() => { setCatalogue("loading"); setReload((n) => n + 1); }}
+              openSubject={(id) => openSection("library", String(id))}
+              resume={async (id) => {
+                const desk = examDesk.current;
+                if (!desk) return;
+                await desk.resume(id);
+                if (examDesk.current) openSection("practice");
+              }} />}
             <StudyDesk key={account.id} accountId={account.id} language={language} subjects={subjects}
               active={section === "study"} voiceEnabled={!demo} modelSelection={modelSelection}
               onSource={setSource} onLibrary={() => openSection("library")} />
-            {section === "library" && <LibraryDesk language={language} subjects={subjects} onOpen={setSource} />}
+            {section === "library" && <LibraryDesk key={librarySubject} initialSubject={librarySubject} language={language} subjects={subjects} onOpen={setSource} />}
             <div hidden={section !== "practice"}>
-              <ExamDesk accountId={account.id} active={section === "practice"} language={language}
+              <ExamDesk ref={examDesk} accountId={account.id} active={section === "practice"} language={language}
                 subjects={subjects} modelSelection={modelSelection} onSource={setSource} />
             </div>
             {section === "progress" && <ProgressDesk language={language} />}
             {account.role === "admin" &&
               <div hidden={section !== "admin"}>
                 <AdminDesk key={account.id} language={language} subjects={subjects}
-                  onSubject={(subject) => setSubjects((current) => [...current.filter(({ id }) => id !== subject.id), subject])} />
+                  onSubject={(subject) => {
+                    setSubjects((current) => [...current.filter(({ id }) => id !== subject.id), subject]);
+                    setCatalogue("ready");
+                  }} />
               </div>}
           </main>
         </div>

@@ -34,6 +34,8 @@ Step 0 used file names, sizes, and extensions. Classification below follows name
 
 ## Architecture
 
+- Subjects opens after sign-in. The bilingual catalogue combines `/subjects` and optional latest years from `/exam/papers`. The authenticated `GET /exam/resume` checks ownership and deadlines before offering a session through the existing exam viewer.
+
 - Matched Part II sessions store a single validated Tiptap answer document separately from the parsed question bank. The session owns the booklet, paper references and review. [Part II guide](docs/answer-booklets.md)
 
 - `apps/api/app/main.py` serves the typed `GET /health` liveness route. `apps/api/tests/` holds API and repository-guard tests. `apps/web/` is the Next.js App Router web application and currently serves a bilingual preview.
@@ -101,6 +103,7 @@ Run from the repository root in PowerShell. The [Docker demo](README.md#run-the-
 | Check Git hygiene | `.\.venv\Scripts\python.exe scripts/check_repo_hygiene.py` |
 | Build the web app | `$env:NEXT_TELEMETRY_DISABLED = '1'`, then `npm.cmd --prefix apps/web run build` |
 | Run the worker | `.\.venv\Scripts\arq.exe app.exam.worker.WorkerSettings` |
+| Check the Subjects home and resume flow | `npm.cmd --prefix apps/web run test:e2e -- -g "Subjects|catalogue|admin adds|Sinhala composer"` |
 | Run browser smoke tests | `npm.cmd --prefix apps/web run test:e2e` after installing Playwright Chromium |
 | Check Part II submission and review | `.\.venv\Scripts\python.exe -m pytest --run-postgres -k booklet` and `npm.cmd --prefix apps/web run test:e2e -- -g "Part II"` |
 | Grade a submitted essay | `POST /sessions/{id}/grade` or use the Practice results screen. See [essay grading](docs/local-development.md#grade-essay-answers). |
@@ -182,6 +185,29 @@ Run from the repository root in PowerShell. The [Docker demo](README.md#run-the-
 | D7 | Sequential practice navigation, full Part II answer booklet, map drawing and handwritten scheme review | done | 40 |
 | D8 | Reliable Gemini review, Singlish answers and paper-style numbering | done | 41 |
 
+### Subject-first redesign
+
+| Step | Feature | Status | Commit |
+| --- | --- | --- | --- |
+| 1 | Subject-first home screen and session resume | done | 42 |
+| 2 | Subject workspaces and contextual navigation | planned | 43 |
+| 3 | Subject-scoped MCQs, full papers and essays | planned | 44 |
+| 4 | Subject-scoped Study Desk and Library | planned | 45 |
+| 5 | Subject attempt history and comparison rules | planned | 46 |
+| 6 | Subject progress and paper score trends | planned | 47 |
+| 7 | Compare two attempts | planned | 48 |
+| 8 | Record mistakes from graded attempts | planned | 49 |
+| 9 | Mistake Book and question retries | planned | 50 |
+| 10 | Personal revision scheduling | planned | 51 |
+| 11 | Daily revision queue | planned | 52 |
+| 12 | Generate and store study plans | planned | 53 |
+| 13 | My Plan workspace | planned | 54 |
+| 14 | Independent essay rewrites and assessment | planned | 55 |
+| 15 | Essay rewrite and feedback workspace | planned | 56 |
+| 16 | Time management calculations | planned | 57 |
+| 17 | Timing feedback and student interface polish | planned | 58 |
+| 18 | End-to-end student journey checks | planned | 59 |
+
 ## Decisions
 
 | Date | Decision | Reason |
@@ -218,6 +244,7 @@ Run from the repository root in PowerShell. The [Docker demo](README.md#run-the-
 | 2026-11-29 | Limit the tutor to four tool calls and bind account and submitted-session IDs at the API | Tool results use the same permissions as direct service calls. |
 | 2026-12-15 | Keep a single timed Part II booklet and use the matching PDF scheme for optional Gemini review. | Parsed rubrics cover only some questions. Allow students to choose questions and inspect the original scheme after submission. |
 | 2026-12-15 | Label each Gemini image with its role and source page. | Printed page numbers and attachment positions can differ from PDF pages. |
+| 2026-12-15 | Prefer the open session saved on this device, then the latest resumable session for the account. | Students can resume after switching browsers. The exam engine enforces per-question expiry. |
 
 ## Known issues and limits
 
@@ -281,3 +308,4 @@ Run from the repository root in PowerShell. The [Docker demo](README.md#run-the-
 | 39 | fix(study): match abbreviated Singlish paraphrases | 2026-12-15 | Normalized shorthand questions about a role and retried one alternate textbook phrasing when the first Singlish answer could not be verified. |
 | 40 | feat(exam): complete Part II booklets and scheme review | 2026-12-15 | Added sequential MCQ navigation, top results action, full-paper writing and map tools, multi-page scans, and optional Gemini feedback with scheme page links. Revision 0011 stores booklets separately. |
 | 41 | fix(exam): verify Singlish booklet reviews and scheme references | 2026-12-15 | Added paper-style markers, Singlish grading instructions, labelled scheme pages and one retry for invalid reviews. |
+| 42 | feat(web): add the subject-first home screen | 2026-12-15 | Added localized illustrated subject cards, a filtered Library entry, session resume and browser coverage for catalogue states. |

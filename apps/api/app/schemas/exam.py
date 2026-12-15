@@ -129,6 +129,14 @@ class PaperHeading(BaseModel):
     expected_questions: int | None
 
 
+class ResumableExam(BaseModel):
+    id: int
+    mode: Mode
+    subject_id: int
+    year: int | None
+    remaining_seconds: int
+
+
 class ExamView(BaseModel):
     booklet: Booklet | None = None
     id: int
