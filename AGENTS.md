@@ -34,7 +34,8 @@ Step 0 used file names, sizes, and extensions. Classification below follows name
 
 ## Architecture
 
-- Subjects opens after sign-in. The bilingual catalogue combines `/subjects` and optional latest years from `/exam/papers`. The authenticated `GET /exam/resume` checks ownership and deadlines before offering a session through the existing exam viewer.
+- The web shell reads paths through `app/lib/navigation.ts`. The subject index lives at `/subjects/{slug}` with `study`, `papers`, `mcqs`, `progress` and `library` destinations. The running exam uses `/practice` with server-backed session restoration.
+- Subjects opens after sign-in at the root. The bilingual catalogue combines `/subjects` and optional latest years from `/exam/papers`. The authenticated `GET /exam/resume` checks ownership and deadlines before offering a session through the existing exam viewer.
 
 - Matched Part II sessions store a single validated Tiptap answer document separately from the parsed question bank. The session owns the booklet, paper references and review. [Part II guide](docs/answer-booklets.md)
 
@@ -103,6 +104,7 @@ Run from the repository root in PowerShell. The [Docker demo](README.md#run-the-
 | Check Git hygiene | `.\.venv\Scripts\python.exe scripts/check_repo_hygiene.py` |
 | Build the web app | `$env:NEXT_TELEMETRY_DISABLED = '1'`, then `npm.cmd --prefix apps/web run build` |
 | Run the worker | `.\.venv\Scripts\arq.exe app.exam.worker.WorkerSettings` |
+| Check subject routes and sign-in | `npm.cmd --prefix apps/web run test:e2e -- -g "direct subject|subject routes|Subjects opens"` |
 | Check the Subjects home and resume flow | `npm.cmd --prefix apps/web run test:e2e -- -g "Subjects|catalogue|admin adds|Sinhala composer"` |
 | Run browser smoke tests | `npm.cmd --prefix apps/web run test:e2e` after installing Playwright Chromium |
 | Check Part II submission and review | `.\.venv\Scripts\python.exe -m pytest --run-postgres -k booklet` and `npm.cmd --prefix apps/web run test:e2e -- -g "Part II"` |
@@ -185,28 +187,27 @@ Run from the repository root in PowerShell. The [Docker demo](README.md#run-the-
 | D7 | Sequential practice navigation, full Part II answer booklet, map drawing and handwritten scheme review | done | 40 |
 | D8 | Reliable Gemini review, Singlish answers and paper-style numbering | done | 41 |
 
-### Subject-first redesign
+### Student navigation and practice redesign
+
+Commit 42 introduced the subject catalogue and cross-device resume. The new 15-step brief replaces the remaining steps from the earlier plan.
 
 | Step | Feature | Status | Commit |
 | --- | --- | --- | --- |
-| 1 | Subject-first home screen and session resume | done | 42 |
-| 2 | Subject workspaces and contextual navigation | planned | 43 |
-| 3 | Subject-scoped MCQs, full papers and essays | planned | 44 |
-| 4 | Subject-scoped Study Desk and Library | planned | 45 |
-| 5 | Subject attempt history and comparison rules | planned | 46 |
-| 6 | Subject progress and paper score trends | planned | 47 |
-| 7 | Compare two attempts | planned | 48 |
-| 8 | Record mistakes from graded attempts | planned | 49 |
-| 9 | Mistake Book and question retries | planned | 50 |
-| 10 | Personal revision scheduling | planned | 51 |
-| 11 | Daily revision queue | planned | 52 |
-| 12 | Generate and store study plans | planned | 53 |
-| 13 | My Plan workspace | planned | 54 |
-| 14 | Independent essay rewrites and assessment | planned | 55 |
-| 15 | Essay rewrite and feedback workspace | planned | 56 |
-| 16 | Time management calculations | planned | 57 |
-| 17 | Timing feedback and student interface polish | planned | 58 |
-| 18 | End-to-end student journey checks | planned | 59 |
+| 1 | Subject routes, browser history and return after sign-in | done | 43 |
+| 2 | Subjects-only landing page | planned | 44 |
+| 3 | Subject workspace with four activities | planned | 45 |
+| 4 | Subject-scoped Study Desk | planned | 46 |
+| 5 | Paper Practice mode and year selection | planned | 47 |
+| 6 | Past-paper sessions | planned | 48 |
+| 7 | Essay and full-paper workspace | planned | 49 |
+| 8 | MCQ topic selection | planned | 50 |
+| 9 | Past-paper MCQs by topic and year | planned | 51 |
+| 10 | Textbook-grounded model MCQs | planned | 52 |
+| 11 | MCQ practice workspace | planned | 53 |
+| 12 | Subject attempt history | planned | 54 |
+| 13 | Subject progress and results navigation | planned | 55 |
+| 14 | Bilingual visual and accessibility polish | planned | 56 |
+| 15 | Complete student journey verification | planned | 57 |
 
 ## Decisions
 
@@ -245,6 +246,7 @@ Run from the repository root in PowerShell. The [Docker demo](README.md#run-the-
 | 2026-12-15 | Keep a single timed Part II booklet and use the matching PDF scheme for optional Gemini review. | Parsed rubrics cover only some questions. Allow students to choose questions and inspect the original scheme after submission. |
 | 2026-12-15 | Label each Gemini image with its role and source page. | Printed page numbers and attachment positions can differ from PDF pages. |
 | 2026-12-15 | Prefer the open session saved on this device, then the latest resumable session for the account. | Students can resume after switching browsers. The exam engine enforces per-question expiry. |
+| 2026-12-15 | Resolve the requested path in place after authentication and allow only known views and catalogue subjects. | Browser history and direct links retain context without accepting a redirect URL. |
 
 ## Known issues and limits
 
@@ -309,3 +311,4 @@ Run from the repository root in PowerShell. The [Docker demo](README.md#run-the-
 | 40 | feat(exam): complete Part II booklets and scheme review | 2026-12-15 | Added sequential MCQ navigation, top results action, full-paper writing and map tools, multi-page scans, and optional Gemini feedback with scheme page links. Revision 0011 stores booklets separately. |
 | 41 | fix(exam): verify Singlish booklet reviews and scheme references | 2026-12-15 | Added paper-style markers, Singlish grading instructions, labelled scheme pages and one retry for invalid reviews. |
 | 42 | feat(web): add the subject-first home screen | 2026-12-15 | Added localized illustrated subject cards, a filtered Library entry, session resume and browser coverage for catalogue states. |
+| 43 | feat(web): define subject-first routes and navigation | 2026-12-15 | Added subject and activity addresses, guarded access, browser navigation and sign-in return tests. |

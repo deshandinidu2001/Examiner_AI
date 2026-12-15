@@ -36,7 +36,7 @@ type HomeProps = {
   subjects: Subject[];
   catalogue: "loading" | "ready" | "failed";
   retry: () => void;
-  openSubject: (id: number) => void;
+  openSubject: (slug: string) => void;
   resume: (id: number) => Promise<void>;
 };
 
@@ -126,7 +126,7 @@ export function SubjectsHome({ title, language, subjects, catalogue, retry, open
           const name = language === "si" ? subject.name_si : subject.name_en;
           const year = years.get(subject.id);
           return <li key={subject.id}>
-            <button className="subject-cover" onClick={() => openSubject(subject.id)}>
+            <button className="subject-cover" onClick={() => openSubject(subject.slug)}>
               <span className="subject-plate"><SubjectSketch slug={subject.slug} /></span>
               <span className="subject-caption">
                 <span><strong>{name}</strong>{year && <small>{t.latest} · {year}</small>}</span>

@@ -1,0 +1,26 @@
+const globalViews = ["study", "library", "practice", "progress", "admin"] as const;
+export const activities = ["study", "papers", "mcqs", "progress", "library"] as const;
+
+export type GlobalView = "subjects" | typeof globalViews[number];
+export type Activity = typeof activities[number];
+export type Destination =
+  | { view: GlobalView; slug?: undefined }
+  | { view: "subject" | Activity; slug: string };
+
+export function destination(path: string): Destination | null {
+  if (path === "/" || path === "/subjects") return { view: "subjects" };
+  const global = globalViews.find((view) => path === "/" + view);
+  if (global) return { view: global };
+
+  const match = /^\/subjects\/([a-z0-9]+(?:-[a-z0-9]+)*)(?:\/([a-z]+))?$/.exec(path);
+  if (!match || match[1].length > 80) return null;
+  const slug = match[1];
+  if (!match[2]) return { view: "subject", slug };
+  const activity = activities.find((view) => view === match[2]);
+  return activity ? { view: activity, slug } : null;
+}
+
+export function subjectPath(slug: string, activity?: Activity) {
+  const base = "/subjects/" + encodeURIComponent(slug);
+  return activity ? base + "/" + activity : base;
+}

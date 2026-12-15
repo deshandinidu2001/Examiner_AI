@@ -19,7 +19,7 @@ const copy = {
     marks: "ලකුණු", mcq: "බහුවරණ", essay: "රචනා", full: "සම්පූර්ණ ප්‍රශ්න පත්‍රය" },
 };
 
-export function ProgressDesk({ language }: { language: Language }) {
+export function ProgressDesk({ language, showScope }: { language: Language; showScope: boolean }) {
   const [data, setData] = useState<Snapshot>();
   const [failed, setFailed] = useState(false);
   const t = copy[language];
@@ -40,6 +40,7 @@ export function ProgressDesk({ language }: { language: Language }) {
   return (
     <section className="panel">
       <h2>{t.title}</h2>
+      {showScope && <p className="muted">{language === "si" ? "සියලු විෂයයන්" : "All subjects"}</p>}
       {failed && <p role="alert" className="error">{t.error}</p>}
       {!data && !failed && <p role="status">{t.loading}</p>}
       {data && !data.attempts.length && <p>{t.empty}</p>}

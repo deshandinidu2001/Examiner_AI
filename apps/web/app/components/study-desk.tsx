@@ -46,11 +46,12 @@ function pageLabel(source: Citation, label: string) {
 }
 
 export function StudyDesk({
-  accountId, language, subjects, active, voiceEnabled, modelSelection, onSource, onLibrary,
+  accountId, language, subjects, initialSubject, active, voiceEnabled, modelSelection, onSource, onLibrary,
 }: {
   accountId: number;
   language: Language;
   subjects: Subject[];
+  initialSubject?: string;
   active: boolean;
   voiceEnabled: boolean;
   modelSelection: ModelSelection;
@@ -59,7 +60,7 @@ export function StudyDesk({
 }) {
   const [turns, setTurns] = useState<Turn[]>([]);
   const [question, setQuestion] = useState("");
-  const [subject, setSubject] = useState("");
+  const [subject, setSubject] = useState(initialSubject ?? "");
   const [topics, setTopics] = useState<Topic[]>([]);
   const [topic, setTopic] = useState<number>();
   const [tutor, setTutor] = useState(false);
@@ -70,7 +71,7 @@ export function StudyDesk({
   const follow = useRef(true);
   const editor = useRef<HTMLTextAreaElement>(null);
   const request = useRef<AbortController>(null);
-  const storageKey = `examiner.chat.${accountId}`;
+  const storageKey = `examiner.chat.${accountId}` + (initialSubject ? "." + initialSubject : "");
   const t = copy[language];
   const selected = subjects.find((item) => item.slug === subject);
   const latestSources = turns.at(-1)?.citations ?? [];
@@ -237,7 +238,7 @@ export function StudyDesk({
             <select value={subject} onChange={(event) => {
               setSubject(event.target.value); setTopic(undefined); setTopics([]);
             }}>
-              <option value="">{t.all}</option>
+              {!initialSubject && <option value="">{t.all}</option>}
               {subjects.map((item) => <option key={item.id} value={item.slug}>
                 {language === "si" ? item.name_si : item.name_en}
               </option>)}

@@ -176,7 +176,12 @@ function Results({ result, copy: t, busy, failed, grade, reset, onSource, langua
   );
 }
 
-export function ExamDesk({ accountId, active, language, subjects, modelSelection, onSource, ref }: {
+export function ExamDesk({
+  accountId, active, language, subjects, setupSubject, topicPractice, openPractice, modelSelection, onSource, ref,
+}: {
+  setupSubject?: Subject;
+  topicPractice: boolean;
+  openPractice: () => void;
   ref: Ref<{ resume: (id: number) => Promise<void> }>;
   accountId: number;
   active: boolean;
@@ -337,9 +342,11 @@ export function ExamDesk({ accountId, active, language, subjects, modelSelection
       setNoMatches(false);
       try {
         const record = await examRequest<ExamView>("/sessions", "POST", setup);
+        reset();
         localStorage.setItem(storageKey, String(record.id));
         setStatus(undefined);
         await adopt(record);
+        if (setupSubject) openPractice();
       } catch (failure) {
         if (!(failure instanceof Error) ||
           failure.message !== "The selected source has too few eligible questions.") throw failure;
@@ -358,6 +365,23 @@ export function ExamDesk({ accountId, active, language, subjects, modelSelection
     pending.current = {};
   }
 
+  const returnToPractice = setupSubject && exam?.status === "active" && !result && (
+    <section className="panel">
+      <button type="button" className="primary" onClick={openPractice}>
+        {language === "si" ? "වත්මන් පුහුණුවට ආපසු යන්න" : "Return to current practice"}
+      </button>
+    </section>
+  );
+  if (!returnToPractice && (setupSubject || (!result && !exam))) {
+    return <>
+      <PaperSetup key={`${setupSubject?.id ?? "all"}-${topicPractice}`}
+        language={language} subjects={setupSubject ? [setupSubject] : subjects} papers={papers}
+        topicPractice={topicPractice} modelSelection={modelSelection}
+        copy={t} disabled={busy} onStart={start} onSource={onSource} />
+      {error && <p className="error" role="alert">{t.loadError}</p>}
+      {noMatches && <p className="error" role="alert">{t.tooFewQuestions}</p>}
+    </>;
+  }
   if (result) return <Results result={result} copy={t} busy={busy} failed={error} reset={reset} onSource={onSource}
     language={language} selection={modelSelection}
     onReview={(next) => setResult((current) => current?.session_id === next.session_id ? next : current)}
@@ -367,22 +391,19 @@ export function ExamDesk({ accountId, active, language, subjects, modelSelection
   if (exam?.booklet && exam.paper && !current) {
     const seconds = remaining(exam.deadline_at, now) ?? 0;
     return <>
-      <AnswerBooklet key={exam.id} session={exam.id} documentId={exam.paper.document_id} info={exam.booklet}
-        language={language} busy={busy} seconds={seconds} leave={reset} submit={submit}
-        header={<><p className="exam-paper-title">{t.paper} · {exam.paper.year}</p>
-          <TimerBox title={t.totalLeft} seconds={seconds} /></>}
-        back={exam.questions.length ? () => move(exam.questions.length) : undefined} />
+      {returnToPractice}
+      <div hidden={Boolean(returnToPractice)}>
+        <AnswerBooklet key={exam.id} session={exam.id} documentId={exam.paper.document_id} info={exam.booklet}
+          language={language} busy={busy} seconds={seconds} leave={reset} submit={submit}
+          header={<><p className="exam-paper-title">{t.paper} · {exam.paper.year}</p>
+            <TimerBox title={t.totalLeft} seconds={seconds} /></>}
+          back={exam.questions.length ? () => move(exam.questions.length) : undefined} />
+      </div>
       {error && <p role="alert" className="error">{t.saveError}</p>}
     </>;
   }
-  if (!exam || !current) return (
-    <>
-      <PaperSetup language={language} subjects={subjects} papers={papers} modelSelection={modelSelection}
-        copy={t} disabled={busy} onStart={start} onSource={onSource} />
-      {error && <p className="error" role="alert">{t.loadError}</p>}
-      {noMatches && <p className="error" role="alert">{t.tooFewQuestions}</p>}
-    </>
-  );
+  if (returnToPractice) return returnToPractice;
+  if (!exam || !current) return <p className="error" role="alert">{t.loadError}</p>;
 
   const path = `/sessions/${exam.id}`;
   const forwardOnly = exam.on_expiry === "lock_and_advance";

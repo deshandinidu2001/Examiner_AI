@@ -423,6 +423,15 @@ test("Subjects opens the filtered library and resumes an owned exam on a new dev
   const science = page.getByRole("button", { name: "Science Latest paper · 2025" });
   await science.focus();
   await page.keyboard.press("Enter");
+  await expect(page).toHaveURL(/\/subjects\/science$/);
+  const activities = page.getByRole("navigation", { name: "Science" });
+  await activities.getByRole("button", { name: "Library" }).click();
+  await expect(page.getByRole("combobox", { name: "Subject" })).toHaveValue("2");
+  await page.goBack();
+  await expect(activities).toBeVisible();
+  await page.goForward();
+  await expect(page).toHaveURL(/\/subjects\/science\/library$/);
+  await page.reload();
   await expect(page.getByRole("combobox", { name: "Subject" })).toHaveValue("2");
   await page.getByRole("button", { name: "Timed practice" }).click();
   await page.getByRole("button", { name: "Start practice" }).click();
@@ -432,7 +441,7 @@ test("Subjects opens the filtered library and resumes an owned exam on a new dev
     localStorage.clear();
     sessionStorage.clear();
   });
-  await page.reload();
+  await page.goto("/");
   await page.getByRole("button", { name: /Resume practice/ }).click();
   await expect(page.getByRole("heading", { name: "Question 2 / 2" })).toBeVisible();
   await page.getByRole("button", { name: "Submit practice" }).click();
@@ -457,4 +466,41 @@ test("a catalogue failure can be retried and is distinct from an empty catalogue
   pending.resolve();
   await page.getByRole("button", { name: "Try again" }).click();
   await expect(page.getByText("No subjects have been added yet.")).toBeVisible();
+});
+
+test("a direct subject link survives login and browser history in Sinhala", async ({ page }) => {
+  await fixtureApi(page);
+  await page.route("**/api/auth/refresh", (route) => route.fulfill({ status: 401, json: {} }));
+  await page.route("**/api/auth/login", (route) => route.fulfill({ json: {
+    account: { id: 1, role: "student", preferred_language: "si", email: "student@example.org" },
+    access_token: "fixture", expires_in: 600,
+  } }));
+  await page.setViewportSize({ width: 360, height: 780 });
+  await page.goto("/subjects/history/study?next=https://example.org");
+  await page.getByLabel("Email address").fill("student@example.org");
+  await page.getByLabel("Password").fill("fixture password");
+  await page.getByRole("button", { name: "Sign in" }).click();
+  await expect(page.getByRole("combobox", { name: "විෂය", exact: true })).toHaveValue("history");
+  await page.getByRole("button", { name: "ඉතිහාසය", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "ඉතිහාසය" })).toBeVisible();
+  await page.goBack();
+  await expect(page.getByRole("combobox", { name: "විෂය", exact: true })).toHaveValue("history");
+});
+
+test("subject routes select paper or topic setup and reject unavailable destinations", async ({ page }) => {
+  await fixtureApi(page);
+  await page.goto("/subjects/history");
+  const activities = page.getByRole("navigation", { name: "History" });
+  await activities.getByRole("button", { name: "MCQ Practice" }).click();
+  await expect(page.getByLabel("Question source")).toHaveValue("lecture");
+  await expect(page.getByRole("combobox", { name: "Subject", exact: true })).toHaveValue("3");
+  await page.goBack();
+  await activities.getByRole("button", { name: "Paper Practice" }).click();
+  await expect(page.getByLabel("Question source")).toHaveValue("paper");
+  await page.goto("/subjects/unknown/study");
+  await expect(page.getByRole("main").getByRole("alert")).toHaveText("This subject is unavailable.");
+  await expect(page.getByRole("heading", { name: "Study desk" })).toHaveCount(0);
+  await page.goto("/admin");
+  await expect(page).toHaveURL("/");
+  await expect(page.getByRole("heading", { name: "Subjects" })).toBeVisible();
 });

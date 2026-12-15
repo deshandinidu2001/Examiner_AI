@@ -6,10 +6,11 @@ import { examRequest, timerLabel, type ExamMode, type GeneratedQuestion, type Pa
 import type { ExamCopy } from "./exam-copy";
 import { ModelPicker, type ModelSelection } from "./model-picker";
 
-export function PaperSetup({ language, subjects, papers, modelSelection, copy: t, disabled, onStart, onSource }: {
+export function PaperSetup({ language, subjects, papers, topicPractice, modelSelection, copy: t, disabled, onStart, onSource }: {
   language: Language;
   subjects: Subject[];
   papers: Paper[];
+  topicPractice: boolean;
   modelSelection: ModelSelection;
   copy: ExamCopy;
   disabled: boolean;
@@ -17,7 +18,7 @@ export function PaperSetup({ language, subjects, papers, modelSelection, copy: t
   onSource: (source: TextbookReference) => void;
 }) {
   const [mode, setMode] = useState<ExamMode>("mcq");
-  const [source, setSource] = useState<"paper" | "mixed" | "topic" | "lecture">("paper");
+  const [source, setSource] = useState<"paper" | "mixed" | "topic" | "lecture">(topicPractice ? "lecture" : "paper");
   const [subject, setSubject] = useState<number>();
   const [paper, setPaper] = useState<number>();
   const [topic, setTopic] = useState<number>();

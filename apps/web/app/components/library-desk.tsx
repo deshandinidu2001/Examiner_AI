@@ -74,7 +74,7 @@ export function LibraryDesk({ language, subjects, initialSubject, onOpen }: {
       </div>
       <label className="compact-select">{t.subject}
         <select value={subject} onChange={(event) => setSubject(event.target.value)}>
-          <option value="">{t.all}</option>
+          {!initialSubject && <option value="">{t.all}</option>}
           {subjects.map((item) => <option key={item.id} value={item.id}>{names.get(item.id)}</option>)}
         </select>
       </label>
