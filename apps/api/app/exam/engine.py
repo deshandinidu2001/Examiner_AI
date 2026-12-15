@@ -20,6 +20,8 @@ from app.models import (
     Question,
     RubricPoint,
     SessionAnswer,
+    Subject,
+    TextbookChunk,
     Topic,
 )
 from app.schemas.exam import (
@@ -114,6 +116,8 @@ def eligible_questions(session: Session, setup: Setup) -> tuple[list[Question], 
             .order_by(Paper.year.desc(), Paper.id)
         )
     query = query.where(*question_bank_filters(setup.year, setup.question_source))
+    if setup.retry_id:
+        query = query.where(Question.id == setup.retry_id)
     if setup.generated_ids:
         query = query.where(Question.id.in_(setup.generated_ids), Question.source == "generated")
     if setup.generated_question_id:
@@ -441,14 +445,34 @@ class RunningExam:
         }
         topics: dict[int, list[Decimal]] = defaultdict(lambda: [Decimal(), Decimal()])
         items = []
+        db = self.transaction
+        paper = db.get(Paper, self.record.paper_id) if self.record.paper_id else None
+        subject = db.get(Subject, paper.subject_id if paper else self.rows[0][1].subject_id)
+        options = self.options()
+        years = dict(db.execute(select(Paper.id, Paper.year).where(
+            Paper.id.in_({q.paper_id for _, q in self.rows if q.paper_id})
+        )).all())
         for row, question in self.rows:
             grade = scores.get(row.id)
             feedback = (grade.feedback or {}) if grade else {}
             if grade and question.topic_id is not None:
                 topics[question.topic_id][0] += grade.awarded_marks
                 topics[question.topic_id][1] += grade.possible_marks
+            choices = {o.id:o.position for o in options.get(question.id, [])}
+            reference = None
+            if question.type == "mcq" and question.reference_chunk_id:
+                chunk = db.get(TextbookChunk, question.reference_chunk_id)
+                if chunk:
+                    reference = dict(document_id=chunk.document_id, pdf_page=chunk.pdf_page,
+                                     book=chunk.book, chapter=chunk.chapter, section=chunk.section)
             items.append(
                 ResultItem(
+                    flagged=row.flagged, number=question.number,
+                    year=years.get(question.paper_id), chosen=choices.get(row.selected_option_id),
+                    accepted=[p for oid,p in choices.items() if oid in feedback.get(
+                        "correct_option_ids", [feedback.get("correct_option_id")])],
+                    explanation=question.model_answer if question.type=="mcq" else None,
+                    reference=reference,
                     question_id=question.id,
                     position=row.position,
                     awarded=grade.awarded_marks if grade else None,
@@ -464,6 +488,11 @@ class RunningExam:
                 )
             )
         return ExamResult(
+            subject_id=subject.id, slug=subject.slug, subject_en=subject.name_en,
+            subject_si=subject.name_si, mode=self.record.mode,
+            year=paper.year if paper else None, paper_id=self.record.paper_id,
+            elapsed=max(0,int((min(attempt.created_at,self.record.deadline_at)
+                               - self.record.started_at).total_seconds())),
             booklet=self.record.booklet,
             session_id=self.record.id,
             attempt_id=attempt.id,

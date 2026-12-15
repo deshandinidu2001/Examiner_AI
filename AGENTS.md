@@ -34,6 +34,8 @@ Step 0 used file names, sizes, and extensions. Classification below follows name
 
 ## Architecture
 
+- Submitted results provide answer positions, elapsed time, score filters, separate booklet estimates and independent retries.
+
 - Model MCQs use the server gateway, literal excerpt checks and an independent validation pass. Only accepted item IDs enter practice.
 
 - Chapter counts and sessions share one question selection function that deduplicates source checksums and excludes uncertain text matches.
@@ -227,7 +229,7 @@ This sequence supersedes the pending navigation plan. Commits 42 and 43 provide 
 | 9 | Grade and textbook topic selection | done | 52 |
 | 10 | Topic sources and past-paper years | done | 53 |
 | 11 | Validated textbook-grounded model MCQs | done | 54 |
-| 12 | Exam results and answer review | planned | 55 |
+| 12 | Exam results and answer review | done | 55 |
 | 13 | Subject analytics and paper comparisons | planned | 56 |
 | 14 | Document library and administration | planned | 57 |
 | 15 | Responsive polish and end-to-end verification | planned | 58 |
@@ -285,6 +287,8 @@ This sequence supersedes the pending navigation plan. Commits 42 and 43 provide 
 | 2026-12-16 | implement topic source and past-paper year selection | Chapter counts and sessions share one question selection function that deduplicates source checksums and excludes uncertain text matches. |
 
 | 2026-12-16 | generate validated textbook-grounded model MCQs | Model MCQs use the server gateway, literal excerpt checks and an independent validation pass. Only accepted item IDs enter practice. |
+
+| 2026-12-16 | redesign exam results and intelligent answer review | Submitted results provide answer positions, elapsed time, score filters, separate booklet estimates and independent retries. |
 
 ## Known issues and limits
 
@@ -361,3 +365,4 @@ This sequence supersedes the pending navigation plan. Commits 42 and 43 provide 
 | 52 | feat(mcq): implement grade and textbook topic selection | 2026-12-16 | The grade picker resolves textbook contents by subject and current document checksum. Chapter names and sections come from indexed textbooks. |
 | 53 | feat(mcq): implement topic source and past-paper year selection | 2026-12-16 | Chapter counts and sessions share one question selection function that deduplicates source checksums and excludes uncertain text matches. |
 | 54 | feat(ai): generate validated textbook-grounded model MCQs | 2026-12-16 | Model MCQs use the server gateway, literal excerpt checks and an independent validation pass. Only accepted item IDs enter practice. |
+| 55 | feat(results): redesign exam results and intelligent answer review | 2026-12-16 | Submitted results provide answer positions, elapsed time, score filters, separate booklet estimates and independent retries. |

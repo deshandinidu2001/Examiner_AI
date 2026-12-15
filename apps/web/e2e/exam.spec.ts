@@ -213,6 +213,10 @@ test("a student can set up, flag, and submit a timed MCQ", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Practice results" })).toBeVisible();
   await expect(page.locator(".result-header").getByRole("button", { name: "Start another exam" })).toBeVisible();
   await expect(page.getByText("1 / 2 marks")).toBeVisible();
+  await page.getByRole("button",{name:"Skipped · 1"}).click();
+  await expect(page.locator(".answer-card")).toHaveCount(1);
+  await page.getByRole("button",{name:"All · 2"}).click();
+  await preview(page,12);
   await page.getByRole("button", { name: "Review answer", exact: true }).click();
   try {
     await expect(page.getByText("1 · A water tank", { exact: true })).toBeVisible();

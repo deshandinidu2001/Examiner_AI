@@ -855,3 +855,19 @@ button:disabled { opacity: .65; cursor: default; }
 .generate legend{font-weight:700;margin:0 auto 20px}
 .generate select{margin-left:auto;max-width:100%;padding:6px;color:var(--accent-ink);font-weight:600}
 .generate label{justify-content:space-between}
+.results-page,.report-page{max-width:1000px;margin:36px auto;padding:0 18px 50px}
+.score-band,.answer-line,.segments{display:flex;align-items:center;gap:16px;flex-wrap:wrap}
+.score-band{padding:24px;border-radius:24px;background:var(--accent-wash);margin:22px 0}
+.score-band button{margin-left:auto}
+.score-dial{width:104px;height:104px;display:grid;place-items:center;border-radius:50%}
+.score-dial span{background:white;display:grid;place-items:center;width:86px;height:86px;border-radius:50%;font-size:1.4rem}
+.segments{gap:6px;margin-block:24px}
+.segments button,.retry-item{padding:10px 14px;font-size:.92rem;font-weight:600;border-radius:24px;color:var(--accent)}
+.segments button:hover,.retry-item:hover{background:var(--accent-wash)}
+.segments button[aria-pressed=true]{color:white;background:var(--accent)}
+.answer-card,.results-page .booklet-result,.report-card{background:white;padding:20px;border-radius:18px;border:1px solid var(--border);margin-bottom:12px}
+.answer-line strong{margin-right:auto}
+.answer-line [data-group="1"]{color:#146642}
+.answer-line [data-group="2"]{color:#aa3327}
+.answer-card p,.answer-card .exam-review{margin-top:10px}
+@media(max-width:560px){.score-band{padding:14px}.results-page{padding-inline:8px}.answer-line{gap:9px}.answer-card{padding:12px}.results-page .exam-score{font-size:1.5rem}}

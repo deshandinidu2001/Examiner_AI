@@ -99,7 +99,8 @@ function TextbookLink({ source, copy: t, onSource }: {
   </div>;
 }
 
-function Results({ result, copy: t, busy, failed, grade, reset, onSource, language, selection, onReview }: {
+function Results({ start, go, result, copy: t, busy, failed, grade, reset, onSource, language, selection, onReview }: {
+  start:(setup:object)=>Promise<void>;go:(path:string)=>void;
   result: ExamResult;
   copy: ExamCopy;
   busy: boolean;
@@ -119,41 +120,61 @@ function Results({ result, copy: t, busy, failed, grade, reset, onSource, langua
     question.question_id && (question.correct_option_id || question.correct_option_ids?.length)
     && Number(question.awarded) < Number(question.possible),
   );
-  const showReview = Boolean(result.session_id && missed.length);
+  const si=language==="si";
+  const [filter,setFilter]=useState(0);
+  const labels=si?["සියල්ල","නිවැරදි","වැරදි","මඟ හැරුණු","සලකුණු කළ"]:["All","Correct","Incorrect","Skipped","Flagged"];
+  function group(q:ExamResult["questions"][number]){
+    if(!q.correct_option_id && !q.correct_option_ids?.length) return 0;
+    return !q.selected_option_id?3:Number(q.awarded)===Number(q.possible)?1:2;
+  }
+  const shown=result.questions.filter(q=>!filter||(filter===4?q.flagged:group(q)===filter));
+  const rate=Math.round(100*Number(result.earned_marks)/Number(result.possible_marks));
+  const paper=result.paper_id;
+  const subject=si?result.subject_si:result.subject_en;
+  const mode=result.mode && (si?{mcq:"බහුවරණ",essay:"රචනා",full:"සම්පූර්ණ පත්‍රය"}:{mcq:"MCQ",essay:"Essay",full:"Full paper"})[result.mode];
   return (
-    <section className="panel">
+    <section className="results-page">
       <div className="result-header">
         <h2>{t.result}</h2>
         <button className="secondary" type="button" disabled={busy} onClick={reset}>{t.again}</button>
       </div>
+      <section className="score-band">
+        {!!Number(result.possible_marks) && !result.pending && <strong className="score-dial" style={{background:"conic-gradient(var(--accent) "+rate+"%,white 0)"}}><span>{rate}%</span></strong>}
+        <div>
+        <p>{[subject,result.year,mode,result.elapsed!=null?timerLabel(result.elapsed):null].filter(Boolean).join(" · ")}</p>
+        {result.booklet?.review && <small>{si?"AI ඇස්තමේන්තුව":"AI estimate"}</small>}
       {Number(result.possible_marks) > 0 ? <div className="exam-score">
         {result.booklet && !result.booklet.review && b.partOne + " · "}
         {Number(result.earned_marks)} / {Number(result.possible_marks)} {t.points}
       </div> : <p>{b.submitted}</p>}
+        </div>
+        {paper && <button className="secondary" disabled={busy} onClick={()=>start({mode:result.mode,source:"paper",paper_id:paper,booklet:!!result.booklet})}>{si?"නැවත කරන්න":"Try again"}</button>}
+      </section>
       {result.booklet && result.session_id && <BookletResult info={result.booklet} language={language}
         session={result.session_id} selection={selection} onSource={onSource} onReview={onReview} />}
       {result.pending && <p className="muted">{t.pending}</p>}
-      {!!result.questions.length && <div className="exam-table-wrap">
-        <table className="exam-table">
-          <thead><tr><th>{t.goto}</th><th>{t.earned}</th><th>{t.duration}</th>{showReview && <th>{t.review}</th>}</tr></thead>
-          <tbody>{result.questions.map((question) => (
-            <tr key={question.position}>
-              <th scope="row">{question.position}</th>
-              <td>{question.awarded === null ? "—" : Number(question.awarded)} / {Number(question.possible)}</td>
-              <td>{timerLabel(question.time_spent)}</td>
-              {showReview && <td>{missed.includes(question) && <ReviewAnswer
-                path={`/sessions/${result.session_id}/review/${question.question_id}?${reviewParams}`}
-                copy={t} onSource={onSource} />}</td>}
-            </tr>
-          ))}</tbody>
-        </table>
-      </div>}
-      {!!result.topics.length && <section className="exam-topics">
-        <h3>{t.confidence}</h3>
-        <ul>{result.topics.map((topic) => <li key={topic.topic_id}>
-          {topic.topic_id} · {Number(topic.awarded)} / {Number(topic.possible)}
-        </li>)}</ul>
-      </section>}
+      {!!result.questions.length && <>
+        <div className="segments">{labels.map((label,i)=><button key={label} aria-pressed={filter===i} onClick={()=>setFilter(i)}>
+          {label} · {result.questions.filter(q=>!i||(i===4?q.flagged:group(q)===i)).length}
+        </button>)}</div>
+        {!shown.length && <p>{si?"ප්‍රතිඵල නැත":"No questions in this filter."}</p>}
+        {shown.map(q=><article key={q.position} className="answer-card">
+          <div className="answer-line">
+            <strong>{q.year && q.year+" · "}{t.goto} {q.number??q.position} {q.flagged && <Flag size={15}/>}</strong>
+            {!!group(q) && <span data-group={group(q)}>{labels[group(q)]}</span>}
+            <span>{q.awarded===null?"—":Number(q.awarded)} / {Number(q.possible)}</span>
+            <small>{timerLabel(q.time_spent)}</small>
+          </div>
+          {!!q.accepted?.length && <p>{si?"ඔබේ පිළිතුර":"Your answer"}  {q.chosen??"—"} · {t.correctChoices} {q.accepted.join(", ")}</p>}
+          {q.explanation && <p>{q.explanation}</p>}
+          {q.reference && <TextbookLink source={q.reference} copy={t} onSource={onSource}/>}
+          {missed.includes(q) && !q.reference && <ReviewAnswer path={"/sessions/"+result.session_id+"/review/"+q.question_id+"?"+reviewParams}
+            copy={t} onSource={onSource}/>}
+          {!!group(q) && result.subject_id && <button disabled={busy} className="retry-item" onClick={()=>start({mode:"mcq",source:"mixed",subject_id:result.subject_id,retry_id:q.question_id})}>
+            {si?"නැවත උත්සාහ කරන්න":"Retry question"}</button>}
+        </article>)}
+        {result.slug && <button className="secondary" onClick={()=>go("/subjects/"+result.slug+"/mcqs")}>{si?"පාඩම් පුහුණුව":"Practise by topic"}</button>}
+      </>}
       {result.questions.map((question) => {
         const essay = question.feedback?.essay;
         return essay && <section key={question.position} className="exam-feedback">
@@ -346,7 +367,7 @@ export function ExamDesk({
       setNoMatches(false);
       try {
         const record = await examRequest<ExamView>("/sessions", "POST", setup);
-        reset();
+        reset(false);
         localStorage.setItem(storageKey, String(record.id));
         setStatus(undefined);
         await adopt(record);
@@ -359,8 +380,8 @@ export function ExamDesk({
     });
   }
 
-  function reset() {
-    if (!setupSubject) go("/");
+  function reset(exit=true) {
+    if (exit && !setupSubject) go("/");
     localStorage.removeItem(storageKey);
     setResult(undefined);
     setNoMatches(false);
@@ -390,7 +411,7 @@ export function ExamDesk({
     {error && <p role="alert">{t.loadError}</p>}
     <button className="primary" onClick={()=>go("/")}>{language==="si"?"විෂයක් තෝරන්න":"Choose a subject"}</button>
   </section> : null;
-  if (result) return <Results result={result} copy={t} busy={busy} failed={error} reset={reset} onSource={onSource}
+  if (result) return <Results start={start} go={go} result={result} copy={t} busy={busy} failed={error} reset={()=>reset()} onSource={onSource}
     language={language} selection={modelSelection}
     onReview={(next) => setResult((current) => current?.session_id === next.session_id ? next : current)}
     grade={() => { if (exam) void run(async () => {

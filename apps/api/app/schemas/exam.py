@@ -22,6 +22,7 @@ class Setup(BaseModel):
     subject_id: PositiveInt | None = None
     topic_id: PositiveInt | None = None
     year: ExamYear | None = None
+    retry_id: PositiveInt | None = None
     generated_ids: list[PositiveInt] | None = Field(None, min_length=1, max_length=20)
     chapter_id: PositiveInt | None = None
     years: set[ExamYear] | None = Field(default=None, min_length=1, max_length=201)
@@ -47,6 +48,8 @@ class Setup(BaseModel):
             raise ValueError("Select a subject for practice.")
         if self.source == "topic" and not self.topic_id:
             raise ValueError("Select a topic.")
+        if self.retry_id and (self.mode!="mcq" or self.source!="mixed" or self.generated_ids):
+            raise ValueError("Retry a single MCQ.")
         if self.generated_ids:
             if (self.source!="mixed" or self.mode!="mcq" or self.question_count
                 or self.year or self.years or self.chapter_id or self.generated_question_id
@@ -165,6 +168,13 @@ class ExamView(BaseModel):
 
 
 class ResultItem(BaseModel):
+    flagged: bool = False
+    number: int | None = None
+    year: int | None = None
+    chosen: int | None = None
+    accepted: list[int] = Field(default_factory=list)
+    explanation: str | None = None
+    reference: dict | None = None
     question_id: int
     position: int
     awarded: Decimal | None
@@ -184,6 +194,14 @@ class TopicResult(BaseModel):
 
 
 class ExamResult(BaseModel):
+    subject_id: int | None = None
+    slug: str | None = None
+    subject_en: str | None = None
+    subject_si: str | None = None
+    mode: Mode | None = None
+    year: int | None = None
+    paper_id: int | None = None
+    elapsed: int | None = None
     booklet: Booklet | None = None
     session_id: int
     attempt_id: int
