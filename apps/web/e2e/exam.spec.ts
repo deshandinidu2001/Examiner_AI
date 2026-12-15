@@ -140,20 +140,52 @@ async function fixtureApi(page: Page, withSource = false, lookupReady?: Promise<
   return () => state;
 }
 
+async function openPaper(page: Page) {
+  await page.goto("/");
+  await page.getByRole("button", { name: /^Science/ }).click();
+  await page.getByRole("button", { name: "Paper Practice" }).click();
+}
+
+test("contextual header supports keyboard, language, account actions and sign-out retry", async ({ page }) => {
+  await fixtureApi(page);
+  let logoutCount = 0;
+  await page.route("**/api/auth/logout", (route) => route.fulfill({ status: ++logoutCount === 1 ? 503 : 204 }));
+  await page.goto("/");
+  const header = page.getByRole("banner");
+  const account = header.getByRole("button", { name: "Account" });
+  await expect(header.getByRole("heading", { name: "Examiner AI" })).toBeVisible();
+  await expect(page.locator(".workspace-sidebar, .sidebar-toggle, .workspace-nav")).toHaveCount(0);
+  await account.focus();
+  await page.keyboard.press("Enter");
+  await expect(header.getByText("exam@example.org")).toBeVisible();
+  await expect(header.getByRole("button", { name: "Admin", exact: true })).toHaveCount(0);
+  await page.keyboard.press("Tab");
+  await expect(header.getByRole("button", { name: "Sign out" })).toBeFocused();
+  await page.keyboard.press("Escape");
+  await expect(account).toBeFocused();
+  await expect(account).toHaveAttribute("aria-expanded", "false");
+  await page.setViewportSize({ width: 320, height: 720 });
+  await account.click();
+  await header.getByRole("button", { name: "සිංහල" }).click();
+  await expect(header.getByText("exam@example.org")).toBeHidden();
+  await header.getByRole("button", { name: "ගිණුම" }).click();
+  await expect(header.getByRole("button", { name: "ඉවත් වන්න" })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  await header.getByRole("button", { name: "English" }).click();
+  await account.click();
+  await header.getByRole("button", { name: "Sign out" }).click();
+  await expect(header.getByRole("alert")).toBeVisible();
+  await header.getByRole("button", { name: "Sign out" }).click();
+  await expect(page.getByRole("heading", { name: "Welcome back" })).toBeVisible();
+  await expect(header).toHaveCount(0);
+});
+
 test("a student can set up, flag, and submit a timed MCQ", async ({ page }) => {
   const lookup = Promise.withResolvers<void>();
   await fixtureApi(page, false, lookup.promise);
-  await page.goto("/");
-  await page.getByRole("button", { name: "Timed practice", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Admin", exact: true })).toHaveCount(0);
-  const sidebar = page.getByRole("navigation", { name: "Workspace" });
-  await expect(page.getByRole("button", { name: "Sign out" })).toBeVisible();
-  await page.getByRole("button", { name: "Hide sidebar" }).click();
-  await expect(sidebar).toBeHidden();
+  await openPaper(page);
   await page.reload();
-  await expect(page.getByRole("button", { name: "Show sidebar" })).toHaveAttribute("aria-expanded", "false");
-  await page.getByRole("button", { name: "Show sidebar" }).click();
-  await expect(sidebar).toBeVisible();
+  await expect(page.getByRole("banner").getByRole("button", { name: "Science" })).toBeVisible();
   await page.getByRole("radio", { name: "Total and per question" }).check();
   await page.getByRole("button", { name: "Start practice" }).click();
   await expect(page.getByText("Past paper · 2025", { exact: true })).toBeVisible();
@@ -192,8 +224,7 @@ test("a student can set up, flag, and submit a timed MCQ", async ({ page }) => {
 test("MCQ practice puts answers beside the original PDF and follows the selected question", async ({ page }) => {
   await page.setViewportSize({ width: 1366, height: 768 });
   const snapshot = await fixtureApi(page, true);
-  await page.goto("/");
-  await page.getByRole("button", { name: "Timed practice", exact: true }).click();
+  await openPaper(page);
   await page.getByRole("button", { name: "Start practice" }).click();
   const paper = page.getByRole("region", { name: "Original paper" });
   const canvas = paper.locator("canvas");
@@ -227,8 +258,8 @@ test("MCQ practice puts answers beside the original PDF and follows the selected
   await page.getByRole("radio", { name: "Answer 4", exact: true }).check();
   await expect.poll(() => snapshot()?.questions[1].selected_option_id).toBe(24);
 
-  await page.getByRole("button", { name: "Hide sidebar" }).click();
-  expect((await paper.boundingBox())!.width).toBeGreaterThan(paperBox.width);
+  expect(paperBox.x).toBeLessThan(24);
+  expect(paperBox.y + paperBox.height).toBeLessThanOrEqual(768);
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(canvas).toBeVisible();
   const mobilePaper = (await paper.boundingBox())!;
@@ -240,8 +271,7 @@ test("MCQ practice puts answers beside the original PDF and follows the selected
 test("an essay opens its original paper beside the editor", async ({ page }) => {
   await fixtureApi(page, true);
   await page.setViewportSize({ width: 1366, height: 768 });
-  await page.goto("/");
-  await page.getByRole("button", { name: "Timed practice", exact: true }).click();
+  await openPaper(page);
   await page.getByLabel("Question type").selectOption("essay");
   await page.getByRole("button", { name: "Start practice" }).click();
   const paper = page.getByRole("region", { name: "Original paper" });
@@ -284,10 +314,10 @@ test("Part II keeps only chosen answers, tables, drawings, map labels and scanne
     return route.fulfill({ json: session });
   });
   const click = (name: string) => page.getByRole("button", { name, exact: true }).click();
-  await page.goto("/");
-  await click("Timed practice");
+  await page.goto("/subjects/history");
+  await click("Paper Practice");
   await page.getByLabel("Question type").selectOption("essay");
-  await page.getByRole("combobox", { name: "Subject", exact: true }).selectOption("3");
+  await expect(page.getByRole("combobox", { name: "Subject", exact: true })).toHaveValue("3");
   await expect(page.getByLabel("Number of questions")).toHaveCount(0);
   await click("Start practice");
   await click("Question 7");
@@ -332,14 +362,10 @@ test("a Sinhala essay answer survives autosave and browser reload", async ({ pag
   await page.setViewportSize({ width: 390, height: 844 });
   await page.clock.install();
   const snapshot = await fixtureApi(page);
-  await page.goto("/");
-  await page.getByRole("button", { name: "Show sidebar" }).click();
-  await page.getByRole("button", { name: "Timed practice", exact: true }).click();
+  await openPaper(page);
   await page.getByLabel("Question type").selectOption("essay");
   await page.getByRole("button", { name: "Start practice" }).click();
-  await page.getByRole("button", { name: "Show sidebar" }).click();
   await page.getByRole("button", { name: "සිංහල", exact: true }).click();
-  await page.getByRole("button", { name: "පැති තීරුව සඟවන්න" }).click();
   const draft = "ශ්‍රී ලංකාවේ වැසි ජලය බඳුනක රැස් කරයි.";
   await page.getByRole("textbox", { name: "ඔබේ රචනා පිළිතුර" }).fill(draft);
   await page.clock.fastForward(12500);
@@ -351,8 +377,7 @@ test("a Sinhala essay answer survives autosave and browser reload", async ({ pag
 
 test("practice generation sends the selected Gemini model", async ({ page }) => {
   await fixtureApi(page);
-  await page.goto("/");
-  await page.getByRole("button", { name: "Timed practice", exact: true }).click();
+  await openPaper(page);
   await page.getByLabel("Question type").selectOption("essay");
   await page.getByLabel("Question source").selectOption("mixed");
   await page.getByRole("combobox", { name: "AI model" }).selectOption("gemini-3.5-flash-lite");
@@ -364,8 +389,7 @@ test("practice generation sends the selected Gemini model", async ({ page }) => 
 
 test("topic practice shows its count and navigates to the original numbered question", async ({ page }) => {
   await fixtureApi(page);
-  await page.goto("/");
-  await page.getByRole("button", { name: "Timed practice", exact: true }).click();
+  await openPaper(page);
   await page.getByLabel("Question source").selectOption("topic");
   await page.getByLabel("Question origin").selectOption("past_paper");
   await page.getByLabel("Filter by year").fill("2025");
@@ -387,12 +411,13 @@ test("topic practice shows its count and navigates to the original numbered ques
 
 test("lecture MCQs follow the subject and include only the checked past-paper years", async ({ page }) => {
   await fixtureApi(page);
-  await page.goto("/");
-  await page.getByRole("button", { name: "Timed practice", exact: true }).click();
-  await page.getByLabel("Question source").selectOption("lecture");
+  await page.goto("/subjects/science/mcqs");
   const topics = page.getByRole("combobox", { name: "Select a lecture topic" });
   await topics.selectOption({ label: "Water and resources" });
-  await page.getByRole("combobox", { name: "Subject", exact: true }).selectOption({ label: "History" });
+  await page.getByRole("banner").getByRole("button", { name: "Science" }).click();
+  await page.getByRole("button", { name: "Subjects", exact: true }).click();
+  await page.getByRole("button", { name: "History", exact: true }).click();
+  await page.getByRole("button", { name: "MCQ Practice" }).click();
   await topics.selectOption({ label: "Ancient kingdoms" });
   await expect(topics.getByRole("option", { name: "Water and resources" })).toHaveCount(0);
   await expect(page.getByLabel("Question origin")).toHaveCount(0);
@@ -433,7 +458,8 @@ test("Subjects opens the filtered library and resumes an owned exam on a new dev
   await expect(page).toHaveURL(/\/subjects\/science\/library$/);
   await page.reload();
   await expect(page.getByRole("combobox", { name: "Subject" })).toHaveValue("2");
-  await page.getByRole("button", { name: "Timed practice" }).click();
+  await page.getByRole("banner").getByRole("button", { name: "Science" }).click();
+  await activities.getByRole("button", { name: "Paper Practice" }).click();
   await page.getByRole("button", { name: "Start practice" }).click();
   await page.getByRole("button", { name: "Next question" }).click();
   await expect(page.getByRole("heading", { name: "Question 2 / 2" })).toBeVisible();
@@ -481,7 +507,9 @@ test("a direct subject link survives login and browser history in Sinhala", asyn
   await page.getByLabel("Password").fill("fixture password");
   await page.getByRole("button", { name: "Sign in" }).click();
   await expect(page.getByRole("combobox", { name: "විෂය", exact: true })).toHaveValue("history");
+  await expect(page).toHaveTitle("ඉතිහාසය · අධ්‍යයන කවුළුව · Examiner AI");
   await page.getByRole("button", { name: "ඉතිහාසය", exact: true }).click();
+  await expect(page).toHaveTitle("ඉතිහාසය · Examiner AI");
   await expect(page.getByRole("heading", { name: "ඉතිහාසය" })).toBeVisible();
   await page.goBack();
   await expect(page.getByRole("combobox", { name: "විෂය", exact: true })).toHaveValue("history");

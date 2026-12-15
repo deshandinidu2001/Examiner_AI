@@ -4,7 +4,6 @@ import type { ReactNode } from "react";
 import "./globals.css";
 
 export const metadata: Metadata = {
-  title: "Examiner AI",
   description: "Exam practice in Sinhala and English.",
 };
 

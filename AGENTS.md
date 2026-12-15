@@ -34,6 +34,8 @@ Step 0 used file names, sizes, and extensions. Classification below follows name
 
 ## Architecture
 
+- `AppHeader` shows the brand on Subjects and one contextual back action elsewhere. Subject activities return to the selected subject. The account disclosure contains the signed-in email, authorized Admin access and sign-out. The language picker remains available at all widths.
+
 - The web shell reads paths through `app/lib/navigation.ts`. The subject index lives at `/subjects/{slug}` with `study`, `papers`, `mcqs`, `progress` and `library` destinations. The running exam uses `/practice` with server-backed session restoration.
 - Subjects opens after sign-in at the root. The bilingual catalogue combines `/subjects` and optional latest years from `/exam/papers`. The authenticated `GET /exam/resume` checks ownership and deadlines before offering a session through the existing exam viewer.
 
@@ -60,7 +62,7 @@ Step 0 used file names, sizes, and extensions. Classification below follows name
 - The study desk can stream microphone frames to an authenticated WebSocket. Silero marks utterances, faster-whisper transcribes them, and the API streams verified study answers to a browser TTS adapter. [Voice latency and WER](docs/voice-latency.md)
 - The local LoRA experiment exports selected reviewed essay attempts, groups by question text, and compares prompted base and adapter MAE and kappa by language. [LoRA experiment](experiments/finetune/README.md)
 - The isolated Docker demo seeds original bilingual textbook pages, MCQs and essays. A manual GitHub Actions workflow targets Cloud Run and a worker pool. [Deployment](docs/deployment-gcp.md)
-- The full-screen web shell uses desktop navigation and source panes, with stacked navigation and study content on phones. The textbook viewer opens in a keyboard-accessible dialog.
+- The workspace reserves the header height when fitting chat and split examination panes. Study content stacks on phones. The textbook viewer opens in a keyboard-accessible dialog.
 - Study Desk displays streamed chat turns with subject and topic selection in its composer. An English search with weak evidence can retry in Sinhala under the same filters. The Library lists authenticated textbook and past-paper PDFs with subject filters and page navigation. Recent study citations are stored with the Redis conversation.
 - Admin creates bilingual subjects and accepts private PDFs. The ARQ worker extracts PDF text, indexes textbooks, and imports questions for uniquely matched paper-and-scheme pairs. The panel reports accepted question counts and supports optional Gemini transcription for unresolved MCQ excerpts.
 - Planned API packages under `apps/api/app/` are `core`, `db`, `models`, `schemas`, `routers`, `services`, `ingest`, `retrieval`, `grading`, `exam`, `agent`, `guardrails`, `voice`, and `llm`.
@@ -104,6 +106,7 @@ Run from the repository root in PowerShell. The [Docker demo](README.md#run-the-
 | Check Git hygiene | `.\.venv\Scripts\python.exe scripts/check_repo_hygiene.py` |
 | Build the web app | `$env:NEXT_TELEMETRY_DISABLED = '1'`, then `npm.cmd --prefix apps/web run build` |
 | Run the worker | `.\.venv\Scripts\arq.exe app.exam.worker.WorkerSettings` |
+| Check account controls and contextual navigation | `npm.cmd --prefix apps/web run test:e2e -- -g "contextual header|admin adds|subject routes|direct subject"` |
 | Check subject routes and sign-in | `npm.cmd --prefix apps/web run test:e2e -- -g "direct subject|subject routes|Subjects opens"` |
 | Check the Subjects home and resume flow | `npm.cmd --prefix apps/web run test:e2e -- -g "Subjects|catalogue|admin adds|Sinhala composer"` |
 | Run browser smoke tests | `npm.cmd --prefix apps/web run test:e2e` after installing Playwright Chromium |
@@ -171,7 +174,7 @@ Run from the repository root in PowerShell. The [Docker demo](README.md#run-the-
 
 | A7 | Admin-only bilingual subjects, private uploads, and queued document processing | done | 26 |
 | K4 | Bilingual Admin panel for subjects, PDF uploads and background import results | done | 27 |
-| K5 | Collapsible sidebar with navigation, language and sign-out | done | 28 |
+| K5 | Collapsible sidebar with navigation, language and sign-out | replaced in 44 | 28 |
 | K6 | Viewport-fitted PDF pages with a fit-width control | done | 29 |
 | D4 | Side-by-side MCQ paper and answer workspace | done | 30 |
 | K7 | Selectable Gemini models for Study Desk, Tutor and essay generation | done | 31 |
@@ -187,27 +190,27 @@ Run from the repository root in PowerShell. The [Docker demo](README.md#run-the-
 | D7 | Sequential practice navigation, full Part II answer booklet, map drawing and handwritten scheme review | done | 40 |
 | D8 | Reliable Gemini review, Singlish answers and paper-style numbering | done | 41 |
 
-### Student navigation and practice redesign
+### Complete application redesign
 
-Commit 42 introduced the subject catalogue and cross-device resume. The new 15-step brief replaces the remaining steps from the earlier plan.
+This sequence supersedes the pending navigation plan. Commits 42 and 43 provide the catalogue, session resume and validated subject routes.
 
 | Step | Feature | Status | Commit |
 | --- | --- | --- | --- |
-| 1 | Subject routes, browser history and return after sign-in | done | 43 |
-| 2 | Subjects-only landing page | planned | 44 |
-| 3 | Subject workspace with four activities | planned | 45 |
-| 4 | Subject-scoped Study Desk | planned | 46 |
-| 5 | Paper Practice mode and year selection | planned | 47 |
-| 6 | Past-paper sessions | planned | 48 |
-| 7 | Essay and full-paper workspace | planned | 49 |
-| 8 | MCQ topic selection | planned | 50 |
-| 9 | Past-paper MCQs by topic and year | planned | 51 |
-| 10 | Textbook-grounded model MCQs | planned | 52 |
-| 11 | MCQ practice workspace | planned | 53 |
-| 12 | Subject attempt history | planned | 54 |
-| 13 | Subject progress and results navigation | planned | 55 |
-| 14 | Bilingual visual and accessibility polish | planned | 56 |
-| 15 | Complete student journey verification | planned | 57 |
+| 1 | Contextual navigation, account controls and shared styles | done | 44 |
+| 2 | Illustrated sign-in and registration | planned | 45 |
+| 3 | Illustrated subjects-only landing page | planned | 46 |
+| 4 | Five illustrated subject activities | planned | 47 |
+| 5 | Conversational Study Desk and references | planned | 48 |
+| 6 | Paper type, year, confirmation and resume | planned | 49 |
+| 7 | Original paper MCQ workspace | planned | 50 |
+| 8 | Essay booklet and full paper | planned | 51 |
+| 9 | Grade and textbook topic selection | planned | 52 |
+| 10 | Topic sources and past-paper years | planned | 53 |
+| 11 | Validated textbook-grounded model MCQs | planned | 54 |
+| 12 | Exam results and answer review | planned | 55 |
+| 13 | Subject analytics and paper comparisons | planned | 56 |
+| 14 | Document library and administration | planned | 57 |
+| 15 | Responsive polish and end-to-end verification | planned | 58 |
 
 ## Decisions
 
@@ -247,6 +250,7 @@ Commit 42 introduced the subject catalogue and cross-device resume. The new 15-s
 | 2026-12-15 | Label each Gemini image with its role and source page. | Printed page numbers and attachment positions can differ from PDF pages. |
 | 2026-12-15 | Prefer the open session saved on this device, then the latest resumable session for the account. | Students can resume after switching browsers. The exam engine enforces per-question expiry. |
 | 2026-12-15 | Resolve the requested path in place after authentication and allow only known views and catalogue subjects. | Browser history and direct links retain context without accepting a redirect URL. |
+| 2026-12-15 | Use one contextual back action and put account actions in a keyboard-accessible disclosure. | Keeps the page width available for studying, including on phones. |
 
 ## Known issues and limits
 
@@ -312,3 +316,4 @@ Commit 42 introduced the subject catalogue and cross-device resume. The new 15-s
 | 41 | fix(exam): verify Singlish booklet reviews and scheme references | 2026-12-15 | Added paper-style markers, Singlish grading instructions, labelled scheme pages and one retry for invalid reviews. |
 | 42 | feat(web): add the subject-first home screen | 2026-12-15 | Added localized illustrated subject cards, a filtered Library entry, session resume and browser coverage for catalogue states. |
 | 43 | feat(web): define subject-first routes and navigation | 2026-12-15 | Added subject and activity addresses, guarded access, browser navigation and sign-in return tests. |
+| 44 | refactor(web): replace dashboard shell with contextual navigation | 2026-12-15 | Removed the sidebar, introduced the bilingual header and account disclosure, and updated the navigation and exam browser tests. |

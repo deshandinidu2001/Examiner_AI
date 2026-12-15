@@ -1,11 +1,12 @@
 "use client";
 
-import { ArrowLeft, ChevronRight, BookOpen, ChartNoAxesColumn, LayoutGrid, Library, Settings, Timer } from "lucide-react";
+import { ChevronRight } from "lucide-react";
+import { AppHeader, Brand, LanguagePicker } from "./app-header";
 import { SubjectsHome } from "./subjects-home";
 import dynamic from "next/dynamic";
 import { usePathname } from "next/navigation";
-import { activities, destination, subjectPath, type GlobalView } from "../lib/navigation";
-import { useEffect, useRef, useState, useSyncExternalStore, type FormEvent } from "react";
+import { activities, destination, subjectPath } from "../lib/navigation";
+import { useEffect, useRef, useState, type FormEvent } from "react";
 import {
   api, restoreSession, storeSession, type Account,
   type AccountSession, type Language, type Subject,
@@ -19,18 +20,6 @@ import type { StudyModels } from "./model-picker";
 
 const PdfPane = dynamic(() => import("./pdf-pane").then(({ PdfPane }) => PdfPane), { ssr: false });
 const demo = process.env.NEXT_PUBLIC_EXAMINER_DEMO === "true";
-const narrowScreen = "(max-width: 850px)";
-
-function subscribeToScreen(callback: () => void) {
-  const media = window.matchMedia(narrowScreen);
-  media.addEventListener("change", callback);
-  return () => media.removeEventListener("change", callback);
-}
-
-function isNarrowScreen() {
-  return window.matchMedia(narrowScreen).matches;
-}
-
 const copy = {
   en: {
     papers: "Paper Practice", mcqs: "MCQ Practice", missing: "This subject is unavailable.",
@@ -39,11 +28,10 @@ const copy = {
     welcome: "Welcome back", accessIntro: "Sign in to open your study workspace.",
     registerIntro: "Save your practice results and pick up where you left off.",
     newAccount: "New to Examiner AI?", existingAccount: "Already have an account?",
-    navigation: "Workspace", library: "Library", document: "Close document",
+    library: "Library", document: "Close document",
     passwordHint: "Use at least 10 characters.", accessError: "Check your email and password and try again.",
-    duplicate: "An account already uses that email address.", signOut: "Sign out", study: "Study desk",
+    duplicate: "An account already uses that email address.", study: "Study desk",
     practice: "Timed practice",
-    openSidebar: "Show sidebar", closeSidebar: "Hide sidebar",
     demo: "Synthetic demo · original material and deterministic grading",
     progress: "Progress", admin: "Admin", close: "Close textbook",
     unavailable: "The service is unavailable. Try again shortly.",
@@ -55,40 +43,16 @@ const copy = {
     welcome: "නැවත සාදරයෙන් පිළිගනිමු", accessIntro: "ඔබේ අධ්‍යයන කවුළුව විවෘත කිරීමට පිවිසෙන්න.",
     registerIntro: "පුහුණු ප්‍රතිඵල සුරකින්න සහ නැවැත්වූ තැනින් නැවත අරඹන්න.",
     newAccount: "Examiner AI වෙත අලුත්ද?", existingAccount: "දැනටමත් ගිණුමක් තිබේද?",
-    navigation: "අධ්‍යයන මෙවලම්", library: "පුස්තකාලය", document: "ලේඛනය වසන්න",
+    library: "පුස්තකාලය", document: "ලේඛනය වසන්න",
     password: "මුරපදය", passwordHint: "අවම වශයෙන් අක්ෂර 10ක් භාවිත කරන්න.",
     accessError: "විද්‍යුත් තැපැල් ලිපිනය සහ මුරපදය පරීක්ෂා කර නැවත උත්සාහ කරන්න.",
-    duplicate: "මෙම ලිපිනයට දැනටමත් ගිණුමක් ඇත.", signOut: "ඉවත් වන්න", study: "අධ්‍යයන කවුළුව",
+    duplicate: "මෙම ලිපිනයට දැනටමත් ගිණුමක් ඇත.", study: "අධ්‍යයන කවුළුව",
     practice: "කාල සීමා සහිත පුහුණුව",
-    openSidebar: "පැති තීරුව පෙන්වන්න", closeSidebar: "පැති තීරුව සඟවන්න",
     demo: "ආදර්ශ අනුවාදය · ආදර්ශ අන්තර්ගතය සහ රීති මත ලකුණු දීම",
     progress: "ප්‍රගතිය", admin: "පරිපාලනය", close: "පෙළපොත වසන්න",
     unavailable: "සේවාව දැන් ලබාගත නොහැක. මඳකින් නැවත උත්සාහ කරන්න.",
   },
 };
-
-const sections = [
-  { id: "subjects", icon: LayoutGrid },
-  { id: "study", icon: BookOpen },
-  { id: "library", icon: Library },
-  { id: "practice", icon: Timer },
-  { id: "progress", icon: ChartNoAxesColumn },
-  { id: "admin", icon: Settings },
-] as const;
-
-function Brand() {
-  return <div className="wordmark">
-    <span className="brand-icon" aria-hidden="true"><span /><span /></span>
-    <h1>Examiner AI</h1>
-  </div>;
-}
-
-function LanguagePicker({ language, onChange }: { language: Language; onChange: (value: Language) => void }) {
-  return <div className="language-picker">
-    <button type="button" lang="en" aria-pressed={language === "en"} onClick={() => onChange("en")}>English</button>
-    <button type="button" lang="si" aria-pressed={language === "si"} onClick={() => onChange("si")}>සිංහල</button>
-  </div>;
-}
 
 function TextbookDialog({ source, language, onClose }: {
   source: ViewerSource;
@@ -130,11 +94,6 @@ export function Workspace() {
   const [create, setCreate] = useState(false);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  const narrow = useSyncExternalStore(subscribeToScreen, isNarrowScreen, () => false);
-  const [sidebarPreference, setSidebarPreference] = useState<boolean>();
-  const [mobileSidebar, setMobileSidebar] = useState(false);
-  const sidebarToggle = useRef<HTMLButtonElement>(null);
-  const sidebarOpen = narrow ? mobileSidebar : sidebarPreference ?? true;
   const t = copy[language];
 
   const route = destination(pathname);
@@ -151,21 +110,15 @@ export function Workspace() {
 
   useEffect(() => {
     function closeOverlays() {
-      setMobileSidebar(false);
       setSource(undefined);
     }
     window.addEventListener("popstate", closeOverlays);
     return () => window.removeEventListener("popstate", closeOverlays);
   }, []);
 
-  useEffect(() => {
-    if (account) {
-      document.title = [subjectName, view === "subject" ? "" : t[view], "Examiner AI"]
-        .filter(Boolean).join(" · ");
-    } else {
-      document.title = "Examiner AI";
-    }
-  }, [account, subjectName, t, view]);
+  const title = account
+    ? [subjectName, view === "subject" ? "" : t[view], "Examiner AI"].filter(Boolean).join(" · ")
+    : "Examiner AI";
 
   useEffect(() => {
     let active = true;
@@ -173,7 +126,6 @@ export function Workspace() {
       if (active && session) {
         setAccount(session.account);
         setLanguage(session.account.preferred_language);
-        setSidebarPreference(localStorage.getItem(`examiner.sidebar.${session.account.id}`) !== "hidden");
         setModelPreference(localStorage.getItem(`examiner.model.${session.account.id}`) ?? "");
       }
     }).catch(() => undefined);
@@ -226,7 +178,6 @@ export function Workspace() {
         storeSession(session);
         setAccount(session.account);
         setLanguage(session.account.preferred_language);
-        setSidebarPreference(localStorage.getItem(`examiner.sidebar.${session.account.id}`) !== "hidden");
         setModelPreference(localStorage.getItem(`examiner.model.${session.account.id}`) ?? "");
       } else {
         setError(response.status === 409 ? t.duplicate : response.status >= 500 ? t.unavailable : t.accessError);
@@ -239,6 +190,7 @@ export function Workspace() {
   }
 
   async function signOut() {
+    setError("");
     try {
       const response = await fetch("/api/auth/logout", { method: "POST" });
       if (!response.ok) {
@@ -253,16 +205,10 @@ export function Workspace() {
       setModelOptions(undefined);
       setModelPreference("");
       setCreate(false);
-      setMobileSidebar(false);
       setSource(undefined);
     } catch {
       setError(t.unavailable);
     }
-  }
-
-  function openSection(view: GlobalView) {
-    if (view === "subjects") setReload((n) => n + 1);
-    navigate(view === "subjects" ? "/" : "/" + view);
   }
 
   function navigate(path: string) {
@@ -270,21 +216,19 @@ export function Workspace() {
     if (path !== window.location.pathname) window.history.pushState(null, "", path);
     window.scrollTo(0, 0);
     setSource(undefined);
-    if (narrow) {
-      setMobileSidebar(false);
-      sidebarToggle.current?.focus();
-    }
   }
 
-  function toggleSidebar() {
-    if (!account) return;
-    if (narrow) {
-      setMobileSidebar(!sidebarOpen);
-    } else {
-      setSidebarPreference(!sidebarOpen);
-      localStorage.setItem(`examiner.sidebar.${account.id}`, sidebarOpen ? "hidden" : "shown");
-    }
-  }
+  const back = !route?.slug && section === "subjects" ? undefined : {
+    label: subjectName && section !== "subject" ? subjectName : t.subjects,
+    action: () => {
+      if (subject && section !== "subject") {
+        navigate(subjectPath(subject.slug));
+      } else {
+        setReload((n) => n + 1);
+        navigate("/");
+      }
+    },
+  };
 
   const modelSelection = {
     options: modelOptions,
@@ -298,6 +242,7 @@ export function Workspace() {
 
   return (
     <div className="workspace" lang={language}>
+      <title>{title}</title>
       {!account ? (
         <main className="auth-layout">
           <section className="study-cover">
@@ -337,48 +282,12 @@ export function Workspace() {
           </section>
         </main>
       ) : (
-        <div className="workspace-body" data-sidebar={sidebarOpen ? "open" : "hidden"}>
-          <aside className="workspace-sidebar" onKeyDown={(event) => {
-            if (event.key === "Escape" && sidebarOpen) {
-              toggleSidebar();
-              sidebarToggle.current?.focus();
-            }
-          }}>
-            <div className="sidebar-heading">
-              {sidebarOpen && <Brand />}
-              <button ref={sidebarToggle} type="button" className="sidebar-toggle"
-                aria-controls="sidebar-content" aria-expanded={sidebarOpen}
-                aria-label={sidebarOpen ? t.closeSidebar : t.openSidebar}
-                title={sidebarOpen ? t.closeSidebar : t.openSidebar} onClick={toggleSidebar}>
-                <span aria-hidden="true" />
-              </button>
-            </div>
-            <div id="sidebar-content" className="sidebar-content" hidden={!sidebarOpen}>
-              <nav className="workspace-nav" aria-label={t.navigation}>
-                {sections.filter(({ id }) => id !== "admin" || account.role === "admin").map(({ id, icon: Icon }) => (
-                  <button key={id} type="button" aria-current={(section === "subject" ? "subjects" : section) === id ? "page" : undefined}
-                    onClick={() => openSection(id)}>
-                    <Icon size={19} aria-hidden="true" />{t[id]}
-                  </button>
-                ))}
-              </nav>
-              <div className="sidebar-footer">
-                {demo && <p className="demo-notice">{t.demo}</p>}
-                <LanguagePicker language={language} onChange={setLanguage} />
-                <button type="button" className="secondary" onClick={signOut}>{t.signOut}</button>
-                {error && <p role="alert" className="error">{error}</p>}
-              </div>
-            </div>
-          </aside>
+        <>
+          <AppHeader key={pathname} account={account} language={language} onChange={setLanguage}
+            back={back} notice={demo ? t.demo : undefined} onAdmin={() => navigate("/admin")}
+            signOut={signOut} error={error} />
           <main className={`workspace-main workspace-${section}`}>
             {route?.slug && !subject && catalogue === "ready" && <p role="alert">{t.missing}</p>}
-            {subject && <div className="subject-trail">
-              <button type="button" onClick={() => section === "subject"
-                ? openSection("subjects") : navigate(subjectPath(subject.slug))}>
-                <ArrowLeft size={17} aria-hidden="true" />
-                {section === "subject" ? t.subjects : subjectName}
-              </button>
-            </div>}
             {section === "subject" && subject && <section className="subject-index">
               <h2>{subjectName}</h2>
               <nav aria-label={subjectName}>
@@ -397,7 +306,7 @@ export function Workspace() {
                 const desk = examDesk.current;
                 if (!desk) return;
                 await desk.resume(id);
-                if (examDesk.current) openSection("practice");
+                if (examDesk.current) navigate("/practice");
               }} />}
             <StudyDesk key={subject?.slug ?? account.id} accountId={account.id} language={language}
               initialSubject={subject?.slug} subjects={subject ? [subject] : subjects}
@@ -407,7 +316,7 @@ export function Workspace() {
             <div hidden={section !== "practice"}>
               <ExamDesk ref={examDesk} accountId={account.id} active={section === "practice"} language={language}
                 setupSubject={section === "practice" ? subject : undefined} topicPractice={view === "mcqs"}
-                openPractice={() => openSection("practice")}
+                openPractice={() => navigate("/practice")}
                 subjects={subjects} modelSelection={modelSelection} onSource={setSource} />
             </div>
             {section === "progress" && <ProgressDesk language={language} showScope={Boolean(subject)} />}
@@ -420,7 +329,7 @@ export function Workspace() {
                   }} />
               </div>}
           </main>
-        </div>
+        </>
       )}
       {source && <TextbookDialog source={source} language={language} onClose={() => setSource(undefined)} />}
     </div>

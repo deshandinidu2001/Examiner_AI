@@ -21,6 +21,9 @@ test("the library fits portrait and landscape PDF pages in the available viewpor
       account: { id: 14, email: "pdf@example.org", role: "student", preferred_language: "en" },
       access_token: "original-pdf-fixture", expires_in: 600,
     } });
+    if (path === "/api/subjects") return route.fulfill({ json: [
+      { id: 2, slug: "science", name_en: "Science", name_si: "විද්‍යාව" },
+    ] });
     if (path === "/api/library") return route.fulfill({ json: [{
       id: 36, subject_id: 2, kind: "textbook", title: "Viewport sample", year: null, language: "en",
     }] });
@@ -30,7 +33,7 @@ test("the library fits portrait and landscape PDF pages in the available viewpor
     return route.fulfill({ json: [] });
   });
 
-  await page.goto("/");
+  await page.goto("/subjects/science");
   await page.getByRole("button", { name: "Library", exact: true }).click();
   await page.getByRole("button", { name: /Viewport sample/ }).click();
   const dialog = page.getByRole("dialog");
