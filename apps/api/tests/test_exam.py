@@ -1,6 +1,9 @@
 from datetime import UTC, datetime, timedelta
 from decimal import Decimal
+from hashlib import sha256
+from pathlib import Path
 
+import pymupdf
 import pytest
 from alembic import command
 from alembic.config import Config
@@ -20,6 +23,81 @@ from app.schemas.exam import Setup
 from app.services.auth import auth_engine, current_user
 
 START = datetime(2026, 10, 1, tzinfo=UTC)
+
+
+@pytest.mark.integration
+def test_booklet_review_with_optional_questions_and_no_transcribed_rubric(
+    exam_context, postgres_engine: Engine, monkeypatch: pytest.MonkeyPatch, tmp_path: Path,
+) -> None:
+    client, papers, clock = exam_context
+    monkeypatch.chdir(tmp_path)
+    with Session(postgres_engine) as db, db.begin():
+        paper = db.get(Paper, papers["essay"])
+        original = db.get(Document, paper.document_id)
+        scheme = Document(subject_id=paper.subject_id, type="scheme", year=paper.year)
+        db.add(scheme)
+        folder = tmp_path / "science"
+        folder.mkdir()
+        for doc in (original, scheme):
+            path = folder / f"{doc.type}.pdf"
+            with pymupdf.open() as pdf:
+                pdf.new_page().insert_text((20, 20), doc.type)
+                pdf.save(path)
+            doc.path = path.relative_to(tmp_path).as_posix()
+            doc.status = "extracted"
+            doc.sha256 = sha256(path.read_bytes()).hexdigest()
+        db.flush()
+        paper.scheme_document_id = scheme.id
+        paper.expected_question_count = 9
+        for point in db.scalars(select(RubricPoint)):
+            db.delete(point)
+    options = client.get("/exam/papers").json()
+    assert any(p["booklet"] and p["available_questions"] == 9 for p in options)
+    setup = {"mode": "essay", "paper_id": papers["essay"], "booklet": True}
+    exam = client.post("/sessions", json=setup).json()
+    assert exam["questions"] == [] and exam["booklet"]["count"] == 9
+    path = f"/sessions/{exam['id']}/booklet"
+    assert client.get(path + "/scheme").status_code == 409
+    script = {"type": "doc", "content": [{"type": "paragraph", "content": [
+        {"type": "text", "text": "4. ජලය", "marks": [{"type": "bold"}]},
+    ]}]}
+    assert client.put(path, json=script).status_code == 200
+    assert client.get(path).json() == script
+    invalid = {"type": "image", "attrs": {"src": "https://example.org/remote.jpg"}}
+    assert client.put(path, json={"type": "doc", "content": [invalid]}).status_code == 422
+    assert client.post(f"/sessions/{exam['id']}/submit").json()["questions"] == []
+    assert client.put(path, json=script).status_code == 409
+    assert client.get(path + "/scheme").content == (folder / "scheme.pdf").read_bytes()
+    calls = []
+
+    class FakeLLM:
+        def request(self, system, text, schema, *, max_output, jpeg):
+            assert "4. ජලය" in text and len(jpeg) == 2
+            calls.append(True)
+            return schema.model_validate({"questions": [{
+                "number": 4, "scheme_page": 2 if len(calls) == 1 else 1, "awarded": 2,
+                "possible": 3, "feedback": "Add another example.",
+            }], "note": "One answer"})
+
+    monkeypatch.setattr("app.routers.booklet.gemini_gateway", lambda name: FakeLLM())
+    review = path + "/review?model=gemini-3.5-flash-lite"
+    assert client.post(review).status_code == 503
+    result = client.post(review).json()
+    assert result["earned_marks"] == "2.00" and result["possible_marks"] == "3.00"
+    assert client.post(review).json() == result and len(calls) == 2
+    full = client.post("/sessions", json={
+        **setup, "mode": "full", "paper_id": papers["mcq"],
+    }).json()
+    base = f"/sessions/{full['id']}"
+    assert len(full["questions"]) == 3
+    assert client.post(base + "/advance", json={"position": 4}).json()["current_position"] == 4
+    assert client.put(base + "/booklet", json=script).status_code == 200
+    clock[0] += timedelta(minutes=21)
+    assert client.get(base).json()["status"] == "expired"
+    assert client.get(base + "/result").json()["possible_marks"] == "3.00"
+    app.dependency_overrides[current_user] = lambda: User(id=999)
+    assert client.get(path).status_code == 404
+    assert client.get(path + "/scheme").status_code == 404
 
 
 def test_custom_question_time_must_fit_and_meet_minimum() -> None:

@@ -23,13 +23,20 @@ def page_images(path: Path, numbers: list[int]) -> tuple[list[bytes], list[int]]
 
 
 def review_script(
-    provider: Gateway, metadata: dict, script: Script, paper: Path, scheme: Path, language: str,
+    provider: Gateway,
+    metadata: dict,
+    script: Script,
+    paper: Path,
+    scheme: Path,
+    language: str,
 ) -> ScriptReview:
     uploads = []
     answer = script.render(uploads).strip()
     if not answer:
         raise HTTPException(422, "There is no answer to review.")
-    pages = sorted(set(metadata["pages"].values()) | set(metadata["maps"]))
+    pages = sorted(
+        set(metadata.get("paper_pages") or metadata["pages"].values()) | set(metadata["maps"])
+    )
     prompts, paper_pages = page_images(paper, pages)
     keys, scheme_pages = page_images(scheme, metadata["scheme_pages"])
     images = prompts + keys + uploads
@@ -48,19 +55,29 @@ def review_script(
         "Check drawings, tables and marked locations visually. Do not infer illegible answers "
         "or invent marking rules. Omit unverifiable questions and explain omissions in note. "
         "Respond in the requested language.",
-        json.dumps({
-            "language": language, "paper_pages": paper_pages, "scheme_pages": scheme_pages,
-            "student_images": len(uploads), "student_answer": answer,
-        }, ensure_ascii=False),
-        ScriptReview, jpeg=images, max_output=5200,
+        json.dumps(
+            {
+                "language": language,
+                "paper_pages": paper_pages,
+                "scheme_pages": scheme_pages,
+                "student_images": len(uploads),
+                "student_answer": answer,
+            },
+            ensure_ascii=False,
+        ),
+        ScriptReview,
+        jpeg=images,
+        max_output=5200,
     )
     seen = set()
-    if not review:
+    if not review or len(review.questions) > 99:
         raise HTTPException(503, "No structured review was returned.")
     for item in review.questions:
         if (
-            item.scheme_page not in scheme_pages or item.awarded > item.possible
-            or item.number in seen or metadata["count"] and item.number > metadata["count"]
+            item.scheme_page not in scheme_pages
+            or item.awarded > item.possible
+            or item.number in seen
+            or (metadata["count"] and item.number > metadata["count"])
         ):
             raise HTTPException(503, "The review marks or source references were invalid.")
         seen.add(item.number)

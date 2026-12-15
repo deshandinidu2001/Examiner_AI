@@ -36,8 +36,11 @@ def document(exam: RunningExam, kind: Literal["paper", "scheme"]) -> Path:
     if not paper:
         raise HTTPException(404, "Paper not found.")
     doc = db.get(Document, info["scheme_id"] if kind == "scheme" else paper.document_id)
-    if not doc or doc.type != kind or doc.subject_id != paper.subject_id or (
-        doc.year != paper.year or doc.sha256 != info[kind + "_sha"]
+    if (
+        not doc
+        or doc.type != kind
+        or doc.subject_id != paper.subject_id
+        or (doc.year != paper.year or doc.sha256 != info[kind + "_sha"])
     ):
         raise HTTPException(409, "The registered document changed.")
     path = textbook_file(Path.cwd().resolve(), info["subject"], doc.path)
@@ -57,7 +60,11 @@ def read_script(session_id: int, engine: Store, actor: Actor) -> Script | None:
 
 @router.put("")
 def save_script(
-    session_id: int, draft: Script, engine: Store, actor: Actor, now: Clock,
+    session_id: int,
+    draft: Script,
+    engine: Store,
+    actor: Actor,
+    now: Clock,
 ) -> dict[str, bool]:
     with Session(engine) as db, db.begin():
         exam = lock_exam(db, session_id, actor.id)
@@ -73,13 +80,18 @@ def scheme_pdf(session_id: int, engine: Store, actor: Actor) -> FileResponse:
     with Session(engine) as db:
         path = document(lock_exam(db, session_id, actor.id), "scheme")
     return FileResponse(
-        path, media_type="application/pdf", headers={"Cache-Control": "private, no-store"},
+        path,
+        media_type="application/pdf",
+        headers={"Cache-Control": "private, no-store"},
     )
 
 
 @router.post("/review")
 def review(
-    session_id: int, engine: Store, actor: Actor, model: GeminiModel,
+    session_id: int,
+    engine: Store,
+    actor: Actor,
+    model: GeminiModel,
     language: Literal["si", "en"] = "en",
 ) -> ExamResult:
     with Session(engine) as db:

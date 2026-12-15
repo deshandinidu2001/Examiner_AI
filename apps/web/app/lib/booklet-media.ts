@@ -5,7 +5,7 @@ async function openPdf(data: ArrayBuffer) {
   const { pdfjs } = await import("react-pdf");
   pdfjs.GlobalWorkerOptions.workerSrc = new URL("pdfjs-dist/build/pdf.worker.min.mjs", import.meta.url).toString();
   return pdfjs.getDocument({
-    data, isEvalSupported: false, wasmUrl: "/pdf-assets/wasm/", cMapUrl: "/pdf-assets/cmaps/",
+    data, wasmUrl: "/pdf-assets/wasm/", cMapUrl: "/pdf-assets/cmaps/",
     iccUrl: "/pdf-assets/iccs/", standardFontDataUrl: "/pdf-assets/standard_fonts/",
   }).promise;
 }
@@ -29,12 +29,24 @@ export async function mapCanvas(documentId: number, page: number) {
   try {
     return await pageCanvas(pdf, page);
   } finally {
-    await pdf.destroy();
+    await pdf.loadingTask.destroy();
   }
 }
 
-export function imageNode(canvas: HTMLCanvasElement, alt: string): JSONContent {
-  const src = canvas.toDataURL("image/jpeg", 0.83);
+export function imageNode(canvas: HTMLCanvasElement, alt: string, budget = 1_900_000): JSONContent {
+  let src = canvas.toDataURL("image/jpeg", 0.83);
+  for (const quality of [0.72, 0.6, 0.48]) {
+    if (src.length <= budget) break;
+    src = canvas.toDataURL("image/jpeg", quality);
+  }
+  if (src.length > budget) {
+    const smaller = document.createElement("canvas");
+    const ratio = Math.sqrt(budget / src.length) * 0.9;
+    smaller.width = Math.floor(canvas.width * ratio);
+    smaller.height = Math.floor(canvas.height * ratio);
+    smaller.getContext("2d")!.drawImage(canvas, 0, 0, smaller.width, smaller.height);
+    src = smaller.toDataURL("image/jpeg", 0.54);
+  }
   return { type: "image", attrs: { src, alt } };
 }
 
@@ -47,10 +59,10 @@ export async function handwrittenPages(files: File[], label: string) {
       try {
         if (pdf.numPages + pages.length > 24) throw new Error();
         for (let i = 1; i <= pdf.numPages; i++) {
-          pages.push(imageNode(await pageCanvas(pdf, i), label));
+          pages.push(imageNode(await pageCanvas(pdf, i), label, 292000));
         }
       } finally {
-        await pdf.destroy();
+        await pdf.loadingTask.destroy();
       }
     } else {
       if (!["image/png", "image/jpeg"].includes(file.type) || pages.length >= 24) throw new Error();
@@ -64,7 +76,7 @@ export async function handwrittenPages(files: File[], label: string) {
       ctx.fillRect(0, 0, canvas.width, canvas.height);
       ctx.drawImage(bitmap, 0, 0, canvas.width, canvas.height);
       bitmap.close();
-      pages.push(imageNode(canvas, label));
+      pages.push(imageNode(canvas, label, 292000));
     }
   }
   return pages;

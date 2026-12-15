@@ -2,6 +2,7 @@
 
 import { useEffect, useState } from "react";
 import { api, type Language } from "../lib/api";
+import { bookletCopy } from "./booklet-copy";
 
 type Snapshot = {
   attempts: { id: number; mode: "mcq" | "essay" | "full"; earned: string; possible: string; created_at: string }[];
@@ -58,7 +59,8 @@ export function ProgressDesk({ language }: { language: Language }) {
           <ul>{data.attempts.map((attempt) => (
             <li key={attempt.id}>
               <span>{t[attempt.mode]}</span>
-              <strong>{Number(attempt.earned)} / {Number(attempt.possible)} {t.marks}</strong>
+              <strong>{Number(attempt.possible) ? `${Number(attempt.earned)} / ${Number(attempt.possible)} ${t.marks}`
+                : bookletCopy[language].ungraded}</strong>
               <small>{date.format(new Date(attempt.created_at))}</small>
             </li>
           ))}</ul>

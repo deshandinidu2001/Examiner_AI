@@ -13,8 +13,8 @@ CHILDREN = {
     "paragraph": {"text", "hardBreak"},
     "table": {"tableRow"},
     "tableRow": {"tableCell", "tableHeader"},
-    "tableCell": {"paragraph"},
-    "tableHeader": {"paragraph"},
+    "tableCell": {"paragraph", "image"},
+    "tableHeader": {"paragraph", "image"},
 }
 
 
@@ -33,12 +33,22 @@ class Attributes(BaseModel):
     colspan: int = Field(1, ge=1, le=12)
     rowspan: int = Field(1, ge=1, le=50)
     colwidth: None = None
+    align: None = None
 
 
 class Node(BaseModel):
     model_config = ConfigDict(extra="forbid")
-    type: Literal["doc", "paragraph", "text", "hardBreak", "table", "tableRow",
-                  "tableHeader", "tableCell", "image"]
+    type: Literal[
+        "doc",
+        "paragraph",
+        "text",
+        "hardBreak",
+        "table",
+        "tableRow",
+        "tableHeader",
+        "tableCell",
+        "image",
+    ]
     content: list["Node"] = Field(default_factory=list, max_length=2000)
     text: str | None = Field(None, min_length=1, max_length=80000)
     marks: list[Bold] = Field(default_factory=list, max_length=1)
@@ -66,12 +76,17 @@ class Node(BaseModel):
     def render(self, images: list[bytes]) -> str:
         if self.type == "image":
             assert self.attrs and self.attrs.src
-            images.append(b64decode(self.attrs.src[len(JPEG_PREFIX):], validate=True))
+            images.append(b64decode(self.attrs.src[len(JPEG_PREFIX) :], validate=True))
             return f"\n[Student image {len(images)}]\n"
         if self.text:
             return self.text
-        suffix = {"paragraph": "\n", "hardBreak": "\n", "tableCell": " | ",
-                  "tableHeader": " | ", "tableRow": "\n"}.get(self.type, "")
+        suffix = {
+            "paragraph": "\n",
+            "hardBreak": "\n",
+            "tableCell": " | ",
+            "tableHeader": " | ",
+            "tableRow": "\n",
+        }.get(self.type, "")
         body = "".join(child.render(images) for child in self.content)
         return (body.strip() if self.type in {"tableCell", "tableHeader"} else body) + suffix
 
@@ -106,7 +121,7 @@ class ReviewPoint(BaseModel):
 
 
 class ScriptReview(BaseModel):
-    questions: list[ReviewPoint] = Field(max_length=99)
+    questions: list[ReviewPoint]
     note: str = Field(max_length=1200)
 
 

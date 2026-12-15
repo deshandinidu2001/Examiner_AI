@@ -6,9 +6,10 @@ from fastapi import APIRouter, BackgroundTasks, Depends, Query
 from sqlalchemy import Engine, func, select
 from sqlalchemy.orm import Session
 
+from app.exam.booklet import matched_pair
 from app.exam.engine import eligibility, lock_exam, question_bank_filters, start_exam
 from app.exam.worker import enqueue_expiry
-from app.models import Document, Paper, Question, Topic, User
+from app.models import Paper, Question, Topic, User
 from app.schemas.exam import (
     Advance,
     ExamResult,
@@ -51,30 +52,23 @@ def available_papers(engine: Store, user: Actor) -> list[PaperOption]:
         )
         options = []
         for paper, count in rows:
-            booklet = False
-            if paper.type == "essay" and paper.scheme_document_id:
-                source = session.get(Document, paper.document_id)
-                scheme = session.get(Document, paper.scheme_document_id)
-                booklet = bool(source and scheme and source.type == "paper"
-                    and scheme.type == "scheme" and all(
-                        d.status == "extracted" and d.subject_id == paper.subject_id
-                        and d.year == paper.year for d in (source, scheme)
-                    ))
+            booklet = paper.type == "essay" and matched_pair(session, paper) is not None
             if not count and not booklet:
                 continue
             options.append(
-            PaperOption(
-                booklet=booklet,
-                id=paper.id,
-                document_id=paper.document_id,
-                subject_id=paper.subject_id,
-                year=paper.year,
-                type=paper.type,
-                status=paper.parse_status,
-                duration_minutes=paper.duration_minutes,
-                available_questions=paper.expected_question_count if booklet
-                and paper.expected_question_count else count,
-            )
+                PaperOption(
+                    booklet=booklet,
+                    id=paper.id,
+                    document_id=paper.document_id,
+                    subject_id=paper.subject_id,
+                    year=paper.year,
+                    type=paper.type,
+                    status=paper.parse_status,
+                    duration_minutes=paper.duration_minutes,
+                    available_questions=paper.expected_question_count
+                    if booklet and paper.expected_question_count
+                    else count,
+                )
             )
         return options
 
@@ -97,7 +91,9 @@ def create_session(
 
 @router.get("/exam/topics")
 def available_topics(
-    engine: Store, user: Actor, subject_id: Annotated[int, Query(gt=0)],
+    engine: Store,
+    user: Actor,
+    subject_id: Annotated[int, Query(gt=0)],
     mode: Mode | None = None,
     year: Annotated[int | None, Query(ge=1900, le=2100)] = None,
     origin: Literal["past_paper", "generated"] | None = None,
@@ -107,8 +103,10 @@ def available_topics(
             select(Topic.id, Topic.name, func.count(Question.id))
             .join_from(Topic, Question, Question.topic_id == Topic.id)
             .where(
-                Topic.subject_id == subject_id, Question.subject_id == subject_id,
-                eligibility(mode or "full"), *question_bank_filters(year, origin),
+                Topic.subject_id == subject_id,
+                Question.subject_id == subject_id,
+                eligibility(mode or "full"),
+                *question_bank_filters(year, origin),
             )
             .group_by(Topic.id, Topic.name)
             .order_by(Topic.name)
@@ -128,15 +126,21 @@ def available_topics(
 
 @router.get("/exam/lecture-topics")
 def lecture_topics(
-    engine: Store, user: Actor, subject_id: Annotated[int, Query(gt=0)],
+    engine: Store,
+    user: Actor,
+    subject_id: Annotated[int, Query(gt=0)],
 ) -> list[LectureTopic]:
     with Session(engine) as session:
         rows = session.execute(
             select(Topic.id, Topic.name, Paper.year, func.count(Question.id))
-            .select_from(Question).join(Topic).join(Paper)
+            .select_from(Question)
+            .join(Topic)
+            .join(Paper)
             .where(
-                Topic.subject_id == subject_id, Question.subject_id == subject_id,
-                Question.source == "past_paper", eligibility("mcq"),
+                Topic.subject_id == subject_id,
+                Question.subject_id == subject_id,
+                Question.source == "past_paper",
+                eligibility("mcq"),
             )
             .group_by(Topic.id, Topic.name, Paper.year)
             .order_by(Topic.name, Topic.id, Paper.year.desc())

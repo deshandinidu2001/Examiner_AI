@@ -1,0 +1,271 @@
+"use client";
+
+import { useCallback, useEffect, useEffectEvent, useRef, useState, type ReactNode } from "react";
+import { Editor, type JSONContent } from "@tiptap/core";
+import { Document } from "@tiptap/extension-document";
+import { Paragraph } from "@tiptap/extension-paragraph";
+import { Text } from "@tiptap/extension-text";
+import { Bold } from "@tiptap/extension-bold";
+import { HardBreak } from "@tiptap/extension-hard-break";
+import { TableKit } from "@tiptap/extension-table";
+import { Image } from "@tiptap/extension-image";
+import { UndoRedo } from "@tiptap/extensions";
+import { api, type Language } from "../lib/api";
+import { examRequest, type Booklet, type ExamResult, type TextbookReference } from "../lib/exam";
+import { handwrittenPages } from "../lib/booklet-media";
+import { bookletCopy } from "./booklet-copy";
+import { examCopy } from "./exam-copy";
+import { DrawingPad } from "./drawing-pad";
+import { PdfPane } from "./pdf-pane";
+import type { ModelSelection } from "./model-picker";
+
+const extensions = [Document, Paragraph, Text, Bold, HardBreak, TableKit, UndoRedo,
+  Image.extend({ addInputRules: () => [], parseHTML: () => [] }).configure({ allowBase64: true })];
+
+function useScript(path: string, label: string, readOnly = false) {
+  const mount = useRef<HTMLDivElement>(null);
+  const [editor, setEditor] = useState<Editor>();
+  const [failed, setFailed] = useState(false);
+  const [reload, retry] = useState(0);
+  const [rev, setRev] = useState(0);
+  const [table, setTable] = useState(false);
+  const [bold, setBold] = useState(false);
+  useEffect(() => {
+    let disposed = false;
+    let instance: Editor | undefined;
+    examRequest<JSONContent | null>(path).then((content) => {
+      if (!mount.current || disposed) return;
+      instance = new Editor({
+        element: mount.current, editable: !readOnly, extensions,
+        content: content ?? { type: "doc", content: [{ type: "paragraph" }] },
+        editorProps: {
+          attributes: { role: "textbox", "aria-multiline": "true" },
+          handleDrop: () => true,
+          handlePaste(view, event) {
+            const text = event.clipboardData?.getData("text/plain");
+            if (text) view.dispatch(view.state.tr.insertText(text.normalize("NFC")));
+            return true;
+          },
+        },
+        onUpdate: () => setRev((value) => value + 1),
+        onTransaction: ({ editor }) => {
+          setTable(editor.isActive("table"));
+          setBold(editor.isActive("bold"));
+        },
+      });
+      setEditor(instance);
+    }).catch(() => { if (!disposed) setFailed(true); });
+    return () => { disposed = true; instance?.destroy(); };
+  }, [path, readOnly, reload]);
+  useEffect(() => { editor?.view.dom.setAttribute("aria-label", label); }, [editor, label]);
+  return { mount, editor, rev, table, bold, failed, retry: () => { setFailed(false); retry(reload + 1); } };
+}
+
+export function AnswerBooklet({ session, documentId, language, info, header, busy, seconds, back, leave, submit }: {
+  session: number; documentId: number; language: Language; info: Booklet; header: ReactNode;
+  busy: boolean; seconds: number; back?: () => void; leave: () => void; submit: () => void;
+}) {
+  const path = `/sessions/${session}/booklet`;
+  const t = bookletCopy[language];
+  const copy = examCopy[language];
+  const { mount, editor, rev, table, bold, failed, retry } = useScript(path, copy.answer);
+  const [question, setQuestion] = useState(1);
+  const [anchor, setAnchor] = useState(0);
+  const [drawing, setDrawing] = useState<number>();
+  const [reading, setReading] = useState(false);
+  const [fileError, setFileError] = useState(false);
+  const [status, setStatus] = useState<"saving" | "saved" | "failed" | "limit">();
+  const [leaving, setLeaving] = useState(false);
+  const upload = useRef<HTMLInputElement>(null);
+  const saved = useRef(0);
+  const [storedRev, setStoredRev] = useState(0);
+  const queue = useRef(Promise.resolve(true));
+  const locked = busy || leaving || reading || !editor || !seconds;
+
+  const save = useCallback(() => {
+    if (!editor) return Promise.resolve(false);
+    const version = rev;
+    const task = queue.current.then(async () => {
+      if (saved.current >= version || editor.isDestroyed) return true;
+      const body = JSON.stringify(editor.getJSON());
+      if (new Blob([body]).size > 7_990_000) { setStatus("limit"); return false; }
+      setStatus("saving");
+      try {
+        const response = await api(path, { method: "PUT", headers: { "Content-Type": "application/json" }, body });
+        if (!response.ok) throw new Error();
+        saved.current = version;
+        setStoredRev(version);
+        setStatus("saved");
+        return true;
+      } catch {
+        setStatus("failed");
+        return false;
+      }
+    });
+    queue.current = task;
+    return task;
+  }, [editor, path, rev]);
+
+  const flush = useEffectEvent(save);
+  const urgent = seconds <= 5;
+  useEffect(() => {
+    if (!editor || !rev || saved.current >= rev) return;
+    const timer = window.setTimeout(() => void save(), urgent ? 0 : 900);
+    return () => window.clearTimeout(timer);
+  }, [rev, editor, urgent, save]);
+  useEffect(() => {
+    const timer = window.setInterval(() => void flush(), 12000);
+    return () => window.clearInterval(timer);
+  }, []);
+
+  const editable = !busy && !leaving && seconds > 0;
+  useEffect(() => {
+    editor?.setEditable(editable, false);
+  }, [editor, editable]);
+
+  async function finish(action: () => void) {
+    setLeaving(true);
+    if (await save()) action();
+    setLeaving(false);
+  }
+
+  function insert(nodes: JSONContent[]) {
+    if (!editor || editor.isDestroyed) return;
+    const doc = editor.state.doc;
+    const end = doc.content.size;
+    const from = doc.lastChild?.type.name === "paragraph" && !doc.lastChild.content.size
+      ? end - doc.lastChild.nodeSize : end;
+    editor.chain().insertContentAt({ from, to: end }, [...nodes, { type: "paragraph" }]).focus("end").run();
+    editor.view.focus();
+  }
+
+  async function attach(files: File[]) {
+    setReading(true); setFileError(false);
+    try {
+      const nodes = await handwrittenPages(files, t.upload);
+      insert(nodes);
+    } catch {
+      setFileError(true);
+    } finally {
+      setReading(false);
+    }
+  }
+
+  return <div className="quiz-layout quiz-with-paper booklet-layout">
+    <section className="quiz-paper" aria-label={copy.originalPaper}>
+      <PdfPane citation={{ document_id: documentId, pdf_page: info.pages[question] ?? info.start_page, book: copy.paper }}
+        language={language} anchor={anchor} />
+    </section>
+    <section className="panel quiz-main booklet-main">
+      <div className="exam-session">{header}
+        <button className="secondary" type="button" disabled={busy || reading || leaving}
+          onClick={() => editor ? void finish(leave) : leave()}>{copy.leave}</button>
+      </div>
+      <h2>{t.title}</h2>
+      <p className="muted">{t.instructions}</p>
+      <div className="booklet-questions" aria-label={copy.questionList}>
+        {Array.from({ length: info.count }, (_, i) => i + 1).map((n) =>
+          <button key={n} type="button" aria-label={t.question + " " + n} aria-pressed={question === n}
+            onClick={() => { setQuestion(n); setAnchor(anchor + 1); }}>{n}</button>)}
+        <button type="button" disabled={locked} onMouseDown={(e) => e.preventDefault()} onClick={() => insert([{ type: "paragraph", content: [
+          { type: "text", marks: [{ type: "bold" }], text: question + ". " },
+        ] }])}>{t.add}</button>
+      </div>
+      <div className="booklet-sheet">
+        <fieldset className="booklet-tools" disabled={locked} onMouseDown={(e) => e.preventDefault()}>
+          <button type="button" aria-label={t.bold} title={t.bold} aria-pressed={bold}
+            onClick={() => editor?.chain().focus().toggleBold().run()}><strong>B</strong></button>
+          <button type="button" aria-label={t.undo} title={t.undo} onClick={() => editor?.chain().focus().undo().run()}>↶</button>
+          <button type="button" aria-label={t.redo} title={t.redo} onClick={() => editor?.chain().focus().redo().run()}>↷</button>
+          {table ? <>
+            <button type="button" onClick={() => editor?.chain().focus().addRowAfter().run()}>{t.row}</button>
+            <button type="button" onClick={() => editor?.chain().focus().addColumnAfter().run()}>{t.column}</button>
+            <button type="button" onClick={() => editor?.chain().focus().deleteTable().run()}>{t.remove}</button>
+          </> : <button type="button" onClick={() => editor?.chain().focus().insertTable({ rows: 3, cols: 2 }).run()}>{t.table}</button>}
+          <button type="button" onClick={() => setDrawing(0)}>{t.draw}</button>
+          {info.maps.map((page, i) => <button type="button" key={page}
+            onClick={() => setDrawing(page)}>{t.map} {i + 1}</button>)}
+        </fieldset>
+        {failed && <p role="alert">{t.openError} <button type="button" onClick={retry}>{t.retry}</button></p>}
+        <div className="booklet-content" ref={mount} />
+      </div>
+      <div className="booklet-upload">
+        <button type="button" className="secondary" disabled={locked} onClick={() => upload.current?.click()}>
+          {reading ? t.reading : t.upload}
+        </button>
+        <input hidden ref={upload} aria-label={t.upload} type="file" multiple accept="application/pdf,image/png,image/jpeg"
+          onChange={(e) => {
+            const files = Array.from(e.target.files ?? []);
+            e.target.value = "";
+            if (files.length) void attach(files);
+          }} />
+        <small>{t.file}</small>
+      </div>
+      {fileError && <p className="error" role="alert">{t.error}</p>}
+      {status === "failed" || status === "limit" ? <p className="error" role="alert">{status === "limit" ? t.limit : copy.saveError}</p> : null}
+      <div className="quiz-actions">
+        {back && <button type="button" className="secondary" disabled={locked} onClick={() => void finish(back)}>{t.back}</button>}
+        <span role="status" className="muted">{status === "saving" ? copy.saving : status === "saved" && storedRev === rev ? copy.saved : ""}</span>
+        <button className="secondary" type="button" disabled={locked} onClick={() => void save()}>{t.save}</button>
+        <button type="button" className="primary" disabled={locked} onClick={() => void finish(submit)}>{copy.submit}</button>
+      </div>
+      {drawing !== undefined && <DrawingPad documentId={documentId} page={drawing} t={t}
+        insert={(node) => insert([node])} close={() => setDrawing(undefined)} />}
+    </section>
+  </div>;
+}
+
+export function BookletResult({ info, language, session, selection, onSource, onReview }: {
+  info: Booklet; language: Language; session: number; selection: ModelSelection;
+  onSource: (source: TextbookReference) => void; onReview: (result: ExamResult) => void;
+}) {
+  const path = `/sessions/${session}/booklet`;
+  const t = bookletCopy[language];
+  const { mount, editor, failed, retry } = useScript(path, t.script, true);
+  const [status, setStatus] = useState<"loading" | "failed">();
+  const [choice, setChoice] = useState("");
+  const models = selection.options?.models.filter((m) => m.available && m.id.startsWith("gemini-")) ?? [];
+  const model = choice || models.find((m) => m.id === selection.value)?.id || models[0]?.id;
+  const scheme = (page: number) => onSource({
+    bookletSession: session, document_id: 0, pdf_page: page, book: t.scheme, kind: "paper",
+  });
+  async function review() {
+    setStatus("loading");
+    try {
+      const result = await examRequest<ExamResult>(`${path}/review?model=${model}&language=${language}`, "POST");
+      setStatus(undefined);
+      onReview(result);
+    } catch {
+      setStatus("failed");
+    }
+  }
+  return <section className="booklet-result">
+    <div className="booklet-upload">
+      <strong>{t.part}</strong>
+      <button type="button" className="secondary" onClick={() => scheme(info.scheme_start)}>{t.scheme}</button>
+    </div>
+    <details><summary>{t.script}</summary><div className="booklet-content" ref={mount} /></details>
+    {failed && <p role="alert">{t.openError} <button type="button" onClick={retry}>{t.retry}</button></p>}
+    {info.review ? <>
+      <p className="muted">{t.notice}</p>
+      {info.review.questions.map((row) => <article key={row.number} className="exam-feedback">
+        <h3>{t.question} {row.number} · {row.awarded} / {row.possible}</h3>
+        <p>{row.feedback}</p>
+        <button className="secondary" type="button" onClick={() => scheme(row.scheme_page)}>
+          {t.scheme} · {examCopy[language].page} {row.scheme_page}
+        </button>
+      </article>)}
+      <p>{info.review.note}</p>
+    </> : editor && (editor.isEmpty ? <p>{t.empty}</p> : !model ? <p>{t.unavailable}</p> : <>
+      <p className="muted">{t.consent}</p>
+      <div className="booklet-upload">
+        <select aria-label={language === "si" ? "AI ආකෘතිය" : "AI model"} value={model} onChange={(e) => setChoice(e.target.value)}>
+          {models.map((m) => <option key={m.id} value={m.id}>{m.name}</option>)}
+        </select>
+        <button type="button" className="primary" disabled={status === "loading"} onClick={() => void review()}>{t.review}</button>
+      </div>
+      {status === "loading" && <p role="status">{t.assessing}</p>}
+      {status === "failed" && <p className="error" role="alert">{t.failed}</p>}
+    </>)}
+  </section>;
+}

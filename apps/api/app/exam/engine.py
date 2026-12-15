@@ -480,7 +480,8 @@ def start_exam(session: Session, user_id: int, setup: Setup, now: datetime) -> R
         booklet = prepare_booklet(session, writing)
         questions, paper_minutes = [], writing.duration_minutes
         if setup.mode == "full":
-            questions, minutes = eligible_questions(session, setup.model_copy(update={"mode": "mcq"}))
+            mcq = setup.model_copy(update={"mode": "mcq"})
+            questions, minutes = eligible_questions(session, mcq)
             paper_minutes += minutes
     else:
         questions, paper_minutes = eligible_questions(session, setup)

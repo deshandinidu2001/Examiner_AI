@@ -162,6 +162,7 @@ test("a student can set up, flag, and submit a timed MCQ", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Question 2 / 2" })).toBeVisible();
   await page.getByRole("button", { name: "Submit practice" }).click();
   await expect(page.getByRole("heading", { name: "Practice results" })).toBeVisible();
+  await expect(page.locator(".result-header").getByRole("button", { name: "Start another exam" })).toBeVisible();
   await expect(page.getByText("1 / 2 marks")).toBeVisible();
   await page.getByRole("button", { name: "Review answer", exact: true }).click();
   try {
@@ -243,6 +244,77 @@ test("an essay opens its original paper beside the editor", async ({ page }) => 
   const box = (await paper.boundingBox())!;
   const field = (await page.getByRole("textbox", { name: "Your essay answer" }).boundingBox())!;
   expect(box.x + box.width).toBeLessThan(field.x);
+});
+
+test("Part II keeps only chosen answers, tables, drawings, map labels and scanned pages", async ({ page }) => {
+  await fixtureApi(page, true);
+  const info = { subject: "history", start_page: 1, scheme_start: 1, count: 9, pages: { 7: 2 }, maps: [1] };
+  let script: unknown = null;
+  const now = Date.now();
+  const session = {
+    id: 35, booklet: info, mode: "essay", status: "active", current_position: 1, questions: [],
+    paper: { document_id: 11, year: 2025 }, started_at: new Date(now).toISOString(),
+    server_now: new Date(now).toISOString(), deadline_at: new Date(now + 600000).toISOString(),
+  };
+  await page.route("**/api/exam/papers", (route) => route.fulfill({ json: [{
+    id: 30, document_id: 11, subject_id: 3, type: "essay", year: 2025, booklet: true,
+    duration_minutes: 180, available_questions: 9,
+  }] }));
+  await page.route("**/api/sessions**", async (route) => {
+    const req = route.request();
+    const path = new URL(req.url()).pathname;
+    if (path === "/api/sessions") expect(req.postDataJSON()).toMatchObject({ booklet: true, paper_id: 30 });
+    if (path.endsWith("/booklet")) {
+      if (req.method() === "PUT") script = req.postDataJSON();
+      return route.fulfill({ contentType: "application/json", body: JSON.stringify(script) });
+    }
+    if (path.endsWith("/scheme")) return route.fulfill({ contentType: "application/pdf", body: sourcePdf() });
+    if (path.endsWith("/submit") || path.endsWith("/review")) {
+      const review = path.endsWith("/review") ? { note: "Only question seven reviewed", questions: [
+        { number: 7, scheme_page: 2, awarded: 3, possible: 4, feedback: "Give another reason." },
+      ] } : null;
+      return route.fulfill({ json: { session_id: 35, booklet: { ...info, review }, questions: [],
+        topics: [], earned_marks: review ? "3" : "0", possible_marks: review ? "4" : "0" } });
+    }
+    return route.fulfill({ json: session });
+  });
+  const click = (name: string) => page.getByRole("button", { name, exact: true }).click();
+  await page.goto("/");
+  await click("Timed practice");
+  await page.getByLabel("Question type").selectOption("essay");
+  await page.getByRole("combobox", { name: "Subject", exact: true }).selectOption("3");
+  await expect(page.getByLabel("Number of questions")).toHaveCount(0);
+  await click("Start practice");
+  await click("Question 7");
+  await expect(page.getByText("Page 2 / 2")).toBeVisible();
+  await click("Insert number");
+  await page.keyboard.type("One test response");
+  await expect(page.locator(".tiptap strong")).toHaveText(["7. "]);
+  await expect(page.locator(".tiptap")).toContainText("One test response");
+  await click("Table");
+  await click("Add row");
+  await expect(page.locator(".tiptap tr")).toHaveCount(4);
+  await click("Draw");
+  await page.locator("dialog canvas").click();
+  await click("Insert drawing");
+  await click("Mark map 1");
+  await page.getByLabel("Map or figure label").fill("අ");
+  await page.locator("dialog canvas").click();
+  await click("Insert drawing");
+  await page.locator("input[type=file]").setInputFiles({ name: "scan.pdf", mimeType: "application/pdf", buffer: sourcePdf() });
+  await expect(page.locator(".tiptap > img")).toHaveCount(4);
+  await click("Save");
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.locator(".tiptap > img")).toHaveCount(4);
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await click("Submit practice");
+  await expect(page.getByText("0 / 0 marks")).toHaveCount(0);
+  await click("Review with Gemini");
+  await expect(page.getByText("3 / 4 marks")).toBeVisible();
+  await click("Marking scheme · Page 2");
+  await expect(page.locator("dialog [role=status]")).toHaveText("Page 2 / 2");
 });
 
 test("a Sinhala essay answer survives autosave and browser reload", async ({ page }) => {

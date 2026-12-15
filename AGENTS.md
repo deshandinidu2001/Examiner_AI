@@ -34,6 +34,8 @@ Step 0 used file names, sizes, and extensions. Classification below follows name
 
 ## Architecture
 
+- Matched Part II sessions store a single validated Tiptap answer document separately from the parsed question bank. The session owns the booklet, paper references and review. [Part II guide](docs/answer-booklets.md)
+
 - `apps/api/app/main.py` serves the typed `GET /health` liveness route. `apps/api/tests/` holds API and repository-guard tests. `apps/web/` is the Next.js App Router web application and currently serves a bilingual preview.
 - `docker-compose.yml` runs PostgreSQL with pgvector available and Redis. Both services bind to loopback in local development. The API and web processes run on the host.
 - `apps/api/app/db/` contains database configuration and the SQLAlchemy base. `apps/api/app/models/` contains content, exam, and usage models. Alembic in `apps/api/migrations/` is the schema entry point. See the [schema ERD](docs/schema.md).
@@ -100,6 +102,7 @@ Run from the repository root in PowerShell. The [Docker demo](README.md#run-the-
 | Build the web app | `$env:NEXT_TELEMETRY_DISABLED = '1'`, then `npm.cmd --prefix apps/web run build` |
 | Run the worker | `.\.venv\Scripts\arq.exe app.exam.worker.WorkerSettings` |
 | Run browser smoke tests | `npm.cmd --prefix apps/web run test:e2e` after installing Playwright Chromium |
+| Check Part II submission and review | `.\.venv\Scripts\python.exe -m pytest --run-postgres -k booklet` and `npm.cmd --prefix apps/web run test:e2e -- -g "Part II"` |
 | Grade a submitted essay | `POST /sessions/{id}/grade` or use the Practice results screen. See [essay grading](docs/local-development.md#grade-essay-answers). |
 | Generate a textbook question | `POST /practice/generate` with a subject, or select Essay and a practice source. See [practice modes](docs/local-development.md#choose-and-generate-practice-questions). |
 | View study history and progress | `GET /study/history/{conversation_id}` and `GET /progress` with an access token. |
@@ -175,8 +178,8 @@ Run from the repository root in PowerShell. The [Docker demo](README.md#run-the-
 | D6 | Legible printed question number and direct navigation to the original highlighted PDF question | done | 36 |
 | E4 | Immediate marking-key review and hardware-aware shared textbook reranking | done | 37 |
 | B2 | Singlish and mixed-script questions in Study Desk and Tutor mode | done | 38 |
-| D7 | Sequential practice navigation, full Part II answer booklet, map drawing and handwritten scheme review | planned | 40 |
 | B3 | Verified textbook search for abbreviated Singlish paraphrases | done | 39 |
+| D7 | Sequential practice navigation, full Part II answer booklet, map drawing and handwritten scheme review | done | 40 |
 
 ## Decisions
 
@@ -212,6 +215,7 @@ Run from the repository root in PowerShell. The [Docker demo](README.md#run-the-
 | 2026-11-29 | Generate questions in the source passage's language and require the answer and distinct rubric excerpts to appear there | Stores verifiable provenance and prevents saving unsupported drafts. |
 | 2026-11-29 | Keep four recent answered turns and a bounded redacted summary in Redis for one hour | Supports follow-ups without retaining unbounded conversation history. |
 | 2026-11-29 | Limit the tutor to four tool calls and bind account and submitted-session IDs at the API | Tool results use the same permissions as direct service calls. |
+| 2026-12-15 | Keep a single timed Part II booklet and use the matching PDF scheme for optional Gemini review. | Parsed rubrics cover only some questions. Allow students to choose questions and inspect the original scheme after submission. |
 
 ## Known issues and limits
 
@@ -224,7 +228,7 @@ Run from the repository root in PowerShell. The [Docker demo](README.md#run-the-
 - Essay scans contain tables and alternative-answer allocations that require source review. Topic confidence is a classification heuristic. [History essay review](docs/parse-review-essay-history.md) · [Science essay review](docs/parse-review-essay-science.md)
 - The Q&A smoke fixture checks citation behavior with fake models. Cross-language retrieval accuracy, answer faithfulness, and latency on real textbooks await measured evaluation.
 - One local English Science question produced a quote-checked citation in 103 seconds with the CPU reranker. A latency distribution and Sinhala quality measurements await the evaluation harness.
-- Exam selection uses keyed MCQs and essay parts with a stored rubric. Several local papers supply subsets. Sinhala handwriting accuracy and human agreement await labelled samples.
+- Topic exercises still require stored rubrics for individual essay parts. Full Part II booklets use the original pages. AI marks are estimates and Sinhala handwriting accuracy and human agreement await labelled samples.
 - Project quality, latency, and grading metrics await the corresponding evaluation scripts and real runs.
 - Real-model Ragas and human grading agreement, labelled Sinhala and English speech measurements, LoRA training, and the live GCP run remain pending.
 - The 45-second local synthetic load runs recorded no request failures at 50 and 100 users. Aggregate p95 was 150 ms and 1,500 ms respectively. [Load test results](docs/load-test.md)
@@ -273,3 +277,4 @@ Run from the repository root in PowerShell. The [Docker demo](README.md#run-the-
 | 37 | perf(study): accelerate textbook retrieval and answer review | 2026-12-14 | Selected the GPU for shared reranking when available, kept CPU fallback, and showed the marking key and original paper before the textbook lookup completes. |
 | 38 | feat(study): understand Singlish and mixed-script questions | 2026-12-14 | Converted recognized Singlish during the scope check, inferred the typed reply language, and preserved textbook citation and subject filtering behavior. |
 | 39 | fix(study): match abbreviated Singlish paraphrases | 2026-12-15 | Normalized shorthand questions about a role and retried one alternate textbook phrasing when the first Singlish answer could not be verified. |
+| 40 | feat(exam): complete Part II booklets and scheme review | 2026-12-15 | Added sequential MCQ navigation, top results action, full-paper writing and map tools, multi-page scans, and optional Gemini feedback with scheme page links. Revision 0011 stores booklets separately. |

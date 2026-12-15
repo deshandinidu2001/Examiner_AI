@@ -7,6 +7,10 @@ import { examRequest, timerLabel, type ExamResult, type ExamView, type McqReview
 import { examCopy, type ExamCopy } from "./exam-copy";
 import type { ModelSelection } from "./model-picker";
 import { PaperSetup } from "./paper-setup";
+import { bookletCopy } from "./booklet-copy";
+
+const AnswerBooklet = dynamic(() => import("./answer-booklet").then((m) => m.AnswerBooklet), { ssr: false });
+const BookletResult = dynamic(() => import("./answer-booklet").then((m) => m.BookletResult), { ssr: false });
 
 const PdfPane = dynamic(() => import("./pdf-pane").then(({ PdfPane }) => PdfPane), { ssr: false });
 
@@ -93,7 +97,7 @@ function TextbookLink({ source, copy: t, onSource }: {
   </div>;
 }
 
-function Results({ result, copy: t, busy, failed, grade, reset, onSource, language, model }: {
+function Results({ result, copy: t, busy, failed, grade, reset, onSource, language, selection, onReview }: {
   result: ExamResult;
   copy: ExamCopy;
   busy: boolean;
@@ -102,8 +106,11 @@ function Results({ result, copy: t, busy, failed, grade, reset, onSource, langua
   reset: () => void;
   onSource: (source: TextbookReference) => void;
   language: Language;
-  model?: string;
+  selection: ModelSelection;
+  onReview: (result: ExamResult) => void;
 }) {
+  const model = selection.value;
+  const b = bookletCopy[language];
   const reviewParams = new URLSearchParams({ language });
   if (model?.startsWith("gemini-")) reviewParams.set("model", model);
   const missed = result.questions.filter((question) =>
@@ -117,9 +124,14 @@ function Results({ result, copy: t, busy, failed, grade, reset, onSource, langua
         <h2>{t.result}</h2>
         <button className="secondary" type="button" disabled={busy} onClick={reset}>{t.again}</button>
       </div>
-      <div className="exam-score">{Number(result.earned_marks)} / {Number(result.possible_marks)} {t.points}</div>
+      {Number(result.possible_marks) > 0 ? <div className="exam-score">
+        {result.booklet && !result.booklet.review && b.partOne + " · "}
+        {Number(result.earned_marks)} / {Number(result.possible_marks)} {t.points}
+      </div> : <p>{b.submitted}</p>}
+      {result.booklet && result.session_id && <BookletResult info={result.booklet} language={language}
+        session={result.session_id} selection={selection} onSource={onSource} onReview={onReview} />}
       {result.pending && <p className="muted">{t.pending}</p>}
-      <div className="exam-table-wrap">
+      {!!result.questions.length && <div className="exam-table-wrap">
         <table className="exam-table">
           <thead><tr><th>{t.goto}</th><th>{t.earned}</th><th>{t.duration}</th>{showReview && <th>{t.review}</th>}</tr></thead>
           <tbody>{result.questions.map((question) => (
@@ -133,7 +145,7 @@ function Results({ result, copy: t, busy, failed, grade, reset, onSource, langua
             </tr>
           ))}</tbody>
         </table>
-      </div>
+      </div>}
       {!!result.topics.length && <section className="exam-topics">
         <h3>{t.confidence}</h3>
         <ul>{result.topics.map((topic) => <li key={topic.topic_id}>
@@ -319,14 +331,27 @@ export function ExamDesk({ accountId, active, language, subjects, modelSelection
     setNoMatches(false);
     setSnapshot(undefined);
     setTexts({});
+    setError(false);
     pending.current = {};
   }
 
   if (result) return <Results result={result} copy={t} busy={busy} failed={error} reset={reset} onSource={onSource}
-    language={language} model={modelSelection.value}
+    language={language} selection={modelSelection}
+    onReview={(next) => setResult((current) => current?.session_id === next.session_id ? next : current)}
     grade={() => { if (exam) void run(async () => {
       setResult(await examRequest<ExamResult>(`/sessions/${exam.id}/grade`, "POST"));
     }); }} />;
+  if (exam?.booklet && exam.paper && !current) {
+    const seconds = remaining(exam.deadline_at, now) ?? 0;
+    return <>
+      <AnswerBooklet key={exam.id} session={exam.id} documentId={exam.paper.document_id} info={exam.booklet}
+        language={language} busy={busy} seconds={seconds} leave={reset} submit={submit}
+        header={<><p className="exam-paper-title">{t.paper} · {exam.paper.year}</p>
+          <TimerBox title={t.totalLeft} seconds={seconds} /></>}
+        back={exam.questions.length ? () => move(exam.questions.length) : undefined} />
+      {error && <p role="alert" className="error">{t.saveError}</p>}
+    </>;
+  }
   if (!exam || !current) return (
     <>
       <PaperSetup language={language} subjects={subjects} papers={papers} modelSelection={modelSelection}
@@ -376,20 +401,20 @@ export function ExamDesk({ accountId, active, language, subjects, modelSelection
   }
 
   function move(position: number) {
-    if (!exam || !current) return;
+    if (!exam) return;
     void run(async () => {
-      await saveDraft(exam.id, current);
-      await adopt(await examRequest<ExamView>(`${path}/advance`, "POST", { position }));
+      if (current) await saveDraft(exam.id, current);
+      await adopt(await examRequest<ExamView>(`/sessions/${exam.id}/advance`, "POST", { position }));
     });
   }
 
   function submit() {
-    if (!exam || !current) return;
+    if (!exam) return;
     void run(async () => {
-      await saveDraft(exam.id, current);
-      const initial = await examRequest<ExamResult>(`${path}/submit`, "POST");
+      if (current) await saveDraft(exam.id, current);
+      const initial = await examRequest<ExamResult>(`/sessions/${exam.id}/submit`, "POST");
       setResult(initial);
-      if (initial.pending) setResult(await examRequest<ExamResult>(`${path}/grade`, "POST"));
+      if (initial.pending) setResult(await examRequest<ExamResult>(`/sessions/${exam.id}/grade`, "POST"));
     });
   }
 
@@ -510,7 +535,9 @@ export function ExamDesk({ accountId, active, language, subjects, modelSelection
             onClick={() => move(current.position - 1)}>{t.previous}</button>}
           {current.position < exam.questions.length && <button className="secondary" type="button" disabled={closed || unavailable}
             onClick={() => move(current.position + 1)}>{t.next}</button>}
-          <button className="primary" type="button" disabled={unavailable} onClick={submit}>{t.submit}</button>
+          {exam.booklet ? <button className="primary" type="button" disabled={unavailable}
+            onClick={() => move(exam.questions.length + 1)}>{bookletCopy[language].part} · {bookletCopy[language].title}</button>
+            : <button className="primary" type="button" disabled={unavailable} onClick={submit}>{t.submit}</button>}
         </div>
         {splitPractice && <section className="quiz-palette quiz-palette-inline" aria-label={paletteTitle}>
           <h2>{paletteTitle}</h2>
