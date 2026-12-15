@@ -180,6 +180,7 @@ Run from the repository root in PowerShell. The [Docker demo](README.md#run-the-
 | B2 | Singlish and mixed-script questions in Study Desk and Tutor mode | done | 38 |
 | B3 | Verified textbook search for abbreviated Singlish paraphrases | done | 39 |
 | D7 | Sequential practice navigation, full Part II answer booklet, map drawing and handwritten scheme review | done | 40 |
+| D8 | Reliable Gemini review, Singlish answers and paper-style numbering | planned | 41 |
 
 ## Decisions
 

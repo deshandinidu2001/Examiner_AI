@@ -595,6 +595,10 @@ button:disabled { opacity: .65; cursor: default; }
 .booklet-questions [aria-pressed=true] { background: var(--accent); color: white; }
 .booklet-sheet { flex: 1 0 260px; display: flex; flex-direction: column; border: 1px solid var(--border); border-radius: 10px; overflow: hidden; }
 .booklet-sheet:focus-within { border-color: var(--accent); }
+.part-tools { display: flex; gap: 10px; align-items: center; flex-wrap: wrap; padding: 7px 10px; font-size: .85rem; color: var(--muted); }
+.part-control { display: flex; border: 1px solid var(--border); border-radius: 6px; color: var(--accent-ink); }
+.part-control button { padding: 4px 12px; min-width: 46px; font-weight: 650; background: var(--accent-wash); }
+.part-control select { width: 26px; color: var(--ink); cursor: pointer; padding-left: 8px; }
 .booklet-tools { gap: 2px; background: #f7f5fa; padding: 6px; border-bottom: 1px solid var(--border); }
 .booklet-tools button:hover, .booklet-questions button:not([aria-pressed=true]):hover,
 .booklet-tools [aria-pressed=true] { background: #e5dcfb; color: var(--accent-ink); }

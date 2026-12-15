@@ -45,7 +45,7 @@ class GeminiStructuredLLM:
 
     def request(
         self, system: str, text: str, schema: type[Response], *, max_output: int,
-        jpeg: bytes | list[bytes] | None = None,
+        jpeg: bytes | list[tuple[str, bytes]] | None = None,
     ) -> Response | None:
         config = {
             "responseMimeType": "application/json",
@@ -58,7 +58,10 @@ class GeminiStructuredLLM:
             if not flash_lite:
                 config["maxOutputTokens"] = max_output + 1024
         parts = [{"text": text}]
-        for image in (jpeg if isinstance(jpeg, list) else [jpeg] if jpeg else []):
+        attachments = jpeg if isinstance(jpeg, list) else [("", jpeg)] if jpeg else []
+        for label, image in attachments:
+            if label:
+                parts.append({"text": label})
             parts.append({"inlineData": {
                 "mimeType": "image/jpeg", "data": b64encode(image).decode("ascii"),
             }})

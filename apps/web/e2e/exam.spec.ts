@@ -291,6 +291,12 @@ test("Part II keeps only chosen answers, tables, drawings, map labels and scanne
   await page.keyboard.type("One test response");
   await expect(page.locator(".tiptap strong")).toHaveText(["7. "]);
   await expect(page.locator(".tiptap")).toContainText("One test response");
+  await click("Insert i.");
+  await page.keyboard.type("gama palanaya karanawa");
+  await click("Insert අ.");
+  await page.keyboard.type("jala");
+  await expect(page.locator(".tiptap")).toContainText("i. gama palanaya karanawa");
+  await expect(page.locator(".tiptap")).toContainText("අ. jala");
   await click("Table");
   await click("Add row");
   await expect(page.locator(".tiptap tr")).toHaveCount(4);

@@ -72,7 +72,8 @@ def test_booklet_review_with_optional_questions_and_no_transcribed_rubric(
 
     class FakeLLM:
         def request(self, system, text, schema, *, max_output, jpeg):
-            assert "4. ජලය" in text and len(jpeg) == 2
+            assert "4. ජලය" in text and "Singlish" in system
+            assert [label for label, _ in jpeg] == ["Question paper PDF 1", "Scheme PDF 1"]
             calls.append(True)
             return schema.model_validate({"questions": [{
                 "number": 4, "scheme_page": 2 if len(calls) == 1 else 1, "awarded": 2,
@@ -81,7 +82,6 @@ def test_booklet_review_with_optional_questions_and_no_transcribed_rubric(
 
     monkeypatch.setattr("app.routers.booklet.gemini_gateway", lambda name: FakeLLM())
     review = path + "/review?model=gemini-3.5-flash-lite"
-    assert client.post(review).status_code == 503
     result = client.post(review).json()
     assert result["earned_marks"] == "2.00" and result["possible_marks"] == "3.00"
     assert client.post(review).json() == result and len(calls) == 2

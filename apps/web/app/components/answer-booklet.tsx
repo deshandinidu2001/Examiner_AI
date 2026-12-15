@@ -22,6 +22,9 @@ import type { ModelSelection } from "./model-picker";
 const extensions = [Document, Paragraph, Text, Bold, HardBreak, TableKit, UndoRedo,
   Image.extend({ addInputRules: () => [], parseHTML: () => [] }).configure({ allowBase64: true })];
 
+const roman = "i ii iii iv v vi vii viii ix x xi xii xiii xiv xv xvi xvii xviii xix xx".split(" ");
+const sinhala = "අ ආ ඇ ඈ ඉ ඊ උ ඌ එ ඒ ඔ ඕ ක ඛ ග ඝ ච ජ ට ඩ ත ද න ප බ ම ය ර ල ව ස හ".split(" ");
+
 function useScript(path: string, label: string, readOnly = false) {
   const mount = useRef<HTMLDivElement>(null);
   const [editor, setEditor] = useState<Editor>();
@@ -70,6 +73,8 @@ export function AnswerBooklet({ session, documentId, language, info, header, bus
   const copy = examCopy[language];
   const { mount, editor, rev, table, bold, failed, retry } = useScript(path, copy.answer);
   const [question, setQuestion] = useState(1);
+  const [part, setPart] = useState(0);
+  const [letter, setLetter] = useState(0);
   const [anchor, setAnchor] = useState(0);
   const [drawing, setDrawing] = useState<number>();
   const [reading, setReading] = useState(false);
@@ -151,6 +156,25 @@ export function AnswerBooklet({ session, documentId, language, info, header, bus
     }
   }
 
+  function marker(options: string[], index: number, advance: (n: number) => void, name: string) {
+    const label = options[index] + ".";
+    return <div className="part-control">
+      <button type="button" aria-label={language === "si" ? label + " එක් කරන්න" : "Insert " + label}
+        onMouseDown={(e) => e.preventDefault()} onClick={() => {
+          if (!editor) return;
+          const chain = editor.chain().focus();
+          if (editor.state.selection.$from.parent.content.size) chain.splitBlock();
+          chain.unsetBold().insertContent(label + " ").run();
+          editor.view.focus();
+          advance(Math.min(index + 1, options.length - 1));
+          if (options === roman) setLetter(0);
+        }}>{label}</button>
+      <select aria-label={name} value={index} onChange={(e) => advance(Number(e.target.value))}>
+        {options.map((item, n) => <option key={item} value={n}>{item}.</option>)}
+      </select>
+    </div>;
+  }
+
   return <div className="quiz-layout quiz-with-paper booklet-layout">
     <section className="quiz-paper" aria-label={copy.originalPaper}>
       <PdfPane citation={{ document_id: documentId, pdf_page: info.pages[question] ?? info.start_page, book: copy.paper }}
@@ -162,16 +186,23 @@ export function AnswerBooklet({ session, documentId, language, info, header, bus
           onClick={() => editor ? void finish(leave) : leave()}>{copy.leave}</button>
       </div>
       <h2>{t.title}</h2>
-      <p className="muted">{t.instructions}</p>
+      <p className="muted">{t.instructions} {language === "si" ? "සිංග්ලිෂ් භාවිත කළ හැක." : "Singlish answers are welcome."}</p>
       <div className="booklet-questions" aria-label={copy.questionList}>
         {Array.from({ length: info.count }, (_, i) => i + 1).map((n) =>
           <button key={n} type="button" aria-label={t.question + " " + n} aria-pressed={question === n}
             onClick={() => { setQuestion(n); setAnchor(anchor + 1); }}>{n}</button>)}
-        <button type="button" disabled={locked} onMouseDown={(e) => e.preventDefault()} onClick={() => insert([{ type: "paragraph", content: [
+        <button type="button" disabled={locked} onMouseDown={(e) => e.preventDefault()} onClick={() => {
+          setPart(0); setLetter(0);
+          insert([{ type: "paragraph", content: [
           { type: "text", marks: [{ type: "bold" }], text: question + ". " },
-        ] }])}>{t.add}</button>
+        ] }]); }}>{t.add}</button>
       </div>
       <div className="booklet-sheet">
+        <fieldset className="part-tools" disabled={locked}>
+          <span>{language === "si" ? "උප කොටස්" : "Subparts"}</span>
+          {marker(roman, part, setPart, language === "si" ? "රෝම ඉලක්කම්" : "Roman numeral")}
+          {marker(sinhala, letter, setLetter, language === "si" ? "සිංහල අකුර" : "Sinhala letter")}
+        </fieldset>
         <fieldset className="booklet-tools" disabled={locked} onMouseDown={(e) => e.preventDefault()}>
           <button type="button" aria-label={t.bold} title={t.bold} aria-pressed={bold}
             onClick={() => editor?.chain().focus().toggleBold().run()}><strong>B</strong></button>
@@ -223,6 +254,7 @@ export function BookletResult({ info, language, session, selection, onSource, on
   const t = bookletCopy[language];
   const { mount, editor, failed, retry } = useScript(path, t.script, true);
   const [status, setStatus] = useState<"loading" | "failed">();
+  const [reason, setReason] = useState("");
   const [choice, setChoice] = useState("");
   const models = selection.options?.models.filter((m) => m.available && m.id.startsWith("gemini-")) ?? [];
   const model = choice || models.find((m) => m.id === selection.value)?.id || models[0]?.id;
@@ -235,7 +267,12 @@ export function BookletResult({ info, language, session, selection, onSource, on
       const result = await examRequest<ExamResult>(`${path}/review?model=${model}&language=${language}`, "POST");
       setStatus(undefined);
       onReview(result);
-    } catch {
+    } catch (failure) {
+      const message = failure instanceof Error ? failure.message : "";
+      setReason(message.includes("source references")
+        ? language === "si" ? "ලකුණු හෝ පිටු අංක තහවුරු කළ නොහැක. වෙනත් ආකෘතියක් තෝරන්න."
+          : "Gemini returned unverified marks or page numbers. Try another model."
+        : language === "en" && /^(The |There |Check )/.test(message) ? message : t.failed);
       setStatus("failed");
     }
   }
@@ -265,7 +302,7 @@ export function BookletResult({ info, language, session, selection, onSource, on
         <button type="button" className="primary" disabled={status === "loading"} onClick={() => void review()}>{t.review}</button>
       </div>
       {status === "loading" && <p role="status">{t.assessing}</p>}
-      {status === "failed" && <p className="error" role="alert">{t.failed}</p>}
+      {status === "failed" && <p className="error" role="alert">{reason}</p>}
     </>)}
   </section>;
 }
