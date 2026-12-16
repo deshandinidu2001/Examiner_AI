@@ -42,6 +42,7 @@ type HomeProps = {
 
 export function ResumePractice({ accountId, language, subjects, resume }: Pick<HomeProps,
   "accountId" | "language" | "subjects" | "resume">) {
+  const subjectId=subjects[0]?.id;
   const [session, setSession] = useState<SessionSummary>();
   const [status, setStatus] = useState<"idle" | "opening" | "failed" | "unavailable">("idle");
   const [request, setRequest] = useState(0);
@@ -51,11 +52,12 @@ export function ResumePractice({ accountId, language, subjects, resume }: Pick<H
     const controller = new AbortController();
     let timeout: number;
     const preferred = localStorage.getItem(`examiner.session.${accountId}`);
-    const query = preferred && /^\d+$/.test(preferred) ? "?preferred=" + preferred : "";
+    const query = new URLSearchParams({subject_id:String(subjectId)});
+    if(preferred && /^\d+$/.test(preferred))query.set("preferred",preferred);
     function refresh() {
       setRequest((value) => value + 1);
     }
-    api("/exam/resume" + query, { signal: controller.signal })
+    api("/exam/resume?" + query, { signal: controller.signal })
       .then(async (response) => {
         if (!response.ok) throw new Error();
         const current: SessionSummary | null = await response.json();
@@ -70,7 +72,7 @@ export function ResumePractice({ accountId, language, subjects, resume }: Pick<H
       window.clearTimeout(timeout);
       controller.abort();
     };
-  }, [accountId, request]);
+  }, [accountId, request, subjectId]);
 
   if (status === "unavailable") return <div className="catalogue-message" role="alert">
     {t.check}<button className="secondary" onClick={() => setRequest(request + 1)}>{t.retry}</button>

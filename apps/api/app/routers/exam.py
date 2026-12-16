@@ -85,6 +85,7 @@ def available_papers(engine: Store, user: Actor) -> list[PaperOption]:
 @router.get("/exam/resume")
 def resumable_exam(
     engine: Store, user: Actor, now: Clock, preferred: int | None = None,
+    subject_id: int | None = None,
 ) -> ResumableExam | None:
     candidates = (
         select(ExamSession.id)
@@ -108,10 +109,13 @@ def resumable_exam(
             if record.status != "active":
                 continue
             paper = session.get(Paper, record.paper_id) if record.paper_id else None
+            subject = paper.subject_id if paper else exam.rows[0][1].subject_id
+            if subject_id is not None and subject_id != subject:
+                continue
             return ResumableExam(
                 id=record.id,
                 mode=record.mode,
-                subject_id=paper.subject_id if paper else exam.rows[0][1].subject_id,
+                subject_id=subject,
                 year=paper.year if paper else None,
                 remaining_seconds=max(1, int((record.deadline_at - now).total_seconds())),
             )

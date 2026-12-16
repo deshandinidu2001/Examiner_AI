@@ -7,8 +7,19 @@ deadlines and attempt history.
 
 - **Study desk** streams citation-checked answers. The private-corpus setup
   combines BGE-M3 vectors, PostgreSQL keyword search and a reranker.
-- **Timed practice** supports MCQ, essay and mixed papers with server-side
-  deadlines, resume, flags, autosave and automatic submission.
+- **Paper Practice** opens MCQ, essay and full papers by year. Server deadlines
+  continue while away. Return to that subject's Paper Practice to resume.
+- **MCQ Practice** starts with Grade 10 or 11. Choose an indexed chapter, then
+  select past-paper years or request a Gemini set. Only matches with sufficient
+  evidence are included. A missing chapter means the book needs indexing or
+  heading review. Gemini requires a server-side key and may return fewer items
+  than requested.
+- **Progress** shows saved attempts for one subject. Load earlier attempts to
+  extend the report. Only papers with matching question IDs and mark totals
+  can be compared. Open an attempt to review or retry a missed MCQ.
+- **Library** lists textbooks and papers. A matching submitted answer booklet
+  unlocks its marking scheme when there is no active attempt for that paper.
+  Text search requires an embedded text layer.
 - **Results** show keyed MCQ marks and evidence-checked essay rubric marks.
   Missed points can link back to the textbook when there is a match.
 - **Tutor and voice** include a LangGraph tutor, optional microphone
@@ -18,8 +29,9 @@ deadlines and attempt history.
 
 Use the private local setup for the real retrieval, marking schemes and Ollama
 workflows. Start PostgreSQL, Redis, Ollama, the API, the expiry worker and the web
-app. Open **Library** to browse your registered PDFs or choose a subject below
-the **Study desk** message field to focus a search. Accounts created on the
+app. After signing in, choose a subject and one of its five activities.
+Administrators can open **Admin** from the account menu to register subjects,
+upload materials and follow processing jobs. Accounts created on the
 private database have their own practice history.
 [Private setup and import commands](docs/local-development.md#local-setup)
 
@@ -45,9 +57,9 @@ if (-not (Test-Path .env.demo)) {
 docker compose --env-file .env.demo -f compose.prod.yml up --build --wait
 ```
 
-Open [the demo](http://127.0.0.1:3300) and create a local account. Ask
+Open [the demo](http://127.0.0.1:3300) and create a local account. Choose the school garden subject and open **Study desk**. Ask
 **How is rainwater stored?** or **වැසි ජලය ගබඩා කරන්නේ කෙසේද?** and open the
-citation. In **Timed practice**, choose **Demo · School garden** and try the
+citation. Choose **Demo · School garden**, open **Paper Practice** and try the
 MCQ and essay papers. The essay demo gives credit for matching rubric sentences.
 Compose applies migrations and runs `python -m sample_data.seed` on startup.
 Use `docker compose --env-file .env.demo -f compose.prod.yml down` to stop the demo.

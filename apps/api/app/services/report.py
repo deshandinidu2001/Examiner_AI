@@ -5,7 +5,16 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.exam.engine import chapter_bank
-from app.models import Attempt, ExamSession, Grade, Paper, Question, SessionAnswer, Topic
+from app.models import (
+    Attempt,
+    ExamSession,
+    Grade,
+    Paper,
+    Question,
+    SessionAnswer,
+    TextbookChunk,
+    Topic,
+)
 
 
 class Observation(BaseModel):
@@ -88,10 +97,20 @@ def report(db: Session, owner: int, subject: int, before: int | None):
         return {}
     contents, bank = chapter_bank(db, subject)
     lookup = {q: c for c in contents for q in bank.get(c.id, [])}
+    by_chapter = {(c.document_id, c.chapter): c for c in contents}
     rows = db.execute(
-        select(Attempt.id, SessionAnswer, Question, Grade.awarded_marks, Topic.name)
+        select(
+            Attempt.id,
+            SessionAnswer,
+            Question,
+            Grade.awarded_marks,
+            Topic.name,
+            TextbookChunk.document_id,
+            TextbookChunk.chapter,
+        )
         .join_from(Attempt, SessionAnswer, Attempt.session_id == SessionAnswer.session_id)
         .join(Question, Question.id == SessionAnswer.question_id)
+        .outerjoin(TextbookChunk, TextbookChunk.id == Question.reference_chunk_id)
         .outerjoin(Topic, Topic.id == Question.topic_id)
         .outerjoin(
             Grade, (Grade.session_answer_id == SessionAnswer.id) & (Grade.attempt_id == Attempt.id)
@@ -99,9 +118,9 @@ def report(db: Session, owner: int, subject: int, before: int | None):
         .where(Attempt.id.in_(records))
         .order_by(SessionAnswer.position)
     )
-    for aid, answer, q, score, title in rows:
+    for aid, answer, q, score, title, doc, chapter_name in rows:
         item = records[aid]
-        chapter = lookup.get(q.id)
+        chapter = lookup.get(q.id) or by_chapter.get((doc, chapter_name))
         item.pending |= score is None
         item.items.append(
             Observation(

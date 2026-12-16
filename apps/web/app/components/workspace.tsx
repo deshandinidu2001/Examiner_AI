@@ -334,7 +334,7 @@ export function Workspace() {
             {section === "study" && <StudyDesk key={subject?.slug ?? account.id} accountId={account.id} language={language}
               initialSubject={subject?.slug} subjects={subject ? [subject] : subjects}
               active={section === "study"} voiceEnabled={!demo} modelSelection={modelSelection}
-              onLibrary={() => navigate(subject ? subjectPath(subject.slug, "library") : "/library")} />}
+              onLibrary={() => navigate(subject ? subjectPath(subject.slug, "library") : "/")} />}
             {section === "library" && <LibraryDesk key={librarySubject} initialSubject={librarySubject} language={language} subjects={subject ? [subject] : subjects} onOpen={setSource} />}
             <div hidden={section !== "practice"}>
               <ExamDesk pathname={pathname} go={navigate} ref={examDesk} accountId={account.id} active={section === "practice"} language={language}
@@ -344,8 +344,8 @@ export function Workspace() {
             </div>
             {section === "progress" && subject && <ProgressDesk key={subject.id} language={language} subject={subject} go={navigate}
               review={async id=>{await examDesk.current?.resume(id);navigate("/practice")}} />}
-            {account.role === "admin" &&
-              <div hidden={section !== "admin"}>
+            {account.role === "admin" && section==="admin" &&
+              <div>
                 <AdminDesk key={account.id} language={language} subjects={subjects}
                   onSubject={(subject) => {
                     setSubjects((current) => [...current.filter(({ id }) => id !== subject.id), subject]);

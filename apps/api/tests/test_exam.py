@@ -206,6 +206,7 @@ def test_resume_prefers_owned_open_session_and_skips_expired_or_submitted(exam_c
     setup = {"paper_id": papers["mcq"], "total_seconds": 60}
     first = client.post("/sessions", json=setup).json()["id"]
     second = client.post("/sessions", json=setup).json()["id"]
+    assert client.get("/exam/resume?subject_id=999999").json() is None
     summary = client.get("/exam/resume").json()
     assert summary["id"] == second and summary["remaining_seconds"] == 60
     assert summary["year"] == 2025 and summary["mode"] == "mcq"
@@ -523,3 +524,43 @@ def test_evidence_feedback_is_saved_once_for_a_submitted_essay(exam_context) -> 
         assert client.post(f"{path}/grade").json() == document
     finally:
         del app.dependency_overrides[grading_service]
+@pytest.mark.integration
+def test_verified_model_set_to_result(exam_context, postgres_engine):
+    from app.models import TextbookChunk
+    from app.services.model_mcqs import Batch, Draft, Request, Verified, generate
+
+    client, _, _ = exam_context
+    with Session(postgres_engine) as db, db.begin():
+        subject = db.scalar(select(Subject.id).where(Subject.slug == "science"))
+        doc = Document(subject_id=subject, type="textbook", path="grade-ten",
+                       status="extracted", sha256="d"*64)
+        db.add(doc)
+        db.flush()
+        chunk = TextbookChunk(document_id=doc.id, book="Grade 10 Science", chapter="Water",
+                              section="Storage", pdf_page=2, position=1, language="en",
+                              source_sha256=doc.sha256, text="Water is stored in tanks. "*5)
+        db.add(chunk)
+        db.flush()
+        chunk_id = chunk.id
+    entries=client.get(f"/exam/chapters?subject_id={subject}").json()
+    assert entries[0]["grade"]==10 and entries[0]["id"]==chunk_id
+
+    class Fake:
+        def request(self, system, text, schema, **kwargs):
+            if schema==Batch:
+                return Batch(items=[Draft(passage=chunk_id, stem="Where is water stored?",
+                    options=["Tanks","Paper","Wire","Cloth"], answer=1,
+                    quote="Water is stored in tanks.", explanation="Tanks hold water.",
+                    difficulty="easy")])
+            return Verified(accepted_indices=[0])
+
+    ready=generate(postgres_engine,Request(subject_id=subject,chapter_id=chunk_id,
+        count=5,difficulty="mixed",model="gemini-3.5-flash-lite"),Fake())
+    assert len(ready.ids)==1
+    exam=client.post("/sessions",json={"mode":"mcq","source":"mixed","subject_id":subject,
+                                        "generated_ids":ready.ids}).json()
+    assert len(exam["questions"][0]["options"])==4
+    assert "explanation" not in exam["questions"][0]
+    row=client.post(f"/sessions/{exam['id']}/submit").json()["questions"][0]
+    assert row["accepted"]==[1] and row["reference"]["pdf_page"]==2
+    assert row["explanation"]=="Tanks hold water."

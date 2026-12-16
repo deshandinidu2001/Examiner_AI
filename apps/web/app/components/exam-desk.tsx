@@ -247,15 +247,16 @@ export function ExamDesk({
   }, []);
 
   useEffect(() => {
-    if (!active) return;
+    if (!active || topicPractice || !setupSubject) return;
     let current = true;
     examRequest<Paper[]>("/exam/papers")
       .then((items) => { if (current) setPapers(items); })
       .catch(() => { if (current) setError(true); });
     return () => { current = false; };
-  }, [active, accountId]);
+  }, [active, accountId, setupSubject, topicPractice]);
 
   useEffect(() => {
+    if (pathname!=="/practice" || exam) return;
     let active = true;
     const savedId = localStorage.getItem(storageKey);
     if (savedId) {
@@ -264,7 +265,7 @@ export function ExamDesk({
         .catch(() => { if (active) setError(true); });
     }
     return () => { active = false; };
-  }, [adopt, storageKey]);
+  }, [adopt, storageKey, pathname, exam]);
 
   useImperativeHandle(ref, () => ({
     async resume(id: number) {
@@ -391,13 +392,7 @@ export function ExamDesk({
     pending.current = {};
   }
 
-  const returnToPractice = setupSubject && exam?.status === "active" && !result && (
-    <section className="panel">
-      <button type="button" className="primary" onClick={openPractice}>
-        {language === "si" ? "වත්මන් පුහුණුවට ආපසු යන්න" : "Return to current practice"}
-      </button>
-    </section>
-  );
+  if (!active) return null;
   if (setupSubject && !topicPractice) {
     const [, , , , mode, year] = pathname.split("/");
     return <><PaperBrowser subject={setupSubject} language={language} papers={papers}
@@ -420,8 +415,7 @@ export function ExamDesk({
   if (exam?.booklet && exam.paper && !current) {
     const seconds = remaining(exam.deadline_at, now) ?? 0;
     return <>
-      {returnToPractice}
-      <div hidden={Boolean(returnToPractice)}>
+      <div>
         <AnswerBooklet key={exam.id} session={exam.id} documentId={exam.paper.document_id} info={exam.booklet}
           language={language} busy={busy} seconds={seconds} leave={reset} submit={submit}
           header={<><p className="exam-paper-title">{t.paper} · {exam.paper.year}</p>
@@ -431,7 +425,7 @@ export function ExamDesk({
       {error && <p role="alert" className="error">{t.saveError}</p>}
     </>;
   }
-  if (returnToPractice) return returnToPractice;
+
   if (!exam || !current) return <p className="error" role="alert">{t.loadError}</p>;
 
   const path = `/sessions/${exam.id}`;
@@ -535,7 +529,8 @@ export function ExamDesk({
         }}>{t.leave}</button>
         {(exam.paper || current.source_year) &&
           <strong>{t.paper} · {current.source_year ?? exam.paper?.year}</strong>}
-        {exam.mode==="full" && <strong>{current.type==="mcq"?"I":"II"}</strong>}
+        {exam.mode==="full" && <strong>{current.type==="mcq"?bookletCopy[language].partOne:bookletCopy[language].part}</strong>}
+        {current.source==="generated" && <strong>{language==="si"?"ආදර්ශ ප්‍රශ්න":"Model MCQs"}</strong>}
         <TimerBox title={t.totalLeft} seconds={total} />
         {per !== null && <TimerBox title={t.questionLeft} seconds={per} />}
         {!exam.booklet && <button className="primary" disabled={unavailable} onClick={()=>confirmSubmit.current?.showModal()}>{t.submit}</button>}

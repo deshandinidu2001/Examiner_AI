@@ -1,6 +1,6 @@
 "use client";
 
-import { Maximize, ChevronLeft, ChevronRight, ZoomIn, ZoomOut } from "lucide-react";
+import { Search, Maximize, ChevronLeft, ChevronRight, ZoomIn, ZoomOut } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { Document, Page, pdfjs } from "react-pdf";
@@ -39,6 +39,10 @@ export function PdfPane({ citation, language, anchor, question, originalRequest 
   question?: { number: number; regions?: PaperRegion[] | null };
   originalRequest?: number;
 }) {
+  const [finding,find]=useState(false);
+  const [searching,search]=useState(false);
+  const [missing,miss]=useState(false);
+  const searchSeq=useRef(0);
   const [zoom, magnify] = useState(1);
   const [file, setFile] = useState<ArrayBuffer>();
   const [failed, setFailed] = useState(false);
@@ -123,6 +127,26 @@ export function PdfPane({ citation, language, anchor, question, originalRequest 
     viewport.scrollTop = pageTop + pageHeight * highlightTop / 1000 - 16;
   }, [page, anchor, focus, pageHeight, highlightTop, originalRequest]);
 
+  async function locate(term:string){
+    if(!pdf||!term.trim())return;
+    search(true);miss(false);
+    const token=++searchSeq.current;
+    try{
+      for(let offset=1;offset<=pages;offset++){
+        const target=(page+offset-1)%pages+1;
+        const content=await (await pdf.getPage(target)).getTextContent();
+        if(token!==searchSeq.current)return;
+        const value=content.items.map(i=>"str" in i?i.str:"").join(" ").normalize("NFC");
+        if(value.toLowerCase().includes(term.trim().normalize("NFC").toLowerCase())){
+          move(target-page);
+          return;
+        }
+      }
+      miss(true);
+    }catch{if(token===searchSeq.current)miss(true)}
+    finally{if(token===searchSeq.current)search(false)}
+  }
+
   function move(by: number) {
     setSelection({ anchor, source: citation.pdf_page, page: page + by, full: true, originalRequest });
   }
@@ -153,6 +177,8 @@ export function PdfPane({ citation, language, anchor, question, originalRequest 
           setSelection({ anchor, source: citation.pdf_page, page: citation.pdf_page, full: focus, originalRequest })}>
           {focus ? t.fullPage : t.focus}
         </button>}
+        {!question && <button className="secondary" aria-label={language==="si"?"සොයන්න":"Search PDF"} aria-pressed={finding}
+          onClick={()=>{searchSeq.current++;find(!finding);search(false);miss(false)}}><Search size={16}/></button>}
         {!question && <button className="secondary" aria-label={language==="si"?"පූර්ණ තිරය":"Fullscreen"} onClick={()=>{
           if(document.fullscreenElement)void document.exitFullscreen();
           else void viewportRef.current?.requestFullscreen?.().catch(()=>undefined);
@@ -163,6 +189,11 @@ export function PdfPane({ citation, language, anchor, question, originalRequest 
           onClick={() => { magnify(1);setFitWidth(!fitWidth); }}>{t.fitWidth}</button>
       </div>
     </div>}
+    {finding && <form className="pdf-find" onSubmit={event=>{event.preventDefault();void locate(String(new FormData(event.currentTarget).get("query")))}}>
+      <input required type="search" name="query" placeholder={language==="si"?"පෙළ සොයන්න":"Search embedded text"} />
+      <button className="secondary" disabled={searching}>{searching?"…":language==="si"?"ඊළඟ":"Find next"}</button>
+      {missing&&<small>{language==="si"?"පෙළ හමු නොවීය":"No searchable match"}</small>}
+    </form>}
     <div ref={stage} className="document-stage" data-fit-width={fitWidth} data-question-focus={focus}>
       {failed && <p role="alert">{t.unavailable}</p>}
       {!failed && !file && <p role="status">{t.loading}</p>}

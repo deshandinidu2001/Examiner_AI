@@ -85,7 +85,7 @@ export function ProgressDesk({language,subject,go,review}:{language:Language;sub
   const title=(a:Entry)=>[a.year,modes[a.mode],a.ai?(si?"AI ඇස්තමේන්තුව":"AI estimate"):""].filter(Boolean).join(" · ");
   const history=(a:Entry)=><button className="timeline" key={a.id} onClick={()=>open(a.id)}>
     <strong>{title(a)}</strong><time>{new Date(a.date).toLocaleDateString(si?"si-LK":"en-GB",{timeZone:"Asia/Colombo"})}</time>
-    <span>{timerLabel(a.seconds)}</span><b>{a.pending?(si?"අසම්පූර්ණ":"Partial"):a.earned+" / "+a.possible} ↗</b></button>;
+    <span>{timerLabel(a.seconds)}</span><b>{a.pending?(si?"අසම්පූර්ණ":"Partial")+(a.possible?" · "+a.earned+" / "+a.possible:""):a.earned+" / "+a.possible} ↗</b></button>;
   const distribution=si?["නිවැරදි","වැරදි","මඟ හැරුණු"]:["Correct","Incorrect","Skipped"];
   return <section className="report-page">
     <p>{si?subject.name_si:subject.name_en}</p>
@@ -104,8 +104,9 @@ export function ProgressDesk({language,subject,go,review}:{language:Language;sub
     </div>
     {failed && <p role="alert">{si?"නැවත උත්සාහ කරන්න":"Could not open report. Reload to retry."}</p>}
     {busy && <progress/>}
+    {more && <p>{si?"පූරණය කළ වාර පමණි":"Totals cover loaded attempts only."}</p>}
     {more && <button className="secondary" disabled={busy} onClick={()=>{wait(true);load(more)}}>{si?"පෙර වාර":"Load earlier attempts"}</button>}
-    {!busy&&!failed&&(!records.length||tab===1&&!papers.length||tab===2&&!points.length||tab===3&&!observations.some(q=>!correct(q)))&&
+    {!busy&&!failed&&(!records.length||tab===1&&!records.some(a=>a.paper)||tab===2&&!points.length||tab===3&&!observations.some(q=>!correct(q)))&&
       <p>{si?"ගැළපෙන ප්‍රතිඵල නැත":"No matching results yet."}</p>}
     {tab===0 && !!records.length && <>
       <div className="score-band"><strong>{papers.length} {si?"ඇගයූ පත්‍ර":"graded papers"}</strong>
@@ -119,6 +120,7 @@ export function ProgressDesk({language,subject,go,review}:{language:Language;sub
       </div>
       {timed.sort((a,b)=>Number(b.time)-Number(a.time)).slice(0,3).map(q=><p key={q.session+"-"+q.id}>{si?"දිගුම කාලය":"Most time"} · #{q.session} Q{q.number} · {q.time}s</p>)}
     </>}
+    {tab===1&&records.filter(a=>a.paper&&a.pending).map(history)}
     {tab===1&&sets.map(g=><section key={g[0].id}>
       <h3>{title(g[0])} · {si?"සාමාන්‍ය":"Mean"} {+(g.reduce((s,a)=>s+a.earned,0)/g.length).toFixed(2)} · {si?"හොඳම":"Best"} {Math.max(...g.map(a=>a.earned))}/{g[0].possible}</h3>
       {g.map(history)}
@@ -127,8 +129,11 @@ export function ProgressDesk({language,subject,go,review}:{language:Language;sub
     </section>)}
     {tab===2&&points.sort((a,b)=>(a[0].grade??99)-(b[0].grade??99)).map(g=>{
       const q=g[0],score=g.filter(correct).length,rate=Math.round(score*100/g.length);
+      const attempted=g.filter(item=>!item.skipped).length;
       return <section className="report-card" key={q.chapter??q.topic}>
         <h3>{q.grade&&q.grade+" · "}{q.topic}</h3>
+        <p>{attempted} {si?"පිළිතුරු දුන්":"answered"} · {g.length} {si?"නිරීක්ෂණ":"observations"}
+          {g.length>=5 && rate<50 && <strong> · {si?"නැවත පුහුණු වන්න":"Needs practice"}</strong>}</p>
         <meter min="0" max="100" value={rate} aria-label={q.topic}/> {rate}% · {score}/{g.length} · {si?"අවසන්":"Latest"} {g.at(-1)?.awarded}/{g.at(-1)?.possible}
         {q.chapter&&<button className="secondary" onClick={()=>go("/subjects/"+subject.slug+"/mcqs/"+q.grade+"/"+q.chapter)}>{si?"පුහුණු වන්න":"Practise"}</button>}
       </section>})}

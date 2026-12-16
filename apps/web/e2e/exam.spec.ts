@@ -589,3 +589,16 @@ test("progress compares only compatible paper attempts",async({page})=>{
   await page.getByRole("button",{name:"Mistakes"}).click();
   await expect(page.getByText(/Q7 · Water/)).toBeVisible();
 });
+test("retired shortcuts return to subjects and Sinhala grade choices fit",async({page})=>{
+  await fixtureApi(page);
+  await page.setViewportSize({width:360,height:740});
+  await page.goto("/progress");
+  await expect(page).toHaveURL("/");
+  await page.getByRole("button",{name:"Science",exact:true}).click();
+  await page.getByRole("button",{name:"සිංහල",exact:true}).click();
+  await expect(page.locator(".choice")).toHaveCount(5);
+  await preview(page,15);
+  await page.locator(".choice").nth(2).click();
+  await expect(page.getByText("11 ශ්‍රේණිය")).toBeVisible();
+  expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+});

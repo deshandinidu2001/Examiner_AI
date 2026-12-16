@@ -53,6 +53,11 @@ test("the library fits portrait and landscape PDF pages in the available viewpor
   await dialog.getByLabel("Go to page").fill("1");
   await dialog.getByLabel("Go to page").press("Enter");
   await expect(dialog.getByRole("status")).toHaveText("Page 1 / 2");
+  await dialog.getByRole("button",{name:"Search PDF"}).click();
+  await dialog.getByPlaceholder("Search embedded text").fill("transparent");
+  await dialog.getByRole("button",{name:"Find next"}).click();
+  await expect(dialog.getByRole("status")).toHaveText("Page 2 / 2");
+  await dialog.getByRole("button",{name:"Search PDF"}).click();
   await page.setViewportSize({ width: 360, height: 700 });
   await expect.poll(() => canvasFits(stage)).toBe(true);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);

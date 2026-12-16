@@ -894,3 +894,24 @@ button:disabled { opacity: .65; cursor: default; }
 .page-navigation input{width:58px;border:1px solid var(--border);border-radius:9px;padding:5px}
 .document-viewport:fullscreen{background:white}
 .results-page .result-header h2{font-size:clamp(1.4rem,3vw,2rem);font-weight:650}
+@media(prefers-reduced-motion:reduce){
+  *,*::after,*::before{animation-duration:.01ms!important;transition-duration:.01ms!important;scroll-behavior:auto!important}
+}
+@media(max-width:560px){
+  .report-tools :is(label,input,select){max-width:100%}
+  .report-page .score-band{gap:8px}
+  .page-navigation{flex-wrap:wrap;max-width:100%}
+  .report-page .segments button,.admin-desk .segments button,.library .segments button{min-height:44px}
+  .booklet-main .quiz-actions{z-index:1}
+}
+.pdf-find{display:flex;align-items:center;flex-wrap:wrap;gap:8px;padding:8px;background:white}
+.pdf-find input{min-width:0;flex:1;border:1px solid var(--border);border-radius:10px;padding:8px}
+@media(min-width:901px){
+  .quiz-paper:has([data-question-focus=true]) .document-stage[data-question-focus=true] .react-pdf__Document{align-content:center}
+  .quiz-paper:has([data-question-focus=true]) .document-stage{background:var(--accent-wash)}
+}
+@media(max-width:560px){
+  .quiz-paper:has([data-question-focus=true]){height:clamp(195px,32dvh,330px)}
+  .quiz-with-paper .quiz-main .quiz-heading{margin-top:0}
+  .exam-strip strong{overflow-wrap:anywhere}
+}

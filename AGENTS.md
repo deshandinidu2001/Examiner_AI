@@ -34,6 +34,8 @@ Step 0 used file names, sizes, and extensions. Classification below follows name
 
 ## Architecture
 
+- Student routes require subject context, resume filters by subject, and PDF text search scans pages on demand. Synthetic fixtures exercise both languages and generated MCQ submission.
+
 - The illustrated library uses session-authorized schemes, language and year filters, fullscreen and page jump. Admin separates grade-aware uploads and processing.
 
 - Subject reports page through saved attempts, isolate provisional and AI scores and compare matching questions and denominators.
@@ -81,7 +83,7 @@ Step 0 used file names, sizes, and extensions. Classification below follows name
 - The Practice tab displays paper setup, a question palette, server-backed countdowns, the Sinhala essay editor, and results. Session IDs restore the exam after refresh. The editor autosaves every 12 seconds and before navigation or submission.
 - Essay grading uses structured judgments from local Ollama. It verifies literal answer evidence and saves rubric marks once per submitted response. Missed points can receive a textbook locator. The editor can populate an editable draft from a PNG or JPEG using Tesseract.
 - Practice can filter eligible questions by year, textbook topic, lecture phrase, or question origin. The generator verifies its model answer and rubric excerpts against an indexed textbook passage before saving a question with its source page.
-- Study requests use injection checks, a school-scope classifier, and a groundedness check before streaming. Redis keeps account-scoped recent turns and a rolling summary for query rewriting. PostgreSQL accumulates topic scores from graded attempts for the progress dashboard.
+- Study requests use injection checks, a school-scope classifier, and a groundedness check before streaming. Redis keeps account-scoped recent turns and a rolling summary for query rewriting. PostgreSQL accumulates topic scores from graded attempts for the subject progress report.
 - LangGraph routes tutor requests to five scoped tools. The graph limits tool calls, reuses existing services, and streams tool events with findings and citations. [Tutor graph](docs/tutor-graph.md)
 - CI compares synthetic retrieval, grading, and guardrail metrics by language. A manual workflow runs Ragas on the original fixtures with provider credentials.
 - Study, tutor, generation, and grading requests use a shared Redis model gateway. OpenTelemetry spans and JSON latency samples cover retrieval and model stages. Ollama token counts and configured estimated cost are stored in PostgreSQL. [Observability](docs/observability.md)
@@ -114,6 +116,9 @@ Step 0 used file names, sizes, and extensions. Classification below follows name
 
 ## Commands
 
+Run the redesign checks with `npm.cmd --prefix apps/web run test:e2e` and `.\.venv\Scripts\python.exe -m pytest --run-postgres`. Set `EXAMINER_E2E_URL` to the production server and `EXAMINER_PREVIEW=1` to capture synthetic desktop and mobile previews under ignored `data/`.
+
+
 Run from the repository root in PowerShell. The [Docker demo](README.md#run-the-demo) starts both apps and seeds the sample corpus. For private local development, start the API and web app in separate terminals.
 
 | Task | PowerShell |
@@ -138,7 +143,7 @@ Run from the repository root in PowerShell. The [Docker demo](README.md#run-the-
 | Run browser smoke tests | `npm.cmd --prefix apps/web run test:e2e` after installing Playwright Chromium |
 | Check Part II submission and review | `.\.venv\Scripts\python.exe -m pytest --run-postgres -k booklet` and `npm.cmd --prefix apps/web run test:e2e -- -g "Part II"` |
 | Grade a submitted essay | `POST /sessions/{id}/grade` or use the Practice results screen. See [essay grading](docs/local-development.md#grade-essay-answers). |
-| Generate a textbook question | `POST /practice/generate` with a subject, or select Essay and a practice source. See [practice modes](docs/local-development.md#choose-and-generate-practice-questions). |
+| Generate a textbook question | `POST /practice/generate` with a subject, or use MCQ Practice → grade → topic → Model MCQs for a verified set. See [practice modes](docs/local-development.md#choose-and-generate-practice-questions). |
 | View study history and progress | `GET /study/history/{conversation_id}` and `GET /progress` with an access token. |
 | Use the tutor | Select Tutor mode in Study or call `POST /agent/chat`. |
 | Run evaluation | `.\.venv\Scripts\python.exe -X utf8 -m evals.runner --check` |
@@ -172,7 +177,7 @@ Run from the repository root in PowerShell. The [Docker demo](README.md#run-the-
 | D | Server deadlines, total/per-question timer modes, lock/warn expiry, navigation and flags, setup validation, autosave, resume and auto-submit | done | 2, 10, 11 |
 | E | MCQ key and evidence-checked rubric grading, feedback and topic accuracy, textbook locators, handwritten OCR | partial | 2, 10, 12 |
 | F | LangGraph tutor with textbook search, question retrieval/generation, grading and progress tools | done | 15 |
-| G | Redis rolling memory, Postgres weak-topic profile, attempt history and progress dashboard | done | 2, 10, 12, 14 |
+| G | Redis rolling memory, Postgres weak-topic profile, attempt history and subject progress report | done | 2, 10, 12, 14 |
 | H | Streaming voice tutor with mic, VAD, STT/LLM/TTS, barge-in and latency metrics | partial | 18 |
 | I | Prompt-injection defense, PII redaction, out-of-scope refusal and groundedness check | done | 12, 14 |
 | J | Scaffold, hygiene and CI checks, language-split evaluation and regression gate, tracing, gateway/costs, fine-tuning scripts, demo deployment workflow and load tests | done | 1, 2, 16, 17, 19, 20 |
@@ -236,7 +241,7 @@ This sequence supersedes the pending navigation plan. Commits 42 and 43 provide 
 | 12 | Exam results and answer review | done | 55 |
 | 13 | Subject analytics and paper comparisons | done | 56 |
 | 14 | Document library and administration | done | 57 |
-| 15 | Responsive polish and end-to-end verification | planned | 58 |
+| 15 | Responsive polish and end-to-end verification | done | 58 |
 
 ## Decisions
 
@@ -298,6 +303,8 @@ This sequence supersedes the pending navigation plan. Commits 42 and 43 provide 
 
 | 2026-12-16 | redesign document library and administration | The illustrated library uses session-authorized schemes, language and year filters, fullscreen and page jump. Admin separates grade-aware uploads and processing. |
 
+| 2026-12-16 | complete responsive polish and verify all student journeys | Student routes require subject context, resume filters by subject, and PDF text search scans pages on demand. Synthetic fixtures exercise both languages and generated MCQ submission. |
+
 ## Known issues and limits
 
 - The API health route exposes process liveness. Use Alembic and the database integration suite to check schema readiness.
@@ -332,7 +339,7 @@ This sequence supersedes the pending navigation plan. Commits 42 and 43 provide 
 | 11 | feat(web): paper setup, MCQ quiz, essay writing, results UI | 2026-11-29 | Added responsive timed practice, a question palette, periodic essay saves, resume, results, and two Playwright smoke cases. |
 | 12 | feat(grading): essay grader, textbook locator, handwritten answers | 2026-11-29 | Added evidence-checked rubric grading, saved feedback, cited missed points, and editable handwriting transcription. |
 | 13 | feat(practice): topic and past-paper modes, model question generator | 2026-11-29 | Added practice filters, mixed paper selection, source-verified question generation, and migration 0008. |
-| 14 | feat(safety): guardrails, multi-turn memory, progress | 2026-11-29 | Added bilingual safety fixtures, authenticated conversation rewriting, and a cumulative topic progress dashboard. |
+| 14 | feat(safety): guardrails, multi-turn memory, progress | 2026-11-29 | Added bilingual safety fixtures, authenticated conversation rewriting, and a cumulative topic subject progress report. |
 | 15 | feat(agent): LangGraph tutor agent | 2026-11-29 | Added streaming tutor routing, scoped tools, weak-topic practice, and scripted graph tests. |
 | 16 | feat(evals): eval harness and CI regression gate | 2026-11-29 | Added language-split synthetic scores, an offline baseline gate, and manual Ragas and human grading comparisons. |
 | 17 | feat(observability): tracing, cost logs, LLM gateway | 2026-11-29 | Added spans, stage latency reports, model usage persistence, and Redis throttling and scope caching. |
@@ -376,3 +383,4 @@ This sequence supersedes the pending navigation plan. Commits 42 and 43 provide 
 | 55 | feat(results): redesign exam results and intelligent answer review | 2026-12-16 | Submitted results provide answer positions, elapsed time, score filters, separate booklet estimates and independent retries. |
 | 56 | feat(progress): implement subject analytics and paper comparisons | 2026-12-16 | Subject reports page through saved attempts, isolate provisional and AI scores and compare matching questions and denominators. |
 | 57 | feat(library): redesign document library and administration | 2026-12-16 | The illustrated library uses session-authorized schemes, language and year filters, fullscreen and page jump. Admin separates grade-aware uploads and processing. |
+| 58 | test(app): complete responsive polish and verify all student journeys | 2026-12-16 | Student routes require subject context, resume filters by subject, and PDF text search scans pages on demand. Synthetic fixtures exercise both languages and generated MCQ submission. |

@@ -125,6 +125,18 @@ export function AnswerBooklet({ session, documentId, language, info, header, bus
     return () => window.clearInterval(timer);
   }, []);
 
+  useEffect(()=>{
+    if(storedRev===rev && !pages.length)return;
+    function warn(event:BeforeUnloadEvent){event.preventDefault();event.returnValue=true}
+    function saveNow(){if(document.hidden)void flush()}
+    window.addEventListener("beforeunload",warn);
+    document.addEventListener("visibilitychange",saveNow);
+    return ()=>{
+      window.removeEventListener("beforeunload",warn);
+      document.removeEventListener("visibilitychange",saveNow);
+    };
+  },[storedRev,rev,pages.length]);
+
   const editable = !busy && !leaving && seconds > 0;
   useEffect(() => {
     editor?.setEditable(editable, false);
