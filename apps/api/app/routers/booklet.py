@@ -9,6 +9,8 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.exam.engine import RunningExam, lock_exam
+from app.exam.science_2025 import PAPER_SHA
+from app.exam.science_essay import EssayQuestion, essay_questions
 from app.grading.booklet import review_script
 from app.llm.gateway import gemini_gateway, llm_actor
 from app.llm.gemini import GeminiModel
@@ -57,6 +59,16 @@ def read_script(session_id: int, engine: Store, actor: Actor) -> Script | None:
         exam = lock_exam(db, session_id, actor.id)
         metadata(exam)
         return Script.model_validate(exam.record.script) if exam.record.script else None
+
+
+@router.get("/questions")
+def transcribed_questions(session_id: int, engine: Store, actor: Actor) -> list[EssayQuestion]:
+    with Session(engine) as db:
+        exam = lock_exam(db, session_id, actor.id)
+        info = metadata(exam)
+        if info.get("paper_sha") != PAPER_SHA or not exam.in_booklet:
+            return []
+    return essay_questions()
 
 
 @router.put("")

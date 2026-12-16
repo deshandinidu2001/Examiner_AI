@@ -55,6 +55,7 @@ export type Booklet = {
     questions: { number: number; scheme_page: number; awarded: number; possible: number; feedback: string }[];
   } | null;
 };
+export type EssayQuestion = { number: number; labels: string[]; html: string };
 export type ExamView = {
   booklet?: Booklet | null;
   paper?: { document_id: number; year: number; expected_questions: number | null } | null;

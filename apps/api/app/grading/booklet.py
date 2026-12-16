@@ -5,8 +5,24 @@ from pathlib import Path
 import pymupdf
 from fastapi import HTTPException
 
+from app.exam.science_2025 import PAPER_SHA
 from app.llm.gateway import Gateway
 from app.schemas.booklet import Script, ScriptReview
+
+NUMBERED_SPACE = re.compile(r"(?m)^\d{1,2}\. (?:\([A-Za-z]+\)[ \t]*)+")
+
+
+def omit_blank_spaces(answer: str) -> str:
+    """Keep the numbered labels that have student work beneath or beside them."""
+    labels = list(NUMBERED_SPACE.finditer(answer))
+    if not labels:
+        return answer
+    kept = [answer[:labels[0].start()]]
+    for i, label in enumerate(labels):
+        end = labels[i + 1].start() if i + 1 < len(labels) else len(answer)
+        if answer[label.end():end].strip():
+            kept.append(answer[label.start():end])
+    return "".join(kept).strip()
 
 
 def page_images(path: Path, numbers: list[int]) -> tuple[list[bytes], list[int]]:
@@ -33,6 +49,8 @@ def review_script(
 ) -> ScriptReview:
     uploads = []
     answer = script.render(uploads).strip()
+    if metadata.get("paper_sha") == PAPER_SHA:
+        answer = omit_blank_spaces(answer)
     if not answer:
         raise HTTPException(422, "There is no answer to review.")
     pages = sorted(

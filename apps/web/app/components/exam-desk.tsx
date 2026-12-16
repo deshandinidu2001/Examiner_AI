@@ -417,7 +417,8 @@ export function ExamDesk({
     return <>
       <div>
         <AnswerBooklet key={exam.id} session={exam.id} documentId={exam.paper.document_id} info={exam.booklet}
-          language={language} busy={busy} seconds={seconds} leave={reset} submit={submit}
+          language={language} year={exam.paper.year} busy={busy} seconds={seconds}
+          leave={reset} submit={submit} onSource={onSource}
           header={<><p className="exam-paper-title">{t.paper} · {exam.paper.year}</p>
             <TimerBox title={t.totalLeft} seconds={seconds} /></>}
           back={exam.questions.length ? () => move(exam.questions.length) : undefined} />

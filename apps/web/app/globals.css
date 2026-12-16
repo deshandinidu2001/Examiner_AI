@@ -941,3 +941,7 @@ button:disabled { opacity: .65; cursor: default; }
   .word-question .question-with-figure > tbody > tr > td { display: block; }
   .word-question .question-with-figure > tbody > tr > td { padding-inline: 0; }
 }
+.booklet-layout .word-question { min-height: 0; }
+@media (max-width: 900px) {
+  .booklet-layout .quiz-paper.word-question { max-height: 58dvh; }
+}

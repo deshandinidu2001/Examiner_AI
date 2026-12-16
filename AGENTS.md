@@ -34,6 +34,8 @@ Step 0 used file names, sizes, and extensions. Classification below follows name
 
 ## Architecture
 
+- Science 2025 Part II opens an authenticated Word question pane with figures and tables beside the numbered answer booklet. The original-paper viewer opens on the selected question's page. Unfilled template labels are skipped in essay review and existing free-form drafts stay editable.
+
 - The 2025 Science Part I question pane reads the local Word transcription and validates 40 questions with four ordered choices each. Six figures are cropped from the checksum-verified original PDF, including question 29's energy diagram. Students can open the original question while answering. The Word file stays under the ignored `Science/2025/` directory. Grading uses the existing option IDs and marking key.
 
 - Student routes require subject context, resume filters by subject, and PDF text search scans pages on demand. Synthetic fixtures exercise both languages and generated MCQ submission.
@@ -388,3 +390,4 @@ This sequence supersedes the pending navigation plan. Commits 42 and 43 provide 
 | 58 | test(app): complete responsive polish and verify all student journeys | 2026-12-16 | Student routes require subject context, resume filters by subject, and PDF text search scans pages on demand. Synthetic fixtures exercise both languages and generated MCQ submission. |
 | 59 | feat(exam): display the 2025 Science Word transcription | 2026-12-16 | Render the current Science Part I question in the question pane with its original choices and figures. |
 | 60 | fix(exam): verify Science figures and reopen original questions | 2026-12-16 | Replace inaccurate figure extracts with checked PDF crops and let students inspect the original question during practice. |
+| 61 | feat(exam): add numbered Science Part II answer spaces | 2026-12-16 | Show the Word essay questions and their nested answer labels alongside the saved booklet. |

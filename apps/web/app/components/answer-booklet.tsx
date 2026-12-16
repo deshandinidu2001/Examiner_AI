@@ -11,7 +11,7 @@ import { TableKit } from "@tiptap/extension-table";
 import { Image } from "@tiptap/extension-image";
 import { UndoRedo } from "@tiptap/extensions";
 import { api, type Language } from "../lib/api";
-import { examRequest, type Booklet, type ExamResult, type TextbookReference } from "../lib/exam";
+import { examRequest, type Booklet, type EssayQuestion, type ExamResult, type TextbookReference } from "../lib/exam";
 import { handwrittenPages } from "../lib/booklet-media";
 import { bookletCopy } from "./booklet-copy";
 import { examCopy } from "./exam-copy";
@@ -25,7 +25,16 @@ const extensions = [Document, Paragraph, Text, Bold, HardBreak, TableKit, UndoRe
 const roman = "i ii iii iv v vi vii viii ix x xi xii xiii xiv xv xvi xvii xviii xix xx".split(" ");
 const sinhala = "අ ආ ඇ ඈ ඉ ඊ උ ඌ එ ඒ ඔ ඕ ක ඛ ග ඝ ච ජ ට ඩ ත ද න ප බ ම ය ර ල ව ස හ".split(" ");
 
-function useScript(path: string, label: string, readOnly = false) {
+function answerSpaces(questions: EssayQuestion[]): JSONContent[] {
+  return questions.flatMap(({ number, labels }) => labels.flatMap(text => [
+    { type: "paragraph", content: [{ type: "text", marks: [{ type: "bold" }], text }] },
+    ...Array.from({ length: number <= 4 ? 1 : 2 }, () => ({ type: "paragraph" })),
+  ]));
+}
+
+const answerLabel = /^(\d{1,2})\. (?:\([A-Za-z]+\) ?)+/;
+
+function useScript(path: string, label: string, readOnly = false, wordPaper = false) {
   const mount = useRef<HTMLDivElement>(null);
   const [editor, setEditor] = useState<Editor>();
   const [failed, setFailed] = useState(false);
@@ -33,14 +42,22 @@ function useScript(path: string, label: string, readOnly = false) {
   const [rev, setRev] = useState(0);
   const [table, setTable] = useState(false);
   const [bold, setBold] = useState(false);
+  const [questions, setQuestions] = useState<EssayQuestion[]>([]);
   useEffect(() => {
     let disposed = false;
     let instance: Editor | undefined;
-    examRequest<JSONContent | null>(path).then((content) => {
+    Promise.all([
+      examRequest<JSONContent | null>(path),
+      wordPaper ? examRequest<EssayQuestion[]>(path + "/questions").catch(() => []) : [],
+    ]).then(([content, source]) => {
       if (!mount.current || disposed) return;
+      setQuestions(source);
+      const spaces = answerSpaces(source);
+      const hasDraft = content?.content?.some(node => node.type !== "paragraph" || node.content?.length);
+      const initial = spaces.length && !hasDraft ? { type: "doc", content: spaces } : content;
       instance = new Editor({
         element: mount.current, editable: !readOnly, extensions,
-        content: content ?? { type: "doc", content: [{ type: "paragraph" }] },
+        content: initial ?? { type: "doc", content: [{ type: "paragraph" }] },
         editorProps: {
           attributes: { role: "textbox", "aria-multiline": "true" },
           handleDrop: () => true,
@@ -59,23 +76,30 @@ function useScript(path: string, label: string, readOnly = false) {
       setEditor(instance);
     }).catch(() => { if (!disposed) setFailed(true); });
     return () => { disposed = true; instance?.destroy(); };
-  }, [path, readOnly, reload]);
+  }, [path, readOnly, reload, wordPaper]);
   useEffect(() => { editor?.view.dom.setAttribute("aria-label", label); }, [editor, label]);
-  return { mount, editor, rev, table, bold, failed, retry: () => { setFailed(false); retry(reload + 1); } };
+  return { mount, editor, rev, table, bold, questions, failed,
+    retry: () => { setFailed(false); retry(reload + 1); } };
 }
 
-export function AnswerBooklet({ session, documentId, language, info, header, busy, seconds, back, leave, submit }: {
-  session: number; documentId: number; language: Language; info: Booklet; header: ReactNode;
+export function AnswerBooklet({
+  session, documentId, language, info, year, header, busy, seconds, back, leave, submit, onSource,
+}: {
+  session: number; documentId: number; language: Language; info: Booklet; year: number; header: ReactNode;
   busy: boolean; seconds: number; back?: () => void; leave: () => void; submit: () => void;
+  onSource: (source: TextbookReference) => void;
 }) {
   const path = `/sessions/${session}/booklet`;
   const t = bookletCopy[language];
   const copy = examCopy[language];
-  const { mount, editor, rev, table, bold, failed, retry } = useScript(path, copy.answer);
+  const wordPaper = info.subject === "science" && year === 2025;
+  const { mount, editor, rev, table, bold, failed, retry, questions } =
+    useScript(path, copy.answer, false, wordPaper);
   const [question, setQuestion] = useState(1);
   const [part, setPart] = useState(0);
   const [letter, setLetter] = useState(0);
   const [anchor, setAnchor] = useState(0);
+  const questionPane = useRef<HTMLDivElement>(null);
   const [drawing, setDrawing] = useState<number>();
   const si=language==="si";
   const [pages,setPages]=useState<JSONContent[]>([]);
@@ -88,6 +112,33 @@ export function AnswerBooklet({ session, documentId, language, info, header, bus
   const [storedRev, setStoredRev] = useState(0);
   const queue = useRef(Promise.resolve(true));
   const locked = busy || leaving || reading || !editor || !seconds;
+  const selected = questions.find(item => item.number === question);
+  const sourcePage = info.pages[question] ?? info.start_page;
+  const hasSpaces = Boolean(questions.length && editor?.state.doc.children.some(node =>
+    node.type.name === "paragraph" && answerLabel.test(node.firstChild?.text ?? "")));
+  const words = editor?.getText().split("\n").map(line => hasSpaces ? line.replace(answerLabel, "") : line)
+    .join(" ").trim().split(/\s+/).filter(Boolean).length ?? 0;
+
+  function selectQuestion(number: number) {
+    setQuestion(number);
+    setAnchor(anchor + 1);
+    if (questionPane.current) questionPane.current.scrollTop = 0;
+    if (!editor || !hasSpaces) return;
+    let position = -1;
+    editor.state.doc.forEach((node, offset) => {
+      if (position < 0 && node.type.name === "paragraph" &&
+          Number(answerLabel.exec(node.textContent)?.[1]) === number) {
+        position = offset;
+      }
+    });
+    if (position >= 0) {
+      const element = editor.view.nodeDOM(position);
+      if (element instanceof HTMLElement && mount.current) {
+        mount.current.scrollBy({ top: element.getBoundingClientRect().top -
+          mount.current.getBoundingClientRect().top - 12 });
+      }
+    }
+  }
 
   const save = useCallback(() => {
     if (!editor) return Promise.resolve(false);
@@ -190,21 +241,39 @@ export function AnswerBooklet({ session, documentId, language, info, header, bus
   }
 
   return <div className="quiz-layout quiz-with-paper booklet-layout">
-    <section className="quiz-paper" aria-label={copy.originalPaper}>
-      <PdfPane citation={{ document_id: documentId, pdf_page: info.pages[question] ?? info.start_page, book: copy.paper }}
+    {selected ? <div ref={questionPane} className="quiz-paper word-question"
+      role="region" aria-label={copy.questionPrompt} lang="si">
+      {/* The server emits allowlisted Word markup and local PNG figures. */}
+      <div dangerouslySetInnerHTML={{ __html: selected.html }} />
+    </div> : <section className="quiz-paper" aria-label={copy.originalPaper}>
+      <PdfPane citation={{ document_id: documentId, pdf_page: sourcePage, book: copy.paper }}
         language={language} anchor={anchor} />
-    </section>
+    </section>}
     <section className="panel quiz-main booklet-main">
       <div className="exam-session">{header}
         <button className="secondary" type="button" disabled={busy || reading || leaving || !!pages.length}
           onClick={() => editor ? void finish(leave) : leave()}>{copy.leave}</button>
       </div>
       <h2>{t.part} · {t.title}</h2>
-      <p className="muted">{t.instructions} {language === "si" ? "සිංග්ලිෂ් භාවිත කළ හැක." : "Singlish answers are welcome."}</p>
+      <p className="muted">{questions.length
+        ? si ? "1–4 ප්‍රශ්න සියල්ලටත්, 5–9 අතරින් ප්‍රශ්න තුනකටත් පිළිතුරු සපයන්න."
+          : "Answer questions 1–4 and any three of questions 5–9."
+        : t.instructions} {si ? "සිංග්ලිෂ් භාවිත කළ හැක." : "Singlish answers are welcome."}</p>
+      {selected && <p className="quiz-paper-help">{copy.paperHelp}{" "}
+        <button type="button" onClick={() => onSource({
+          document_id: documentId, pdf_page: sourcePage,
+          book: `${copy.originalPaper} · ${copy.goto} ${question}`, kind: "paper",
+        })}>{copy.readOriginal}</button>
+      </p>}
       <div className="booklet-questions" aria-label={copy.questionList}>
-        {Array.from({ length: info.count }, (_, i) => i + 1).map((n) =>
+        {(questions.length ? questions.map(item => item.number)
+          : Array.from({ length: info.count }, (_, i) => i + 1)).map((n) =>
           <button key={n} type="button" aria-label={t.question + " " + n} aria-pressed={question === n}
-            onClick={() => { setQuestion(n); setAnchor(anchor + 1); }}>{n}</button>)}
+            onClick={() => selectQuestion(n)}>{n}</button>)}
+        {!!questions.length && !hasSpaces && <button type="button" disabled={locked}
+          onClick={() => insert(answerSpaces(questions))}>
+          {si ? "අංකිත පිළිතුරු ඉඩ එක් කරන්න" : "Add numbered answer spaces"}
+        </button>}
         <button type="button" disabled={locked} onMouseDown={(e) => e.preventDefault()} onClick={() => {
           setPart(0); setLetter(0);
           insert([{ type: "paragraph", content: [
@@ -255,19 +324,26 @@ export function AnswerBooklet({ session, documentId, language, info, header, bus
             onClick={()=>{const next=[...pages];next.splice(i-1,0,...next.splice(i,1));setPages(next)}}>←</button>
           <button aria-label={(si?"ඉවත් කරන්න ":"Remove page ")+(i+1)} onClick={()=>setPages(pages.filter((_,j)=>i!==j))}>×</button></figcaption>
         </figure>)}</div>
-        <button disabled={locked} className="primary" onClick={()=>{insert(pages);setPages([])}}>{si?"පිටු ඇතුළත් කරන්න":"Insert pages"}</button>
+        <button disabled={locked} className="primary" onClick={()=>{
+          if (hasSpaces) editor?.chain().insertContentAt(0, pages).run();
+          else insert(pages);
+          setPages([]);
+        }}>{si?"පිටු ඇතුළත් කරන්න":"Insert pages"}</button>
       </section>}
       {fileError && <p className="error" role="alert">{t.error}</p>}
       {status === "failed" || status === "limit" ? <p className="error" role="alert">{status === "limit" ? t.limit : copy.saveError}</p> : null}
       <div className="quiz-actions">
         {back && <button type="button" className="secondary" disabled={locked || !!pages.length} onClick={() => void finish(back)}>{t.back}</button>}
-        <small>{editor?.getText().trim().split(/\s+/).filter(Boolean).length ?? 0} {si?"වචන":"words"}</small>
+        <small>{words} {si?"වචන":"words"}</small>
         <span role="status" className="muted">{status === "saving" ? copy.saving : status === "saved" && storedRev === rev ? copy.saved : ""}</span>
         <button className="secondary" type="button" disabled={locked} onClick={() => void save()}>{t.save}</button>
         <button type="button" className="primary" disabled={locked || !!pages.length} onClick={() => void finish(submit)}>{copy.submit}</button>
       </div>
       {drawing !== undefined && <DrawingPad documentId={documentId} page={drawing} t={t}
-        insert={(node) => insert([node])} close={() => setDrawing(undefined)} />}
+        insert={(node) => {
+          if (hasSpaces) editor?.chain().focus().insertContent(node).run();
+          else insert([node]);
+        }} close={() => setDrawing(undefined)} />}
     </section>
   </div>;
 }

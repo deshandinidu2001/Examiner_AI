@@ -68,8 +68,9 @@ def part_one(body: ET.Element) -> dict[int, list[ET.Element]]:
 class QuestionRenderer:
     """Emit only known HTML tags, escaped text, and embedded PNG images."""
 
-    def __init__(self, source: ZipFile) -> None:
+    def __init__(self, source: ZipFile, replacements: dict[str, str] | None = None) -> None:
         self.source = source
+        self.replacements = replacements or {}
         self.images = {
             rel.attrib["Id"]: "word/" + rel.attrib["Target"]
             for rel in ET.fromstring(source.read("word/_rels/document.xml.rels"))
@@ -91,7 +92,10 @@ class QuestionRenderer:
             image = node.find(".//{*}blip")
             if image is None or image.get(EMBED) not in self.images:
                 raise ValueError("A question diagram is missing its embedded PNG.")
-            png = self.source.read(self.images[image.attrib[EMBED]])
+            path = self.images[image.attrib[EMBED]]
+            if path in self.replacements:
+                return self.replacements[path]
+            png = self.source.read(path)
             if not png.startswith(b"\x89PNG\r\n\x1a\n"):
                 raise ValueError("Invalid question diagram.")
             extent = node.find(".//{*}extent")
@@ -126,13 +130,15 @@ class QuestionRenderer:
         return f"<{tag}{attrs}>{content}</{tag}>"
 
 
-def source_figures(path: Path) -> dict[int, str]:
+def source_figures(
+    path: Path, regions: dict[int, tuple[int, tuple[int, int, int, int]]] | None = None,
+) -> dict[int, str]:
     data = path.read_bytes()
     if sha256(data).hexdigest() != PAPER_SHA:
         return {}
     figures = {}
     with pymupdf.open(stream=data, filetype="pdf") as pdf:
-        for number, (page_number, bounds) in FIGURES.items():
+        for number, (page_number, bounds) in (FIGURES if regions is None else regions).items():
             page = pdf[page_number - 1]
             left, top, right, bottom = (point / 1000 for point in bounds)
             clip = pymupdf.Rect(

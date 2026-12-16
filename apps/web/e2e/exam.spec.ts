@@ -330,6 +330,51 @@ test("an essay opens its original paper beside the editor", async ({ page }) => 
   expect(box.x + box.width).toBeLessThan(field.x);
 });
 
+test("Science Part II loads numbered answer spaces and opens the original page", async ({ page }) => {
+  await fixtureApi(page, true);
+  const now = new Date();
+  const session = {
+    id: 35, mode: "essay", status: "active", current_position: 1, questions: [],
+    booklet: { subject: "science", count: 2, start_page: 1, scheme_start: 1, pages: { 2: 2 }, maps: [] },
+    paper: { document_id: 11, year: 2025 }, started_at: now.toISOString(),
+    server_now: now.toISOString(), deadline_at: new Date(+now + 600000).toISOString(),
+  };
+  const questions = [
+    { number: 1, labels: ["1. (A) (i)", "1. (A) (ii) (a)"], html: "<p>1. මුල් ප්‍රශ්නය</p>" },
+    { number: 2, labels: ["2. (B) (i)"], html: "<p>2. දෙවන ප්‍රශ්නය</p><table><tbody><tr><td>Cell</td></tr></tbody></table>" },
+  ];
+  let script: unknown = { type: "doc", content: [{ type: "paragraph" }] };
+  await page.route("**/api/exam/papers", route => route.fulfill({ json: [{
+    id: 30, document_id: 11, subject_id: 2, type: "essay", year: 2025, booklet: true,
+    duration_minutes: 180, available_questions: 2,
+  }] }));
+  await page.route("**/api/sessions**", route => {
+    const request = route.request();
+    const path = new URL(request.url()).pathname;
+    if (path.endsWith("/questions")) return route.fulfill({ json: questions });
+    if (path.endsWith("/booklet")) {
+      if (request.method() === "PUT") script = request.postDataJSON();
+      return route.fulfill({ body: JSON.stringify(script), contentType: "application/json" });
+    }
+    return route.fulfill({ json: session });
+  });
+  await openPaper(page);
+  await startPaper(page, "Essay");
+  const writing = page.locator(".tiptap");
+  await expect(writing.locator("strong")).toHaveText(questions.flatMap(item => item.labels));
+  await expect(writing.locator("p").nth(1)).toBeEmpty();
+  await writing.locator("p").nth(1).click();
+  await page.keyboard.insertText("A");
+  await expect(page.getByText("Saved", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Question 2", exact: true }).click();
+  await expect(page.locator(".word-question")).toContainText("2. දෙවන ප්‍රශ්නය");
+  await page.getByRole("button", { name: "read the original paper question" }).click();
+  await expect(page.getByRole("dialog").getByRole("status")).toHaveText("Page 2 / 2");
+  await page.keyboard.press("Escape");
+  await page.reload();
+  await expect(writing.locator("p").nth(1)).toHaveText("A");
+});
+
 test("Part II keeps only chosen answers, tables, drawings, map labels and scanned pages", async ({ page }) => {
   await fixtureApi(page, true);
   const info = { subject: "history", start_page: 1, scheme_start: 1, count: 9, pages: { 7: 2 }, maps: [1] };

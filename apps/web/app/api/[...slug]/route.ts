@@ -45,7 +45,7 @@ async function proxy(request: NextRequest, context: Context) {
   const method = request.method as keyof typeof routes;
   const booklet = /^\/sessions\/\d+\/booklet$/;
   const bookletRoute = ((method === "GET" || method === "PUT") && booklet.test(path))
-    || (method === "GET" && /^\/sessions\/\d+\/booklet\/scheme$/.test(path))
+    || (method === "GET" && /^\/sessions\/\d+\/booklet\/(?:scheme|questions)$/.test(path))
     || (method === "POST" && /^\/sessions\/\d+\/booklet\/review$/.test(path));
   if (!bookletRoute && !routes[method]?.test(path)) {
     return Response.json({ detail: "Route unavailable." }, { status: 404 });
