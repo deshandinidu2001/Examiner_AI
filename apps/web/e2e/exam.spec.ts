@@ -69,7 +69,7 @@ async function fixtureApi(
         id: position, number: settings.source === "lecture" ? position + 13 : position,
         part: "", position, type: quiz ? "mcq" : "essay", source: "past_paper",
         text: quiz ? withSource && position === 2 ? "" : "Which container holds rainwater?" : "වැසි ජලය රැස් කිරීම විස්තර කරන්න.",
-        ...(withSource ? { source_document_id: 11, source_pdf_page: quiz ? 1 : 2 } : {}),
+        ...(withSource ? { source_document_id: 11, source_pdf_page: transcriptions ? position : quiz ? 1 : 2 } : {}),
         transcription_html: transcriptions?.[position - 1],
         ...(withSource && quiz ? { source_regions: [
           { left: 100, top: 100 * position, right: 900, bottom: 100 * position + 125 },
@@ -172,12 +172,21 @@ test("Word transcription renders in the question pane with numbered answers", as
   await expect(page.locator(".document-viewport")).toHaveCount(0);
   await page.getByRole("radio", { name: "Answer 1", exact: true }).check();
   await expect.poll(() => readState()?.questions[0].selected_option_id).toBe(11);
+  await page.getByRole("button", { name: "read the original paper question" }).click();
+  const original = page.getByRole("dialog");
+  await expect(original.locator("canvas")).toBeVisible();
+  await expect(original.getByRole("status")).toHaveText("Page 1 / 2");
+  await page.keyboard.press("Escape");
+  await expect(original).toHaveCount(0);
+  await expect(page.getByRole("radio", { name: "Answer 1", exact: true })).toBeChecked();
   await page.getByRole("button", { name: "Next question" }).click();
   await expect(question).toContainText("2. දෙවන ප්‍රශ්නය");
   await expect(question).not.toContainText("1. ජලය");
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(question).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+  await page.getByRole("button", { name: "read the original paper question" }).click();
+  await expect(original.getByRole("status")).toHaveText("Page 2 / 2");
 });
 
 test("contextual header supports keyboard, language, account actions and sign-out retry", async ({ page }) => {

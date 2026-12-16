@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 from app.exam.booklet import prepare_booklet
 from app.exam.chapters import chapters, match_question
 from app.exam.paper_focus import question_focus
-from app.exam.science_2025 import question_html
+from app.exam.science_2025 import corrected_question_region, question_html
 from app.models import (
     Attempt,
     Document,
@@ -327,7 +327,9 @@ class RunningExam:
             regions = None
             transcription = None
             if origin and question.source_pdf_page and question.type == "mcq":
-                regions = focus.get(origin.sha256, {}).get(question.source_pdf_page, {}).get(
+                regions = corrected_question_region(origin.sha256, question.number) or focus.get(
+                    origin.sha256, {}
+                ).get(question.source_pdf_page, {}).get(
                     question.number
                 )
             if origin and question.type == "mcq" and row.position == self.record.current_position:

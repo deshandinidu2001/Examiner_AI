@@ -96,6 +96,7 @@ export type ExamResult = {
 };
 
 export type TextbookReference = {
+  question?: { number: number; regions?: PaperRegion[] | null };
   bookletSession?: number;
   document_id: number;
   book: string;

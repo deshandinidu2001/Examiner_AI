@@ -34,7 +34,7 @@ Step 0 used file names, sizes, and extensions. Classification below follows name
 
 ## Architecture
 
-- The 2025 Science Part I question pane reads the local Word transcription and validates 40 questions with four ordered choices each. It preserves diagrams, tables and scientific notation. Grading uses the existing option IDs and marking key. The local file stays under the ignored `Science/2025/` directory. The PDF pane is the fallback if the transcription is unavailable.
+- The 2025 Science Part I question pane reads the local Word transcription and validates 40 questions with four ordered choices each. Six figures are cropped from the checksum-verified original PDF, including question 29's energy diagram. Students can open the original question while answering. The Word file stays under the ignored `Science/2025/` directory. Grading uses the existing option IDs and marking key.
 
 - Student routes require subject context, resume filters by subject, and PDF text search scans pages on demand. Synthetic fixtures exercise both languages and generated MCQ submission.
 
@@ -387,3 +387,4 @@ This sequence supersedes the pending navigation plan. Commits 42 and 43 provide 
 | 57 | feat(library): redesign document library and administration | 2026-12-16 | The illustrated library uses session-authorized schemes, language and year filters, fullscreen and page jump. Admin separates grade-aware uploads and processing. |
 | 58 | test(app): complete responsive polish and verify all student journeys | 2026-12-16 | Student routes require subject context, resume filters by subject, and PDF text search scans pages on demand. Synthetic fixtures exercise both languages and generated MCQ submission. |
 | 59 | feat(exam): display the 2025 Science Word transcription | 2026-12-16 | Render the current Science Part I question in the question pane with its original choices and figures. |
+| 60 | fix(exam): verify Science figures and reopen original questions | 2026-12-16 | Replace inaccurate figure extracts with checked PDF crops and let students inspect the original question during practice. |
