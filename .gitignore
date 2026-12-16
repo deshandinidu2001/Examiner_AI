@@ -19,3 +19,4 @@ __pycache__/
 /apps/web/public/pdf-assets/
 /output/
 gha-creds-*.json
+run.txt
