@@ -573,3 +573,19 @@ test("model MCQs start only the verified subset",async({page})=>{
   await page.getByRole("button",{name:"Start practice"}).click();
   expect((await begin).postDataJSON().generated_ids).toEqual([8,9]);
 });
+test("progress compares only compatible paper attempts",async({page})=>{
+  await fixtureApi(page);
+  await page.route("**/api/progress/2",route=>route.fulfill({json:Object.fromEntries([1,2,3].map(id=>[id,{
+    id,paper:id===3?7:6,year:2025,mode:"mcq",date:"2026-11-12T12:00:00Z",seconds:90-id,
+    earned:id===1?0:1,possible:1,ai:false,pending:false,
+    items:[{id:21,number:7,time:20,topic:"Water",awarded:id===1?0:1,possible:1,skipped:false}]
+  }]))}));
+  await page.goto("/subjects/science/progress");
+  await expect(page.getByText("3 graded papers")).toBeVisible();
+  await preview(page,13);
+  await page.getByRole("button",{name:"Past papers"}).click();
+  await expect(page.getByText("Compare attempts")).toHaveCount(1);
+  await expect(page.getByText(/\+1 marks/)).toBeVisible();
+  await page.getByRole("button",{name:"Mistakes"}).click();
+  await expect(page.getByText(/Q7 · Water/)).toBeVisible();
+});

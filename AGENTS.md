@@ -34,6 +34,8 @@ Step 0 used file names, sizes, and extensions. Classification below follows name
 
 ## Architecture
 
+- Subject reports page through saved attempts, isolate provisional and AI scores and compare matching questions and denominators.
+
 - Submitted results provide answer positions, elapsed time, score filters, separate booklet estimates and independent retries.
 
 - Model MCQs use the server gateway, literal excerpt checks and an independent validation pass. Only accepted item IDs enter practice.
@@ -230,7 +232,7 @@ This sequence supersedes the pending navigation plan. Commits 42 and 43 provide 
 | 10 | Topic sources and past-paper years | done | 53 |
 | 11 | Validated textbook-grounded model MCQs | done | 54 |
 | 12 | Exam results and answer review | done | 55 |
-| 13 | Subject analytics and paper comparisons | planned | 56 |
+| 13 | Subject analytics and paper comparisons | done | 56 |
 | 14 | Document library and administration | planned | 57 |
 | 15 | Responsive polish and end-to-end verification | planned | 58 |
 
@@ -289,6 +291,8 @@ This sequence supersedes the pending navigation plan. Commits 42 and 43 provide 
 | 2026-12-16 | generate validated textbook-grounded model MCQs | Model MCQs use the server gateway, literal excerpt checks and an independent validation pass. Only accepted item IDs enter practice. |
 
 | 2026-12-16 | redesign exam results and intelligent answer review | Submitted results provide answer positions, elapsed time, score filters, separate booklet estimates and independent retries. |
+
+| 2026-12-16 | implement subject analytics and paper comparisons | Subject reports page through saved attempts, isolate provisional and AI scores and compare matching questions and denominators. |
 
 ## Known issues and limits
 
@@ -366,3 +370,4 @@ This sequence supersedes the pending navigation plan. Commits 42 and 43 provide 
 | 53 | feat(mcq): implement topic source and past-paper year selection | 2026-12-16 | Chapter counts and sessions share one question selection function that deduplicates source checksums and excludes uncertain text matches. |
 | 54 | feat(ai): generate validated textbook-grounded model MCQs | 2026-12-16 | Model MCQs use the server gateway, literal excerpt checks and an independent validation pass. Only accepted item IDs enter practice. |
 | 55 | feat(results): redesign exam results and intelligent answer review | 2026-12-16 | Submitted results provide answer positions, elapsed time, score filters, separate booklet estimates and independent retries. |
+| 56 | feat(progress): implement subject analytics and paper comparisons | 2026-12-16 | Subject reports page through saved attempts, isolate provisional and AI scores and compare matching questions and denominators. |

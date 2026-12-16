@@ -4,7 +4,7 @@ import { Choice } from "./choice";
 import { Eye, EyeOff, LoaderCircle } from "lucide-react";
 import { AppHeader, Brand, LanguagePicker } from "./app-header";
 import { ResumePractice, SubjectsHome } from "./subjects-home";
-import dynamic from "next/dynamic";
+
 import { usePathname } from "next/navigation";
 import { activities, destination, subjectPath } from "../lib/navigation";
 import { useEffect, useRef, useState, type FormEvent } from "react";
@@ -13,7 +13,7 @@ import {
   type AccountSession, type Language, type Subject,
 } from "../lib/api";
 import { ExamDesk } from "./exam-desk";
-import { ProgressDesk } from "./progress-desk";
+import dynamic from "next/dynamic";
 import { LibraryDesk, type ViewerSource } from "./library-desk";
 import { StudyDesk } from "./study-desk";
 import { AdminDesk } from "./admin-desk";
@@ -21,6 +21,7 @@ import type { StudyModels } from "./model-picker";
 
 const PdfPane = dynamic(() => import("./pdf-pane").then(({ PdfPane }) => PdfPane), { ssr: false });
 const demo = process.env.NEXT_PUBLIC_EXAMINER_DEMO === "true";
+const ProgressDesk=dynamic(()=>import("./progress-desk").then(m=>m.ProgressDesk),{ssr:false});
 const copy = {
   en: {
     papers: "Paper Practice", mcqs: "MCQ Practice", missing: "This subject is unavailable.",
@@ -341,7 +342,8 @@ export function Workspace() {
                 openPractice={() => navigate("/practice")}
                 modelSelection={modelSelection} onSource={setSource} />
             </div>
-            {section === "progress" && <ProgressDesk language={language} showScope={Boolean(subject)} />}
+            {section === "progress" && subject && <ProgressDesk key={subject.id} language={language} subject={subject} go={navigate}
+              review={async id=>{await examDesk.current?.resume(id);navigate("/practice")}} />}
             {account.role === "admin" &&
               <div hidden={section !== "admin"}>
                 <AdminDesk key={account.id} language={language} subjects={subjects}

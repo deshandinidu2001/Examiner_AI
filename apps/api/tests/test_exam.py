@@ -246,6 +246,10 @@ def test_total_timer_resume_free_navigation_and_reject_late_save(exam_context) -
     assert result["topics"][0]["possible"] == "3.00"
     assert result["topics"][0]["awarded"] == "1.00"
     assert client.post(f"{path}/submit").json()["attempt_id"] == result["attempt_id"]
+    history = client.get(f"/progress/{result['subject_id']}").json()
+    assert len(history[str(result["attempt_id"])]["items"]) == 3
+    assert not client.get("/progress/999999").json()
+    assert not client.get(f"/progress/{result['subject_id']}?before={result['attempt_id']}").json()
     progress = client.get("/progress").json()
     assert len(progress["attempts"]) == 1
     assert progress["topics"][0]["observations"] == 3

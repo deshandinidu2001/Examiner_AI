@@ -871,3 +871,14 @@ button:disabled { opacity: .65; cursor: default; }
 .answer-line [data-group="2"]{color:#aa3327}
 .answer-card p,.answer-card .exam-review{margin-top:10px}
 @media(max-width:560px){.score-band{padding:14px}.results-page{padding-inline:8px}.answer-line{gap:9px}.answer-card{padding:12px}.results-page .exam-score{font-size:1.5rem}}
+.report-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,330px),1fr));gap:12px}
+.report-card{min-width:0;overflow-wrap:anywhere}
+.report-tools,.timeline{display:flex;flex-wrap:wrap;align-items:center;gap:12px;margin-block:18px}
+.report-tools :is(select,input){background:white;border-radius:12px;border:1px solid var(--border);padding:10px}
+.timeline{background:white;border-radius:14px;padding:16px;width:100%;text-align:left}
+.timeline strong{flex:1 1 150px}
+.timeline:hover{background:var(--accent-wash)}
+.report-page :is(h3,figcaption){font-weight:650;margin-bottom:14px}
+.report-page meter{width:45%;height:22px}
+.report-card button{margin-left:10px}
+.report-card .muted{font-size:.85rem}

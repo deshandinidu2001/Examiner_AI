@@ -1,72 +1,141 @@
 "use client";
+import {useEffect,useState} from "react";
+import {Bar,BarChart,Line,LineChart,ResponsiveContainer,Tooltip,XAxis,YAxis} from "recharts";
+import type {Language,Subject} from "../lib/api";
+import {examRequest,timerLabel} from "../lib/exam";
 
-import { useEffect, useState } from "react";
-import { api, type Language } from "../lib/api";
-import { bookletCopy } from "./booklet-copy";
-
-type Snapshot = {
-  attempts: { id: number; mode: "mcq" | "essay" | "full"; earned: string; possible: string; created_at: string }[];
-  topics: { topic_id: number; name: string; accuracy: number; observations: number }[];
-};
-
-const copy = {
-  en: { title: "Progress", topics: "Topic accuracy", attempts: "Recent attempts", loading: "Loading progress…",
-    empty: "Complete a practice session to see your progress.", error: "Progress is unavailable. Open this tab again to retry.",
-    questionCount: "scored questions", marks: "marks", mcq: "Multiple choice", essay: "Essay", full: "Full paper" },
-  si: { title: "ප්‍රගතිය", topics: "මාතෘකා අනුව නිවැරදිභාවය", attempts: "මෑත උත්සාහයන්",
-    loading: "ප්‍රගතිය ලබාගනිමින්…", empty: "ප්‍රගතිය බැලීමට පුහුණු වාරයක් සම්පූර්ණ කරන්න.",
-    error: "ප්‍රගතිය ලබාගත නොහැක. නැවත මෙම කවුළුව විවෘත කරන්න.", questionCount: "ඇගයූ ප්‍රශ්න",
-    marks: "ලකුණු", mcq: "බහුවරණ", essay: "රචනා", full: "සම්පූර්ණ ප්‍රශ්න පත්‍රය" },
-};
-
-export function ProgressDesk({ language, showScope }: { language: Language; showScope: boolean }) {
-  const [data, setData] = useState<Snapshot>();
-  const [failed, setFailed] = useState(false);
-  const t = copy[language];
-  useEffect(() => {
-    const controller = new AbortController();
-    api("/progress", { signal: controller.signal })
-      .then(async (response) => {
-        if (!response.ok) throw new Error();
-        const next = await response.json() as Snapshot;
-        if (!controller.signal.aborted) setData(next);
-      })
-      .catch(() => { if (!controller.signal.aborted) setFailed(true); });
-    return () => controller.abort();
-  }, []);
-  const date = new Intl.DateTimeFormat(language === "si" ? "si-LK" : "en-LK", {
-    dateStyle: "medium", timeZone: "Asia/Colombo",
-  });
-  return (
-    <section className="panel">
-      <h2>{t.title}</h2>
-      {showScope && <p className="muted">{language === "si" ? "සියලු විෂයයන්" : "All subjects"}</p>}
-      {failed && <p role="alert" className="error">{t.error}</p>}
-      {!data && !failed && <p role="status">{t.loading}</p>}
-      {data && !data.attempts.length && <p>{t.empty}</p>}
-      {data && <div className="progress-layout">
-        {data.topics.length > 0 && <section>
-          <h3>{t.topics}</h3>
-          <ul>{data.topics.map((topic) => (
-            <li key={topic.topic_id}>
-              <span>{topic.name}</span>
-              <meter min={0} max={1} value={topic.accuracy} aria-label={topic.name} />
-              <small>{Math.round(topic.accuracy * 100)}% · {topic.observations} {t.questionCount}</small>
-            </li>
-          ))}</ul>
-        </section>}
-        {data.attempts.length > 0 && <section>
-          <h3>{t.attempts}</h3>
-          <ul>{data.attempts.map((attempt) => (
-            <li key={attempt.id}>
-              <span>{t[attempt.mode]}</span>
-              <strong>{Number(attempt.possible) ? `${Number(attempt.earned)} / ${Number(attempt.possible)} ${t.marks}`
-                : bookletCopy[language].ungraded}</strong>
-              <small>{date.format(new Date(attempt.created_at))}</small>
-            </li>
-          ))}</ul>
-        </section>}
-      </div>}
-    </section>
-  );
+type Item={id:number;number:number;topic?:string;chapter?:number;grade?:number;time:number|null;awarded:number|null;possible:number;skipped:boolean};
+type Entry={id:number;paper:number|null;year:number|null;mode:string;date:string;seconds:number;earned:number;possible:number;ai:boolean;pending:boolean;items:Item[]};
+const signed=(n:number)=>(n>0?"+":"")+Number(n.toFixed(2));
+const key=(a:Entry)=>[a.paper,a.mode,a.possible,a.ai,...a.items.map(q=>q.id+"/"+q.possible).sort()].join(":");
+const correct=(q:Item)=>q.awarded===q.possible;
+function groups<T>(items:T[],group:(x:T)=>string){
+  const index=new Map<string,T[]>();
+  for(const item of items){
+    const k=group(item);
+    if(!index.has(k))index.set(k,[]);
+    index.get(k)!.push(item);
+  }
+  return [...index.values()];
+}
+function Chart({rows,title,line=false}:{rows:{name:string;value:number}[];title:string;line?:boolean}){
+  const axes=<><XAxis dataKey="name" fontSize={12}/><YAxis width={42} fontSize={12}/><Tooltip/></>;
+  return <figure className="report-card">
+    <figcaption>{title}</figcaption>
+    <ResponsiveContainer width="100%" height={195} minWidth={0}>
+      {line?<LineChart data={rows}>{axes}<Line name={title} dataKey="value" stroke="#51459e" strokeWidth={3}/></LineChart>
+        :<BarChart data={rows}>{axes}<Bar name={title} dataKey="value" fill="#6258ab" maxBarSize={44} radius={[6,6,0,0]}/></BarChart>}
+    </ResponsiveContainer>
+    <p className="muted">{rows.map(r=>r.name+" · "+r.value).join("　")}</p>
+  </figure>
+}
+function Comparison({list,si}:{list:Entry[];si:boolean}){
+  const [from,first]=useState(0);
+  const [to,last]=useState(list.length-1);
+  const a=list[from],b=list[to];
+  const changes=b.items.map(q=>({q,old:a.items.find(x=>x.id===q.id)!}));
+  const labels=si?["වැඩි","අඩු","සමාන"]:["Improved","Declined","Unchanged"];
+  return <section className="report-card">
+    <h3>{si?"සසඳන්න":"Compare attempts"}</h3>
+    <div className="report-tools">
+      {[from,to].map((v,i)=><select key={i} aria-label={(si?"වාරය ":"Attempt ")+(i+1)} value={v}
+        onChange={e=>(i?last:first)(+e.target.value)}>
+        {list.map((x,j)=><option key={x.id} disabled={i?j<=from:j>=to} value={j}>#{j+1} · {x.earned}/{x.possible}</option>)}
+      </select>)}
+    </div>
+    <strong>{signed(b.earned-a.earned)} {si?"ලකුණු":"marks"} · {signed(100*(b.earned-a.earned)/a.possible)} {si?"ප්‍රතිශත ඒකක":"percentage points"} · {signed(b.seconds-a.seconds)} s</strong>
+    <p>{labels.map((l,i)=>l+" "+changes.filter(({q,old})=>Math.sign(Number(q.awarded)-Number(old.awarded))===[1,-1,0][i]).length).join(" · ")}</p>
+    <details><summary>{si?"ප්‍රශ්න":"Questions"}</summary>
+      {changes.map(({q,old})=><p key={q.id}>{q.id<0?"II ":""}Q{q.number}　{old.awarded} → {q.awarded} / {q.possible}</p>)}
+    </details>
+  </section>
+}
+export function ProgressDesk({language,subject,go,review}:{language:Language;subject:Subject;go:(path:string)=>void;review:(id:number)=>Promise<void>}){
+  const si=language==="si";
+  const tabs=si?["දළ විශ්ලේෂණය","පසුගිය පත්‍ර","මාතෘකා","වැරදි","ඉතිහාසය"]:["Overview","Past papers","Topics","Mistakes","Attempt history"];
+  const modes:Record<string,string>=si?{mcq:"බහුවරණ",full:"සම්පූර්ණ",essay:"රචනා",single:"තනි",topic:"මාතෘකා",model:"ආදර්ශ"}:
+    {mcq:"MCQ",full:"Full",essay:"Essay",single:"Single question",topic:"Topic",model:"Model"};
+  const [tab,show]=useState(0);
+  const [all,set]=useState<Entry[]>([]);
+  const [year,pick]=useState("");
+  const [mode,type]=useState("");
+  const [date,since]=useState("");
+  const [busy,wait]=useState(true);
+  const [failed,fail]=useState(false);
+  const [more,next]=useState<number>();
+  const [cursor,load]=useState<number>();
+  useEffect(()=>{
+    let active=true;
+    examRequest<Record<string,Entry>>("/progress/"+subject.id+(cursor?"?before="+cursor:""))
+      .then(data=>{
+        if(!active)return;
+        const rows=Object.values(data);
+        set(old=>[...rows,...old]);
+        next(rows.length===50?Math.min(...Object.keys(data).map(Number)):undefined);
+      }).catch(()=>{if(active)fail(true)}).finally(()=>{if(active)wait(false)});
+    return ()=>{active=false};
+  },[subject.id,cursor]);
+  const records=all.filter(a=>(!year||a.year===+year)&&(!mode||a.mode===mode)&&(!date||Date.parse(a.date)>=Date.parse(date+"T00:00:00+05:30")));
+  const papers=records.filter(r=>r.paper&&!r.pending&&r.possible>0);
+  const sets=groups(papers,key);
+  const observations=records.flatMap(a=>a.items.filter(q=>q.awarded!==null).map(q=>({...q,session:a.id,year:a.year})));
+  const timed=observations.filter(q=>q.time!==null);
+  const points=groups(observations.filter(q=>q.topic),q=>String(q.chapter??q.topic));
+  const open=(id:number)=>review(id).catch(()=>fail(true));
+  const title=(a:Entry)=>[a.year,modes[a.mode],a.ai?(si?"AI ඇස්තමේන්තුව":"AI estimate"):""].filter(Boolean).join(" · ");
+  const history=(a:Entry)=><button className="timeline" key={a.id} onClick={()=>open(a.id)}>
+    <strong>{title(a)}</strong><time>{new Date(a.date).toLocaleDateString(si?"si-LK":"en-GB",{timeZone:"Asia/Colombo"})}</time>
+    <span>{timerLabel(a.seconds)}</span><b>{a.pending?(si?"අසම්පූර්ණ":"Partial"):a.earned+" / "+a.possible} ↗</b></button>;
+  const distribution=si?["නිවැරදි","වැරදි","මඟ හැරුණු"]:["Correct","Incorrect","Skipped"];
+  return <section className="report-page">
+    <p>{si?subject.name_si:subject.name_en}</p>
+    <h2 className="page-title">{si?"ප්‍රගතිය":"Progress"}</h2>
+    <div className="segments">{tabs.map((t,i)=><button key={t} aria-pressed={i===tab} onClick={()=>show(i)}>{t}</button>)}</div>
+    <div className="report-tools">
+      <select aria-label={si?"වර්ෂය":"Year"} value={year} onChange={e=>pick(e.target.value)}>
+        <option value="">{si?"සියලු වර්ෂ":"All years"}</option>
+        {[...new Set(all.map(a=>a.year))].filter(Boolean).map(y=><option key={y}>{y}</option>)}
+      </select>
+      <select aria-label={si?"වර්ගය":"Type"} value={mode} onChange={e=>type(e.target.value)}>
+        <option value="">{si?"සියල්ල":"All types"}</option>
+        {Object.keys(modes).map(m=><option key={m} value={m}>{modes[m]}</option>)}
+      </select>
+      <label>{si?"සිට":"From"} <input type="date" value={date} onChange={e=>since(e.target.value)}/></label>
+    </div>
+    {failed && <p role="alert">{si?"නැවත උත්සාහ කරන්න":"Could not open report. Reload to retry."}</p>}
+    {busy && <progress/>}
+    {more && <button className="secondary" disabled={busy} onClick={()=>{wait(true);load(more)}}>{si?"පෙර වාර":"Load earlier attempts"}</button>}
+    {!busy&&!failed&&(!records.length||tab===1&&!papers.length||tab===2&&!points.length||tab===3&&!observations.some(q=>!correct(q)))&&
+      <p>{si?"ගැළපෙන ප්‍රතිඵල නැත":"No matching results yet."}</p>}
+    {tab===0 && !!records.length && <>
+      <div className="score-band"><strong>{papers.length} {si?"ඇගයූ පත්‍ර":"graded papers"}</strong>
+        <span>{timerLabel(records.reduce((s,r)=>s+r.seconds,0))} {si?"මුළු කාලය":"total time"}</span>
+        {!!timed.length&&<span>{Math.round(timed.reduce((s,q)=>s+Number(q.time),0)/timed.length)} s / {si?"ප්‍රශ්නය":"question"}</span>}
+      </div>
+      <div className="report-grid">
+        {!!observations.length && <Chart title={si?"පිළිතුරු":"Answers"} rows={distribution.map((name,i)=>({name,value:observations.filter(q=>(q.skipped?2:correct(q)?0:1)===i).length}))}/>}
+        <Chart title={si?"කාලය (මිනිත්තු)":"Minutes per attempt"} rows={records.map(a=>({name:"#"+a.id,value:+(a.seconds/60).toFixed(1)}))}/>
+        {groups(papers,a=>a.mode+"-"+a.possible+"-"+a.ai).map(g=><Chart key={g[0].id} title={modes[g[0].mode]+" · %"} rows={g.map(a=>({name:a.year+" #"+a.id,value:Math.round(100*a.earned/a.possible)}))}/>)}
+      </div>
+      {timed.sort((a,b)=>Number(b.time)-Number(a.time)).slice(0,3).map(q=><p key={q.session+"-"+q.id}>{si?"දිගුම කාලය":"Most time"} · #{q.session} Q{q.number} · {q.time}s</p>)}
+    </>}
+    {tab===1&&sets.map(g=><section key={g[0].id}>
+      <h3>{title(g[0])} · {si?"සාමාන්‍ය":"Mean"} {+(g.reduce((s,a)=>s+a.earned,0)/g.length).toFixed(2)} · {si?"හොඳම":"Best"} {Math.max(...g.map(a=>a.earned))}/{g[0].possible}</h3>
+      {g.map(history)}
+      {g.length>1&&<><Chart line title={title(g[0])} rows={g.map((a,i)=>({name:"#"+(i+1),value:a.earned}))}/>
+        <Comparison key={g.map(a=>a.id).join()} list={g} si={si}/></>}
+    </section>)}
+    {tab===2&&points.sort((a,b)=>(a[0].grade??99)-(b[0].grade??99)).map(g=>{
+      const q=g[0],score=g.filter(correct).length,rate=Math.round(score*100/g.length);
+      return <section className="report-card" key={q.chapter??q.topic}>
+        <h3>{q.grade&&q.grade+" · "}{q.topic}</h3>
+        <meter min="0" max="100" value={rate} aria-label={q.topic}/> {rate}% · {score}/{g.length} · {si?"අවසන්":"Latest"} {g.at(-1)?.awarded}/{g.at(-1)?.possible}
+        {q.chapter&&<button className="secondary" onClick={()=>go("/subjects/"+subject.slug+"/mcqs/"+q.grade+"/"+q.chapter)}>{si?"පුහුණු වන්න":"Practise"}</button>}
+      </section>})}
+    {tab===3&&groups(observations.filter(q=>!correct(q)),q=>q.id<0?q.session+"-"+q.id:String(q.id)).sort((a,b)=>b.length-a.length).map(g=>{
+      const q=g.at(-1)!;
+      return <button key={q.session+"-"+q.id} className="timeline" onClick={()=>open(q.session)}><strong>{q.year} Q{q.number} · {q.topic}</strong>
+        <span>{g.length} × · {distribution[2]} {g.filter(x=>x.skipped).length}</span>{si?"බලන්න":"Review"} ↗</button>})}
+    {tab===4&&records.reverse().map(history)}
+  </section>
 }
