@@ -68,6 +68,8 @@ def test_booklet_review_with_optional_questions_and_no_transcribed_rubric(
     assert client.post(f"/sessions/{exam['id']}/submit").json()["questions"] == []
     assert client.put(path, json=script).status_code == 409
     assert client.get(path + "/scheme").content == (folder / "scheme.pdf").read_bytes()
+    address = f"/exam/schemes?subject_id={options[0]['subject_id']}"
+    assert client.get(address).json()[0]["session"] == exam["id"]
     calls = []
 
     class FakeLLM:

@@ -72,6 +72,9 @@ export function AdminDesk({ language, subjects, onSubject }: {
 }) {
   const t = copy[language];
   const [subjectId, setSubjectId] = useState("");
+  const [tab,show]=useState(0);
+  const si=language==="si";
+  const tabs=si?["විෂයයන්","පෙළපොත්","ප්‍රශ්න පත්‍ර","ලකුණු යෝජනා","තත්ත්වය"]:["Subjects","Textbooks","Past papers","Marking schemes","Processing status"];
   const [kind, setKind] = useState<Kind>("paper");
   const [uploads, setUploads] = useState<Upload[]>([]);
   const [listError, setListError] = useState<string | null>(null);
@@ -148,7 +151,7 @@ export function AdminDesk({ language, subjects, onSubject }: {
       onSubject(subject);
       setSubjectId(String(subject.id));
       form.reset();
-      setMessage("created");
+      setMessage("created");show(2);setKind("paper");
     } catch (reason) {
       setError(errorMessage(reason));
     } finally {
@@ -168,7 +171,7 @@ export function AdminDesk({ language, subjects, onSubject }: {
       setRefresh((value) => value + 1);
       const input = form.elements.namedItem("file") as HTMLInputElement;
       input.value = "";
-      setMessage("uploaded");
+      setMessage("uploaded");show(4);
     } catch (reason) {
       setError(errorMessage(reason));
     } finally {
@@ -204,12 +207,15 @@ export function AdminDesk({ language, subjects, onSubject }: {
     <div className="admin-desk stack">
       <header className="section-heading">
         <h2>{t.title}</h2>
-        <p className="muted">{t.intro}</p>
+        <div className="segments">{tabs.map((label,i)=><button key={i} aria-pressed={tab===i} onClick={()=>{
+          show(i);setMessage(undefined);setError(null);
+          if(i>0&&i<4)setKind(i===1?"textbook":i===2?"paper":"scheme");
+        }}>{label}</button>)}</div>
       </header>
       {message && <p className="admin-feedback" role="status">{t[message]}</p>}
       {error !== null && <p className="error admin-feedback" role="alert">{error || t.error}</p>}
       <div className="admin-grid">
-        <section className="panel" aria-labelledby="admin-subject-heading">
+        <section hidden={tab!==0} className="panel" aria-labelledby="admin-subject-heading">
           <h2 id="admin-subject-heading">{t.newSubject}</h2>
           <form className="stack" onSubmit={createSubject}>
             <label>{t.english}<input name="name_en" maxLength={100} required /></label>
@@ -222,7 +228,7 @@ export function AdminDesk({ language, subjects, onSubject }: {
             <button className="primary" type="submit" disabled={Boolean(busy)}>{t.create}</button>
           </form>
         </section>
-        <section className="panel" aria-labelledby="admin-upload-heading">
+        <section hidden={tab===0||tab===4} className="panel" aria-labelledby="admin-upload-heading">
           <h2 id="admin-upload-heading">{t.uploadTitle}</h2>
           <form className="stack" onSubmit={upload}>
             <label>{t.subject}
@@ -231,13 +237,11 @@ export function AdminDesk({ language, subjects, onSubject }: {
                 {subjects.map((item) => <option key={item.id} value={item.id}>{subjectName(item.id)}</option>)}
               </select>
             </label>
-            <label>{t.kind}
-              <select name="kind" value={kind} onChange={(event) => setKind(event.target.value as Kind)}>
-                <option value="paper">{t.paper}</option>
-                <option value="scheme">{t.scheme}</option>
-                <option value="textbook">{t.textbook}</option>
-              </select>
-            </label>
+            <input type="hidden" name="kind" value={kind} />
+            {kind==="textbook" && <label>{si?"ශ්‍රේණිය":"Grade"}<select name="grade"><option>10</option><option>11</option></select></label>}
+            <label>{si?"භාෂාව":"Language"}<select name="language">
+              <option value="si">සිංහල</option><option value="en">English</option><option value="mixed">{si?"මිශ්‍ර":"Mixed"}</option>
+            </select></label>
             {kind !== "textbook" &&
               <label>{t.year}<input name="year" type="number" min={1900} max={2100} required /></label>}
             <label>{t.file}
@@ -248,7 +252,7 @@ export function AdminDesk({ language, subjects, onSubject }: {
           </form>
         </section>
       </div>
-      <section className="panel stack admin-uploads" aria-labelledby="admin-uploads-heading">
+      <section hidden={tab!==4} className="panel stack admin-uploads" aria-labelledby="admin-uploads-heading">
         <h2 id="admin-uploads-heading">{t.uploads}</h2>
         {listError !== null && <div>
           <p className="error" role="alert">{listError || t.error}</p>

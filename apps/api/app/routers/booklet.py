@@ -5,6 +5,7 @@ from typing import Literal
 
 from fastapi import APIRouter, HTTPException
 from fastapi.responses import FileResponse
+from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from app.exam.engine import RunningExam, lock_exam
@@ -12,7 +13,7 @@ from app.grading.booklet import review_script
 from app.llm.gateway import gemini_gateway, llm_actor
 from app.llm.gemini import GeminiModel
 from app.llm.local import LocalModelError
-from app.models import Attempt, Document, Paper
+from app.models import Attempt, Document, ExamSession, Paper
 from app.routers.auth import textbook_file
 from app.routers.exam import Actor, Clock, Store
 from app.schemas.booklet import Script
@@ -78,7 +79,16 @@ def save_script(
 @router.get("/scheme", response_class=FileResponse)
 def scheme_pdf(session_id: int, engine: Store, actor: Actor) -> FileResponse:
     with Session(engine) as db:
-        path = document(lock_exam(db, session_id, actor.id), "scheme")
+        exam = lock_exam(db, session_id, actor.id)
+        metadata(exam, submitted=True)
+        active = db.scalar(select(ExamSession.id).where(
+            ExamSession.user_id==actor.id, ExamSession.status=="active",
+            ExamSession.paper_id.in_(select(Paper.id).where(Paper.document_id==select(
+                Paper.document_id).where(Paper.id==exam.record.paper_id).scalar_subquery()))
+        ).limit(1))
+        if active:
+            raise HTTPException(409,"Finish this paper before opening its marking scheme.")
+        path = document(exam, "scheme")
     return FileResponse(
         path,
         media_type="application/pdf",

@@ -100,12 +100,16 @@ async def upload_document(
     engine: EngineDependency, user: Admin, file: Annotated[UploadFile, File()],
     subject_id: Annotated[int, Form(gt=0)], kind: Annotated[Kind, Form()],
     year: Annotated[int | None, Form(ge=1900, le=2100)] = None,
+    grade: Annotated[int | None, Form(ge=10, le=11)] = None,
+    language: Annotated[Literal["si","en","mixed"] | None, Form()] = None,
 ) -> AdminUpload:
     try:
         if kind != "textbook" and year is None:
             raise HTTPException(422, "Enter the year printed on the paper or marking scheme.")
         content = await file.read(MAX_PDF_BYTES + 1)
         filename = file.filename or "Document.pdf"
+        if grade and kind == "textbook":
+            filename = f"Grade {grade} " + Path(filename).name
     finally:
         await file.close()
 
@@ -118,6 +122,8 @@ async def upload_document(
                 item = register_pdf(
                     db, Path.cwd().resolve(), subject, kind, year, filename, content,
                 )
+                if language and item.status=="pending":
+                    item.language=language
             except UploadError as exc:
                 raise HTTPException(422, str(exc)) from exc
             except OSError as exc:

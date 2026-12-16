@@ -882,3 +882,15 @@ button:disabled { opacity: .65; cursor: default; }
 .report-page meter{width:45%;height:22px}
 .report-card button{margin-left:10px}
 .report-card .muted{font-size:.85rem}
+.admin-desk,.library{max-width:1100px;margin:auto;padding:24px 12px}
+.admin-desk [hidden]{display:none}
+.admin-desk .admin-grid{max-width:680px;margin:auto;width:100%}
+.admin-grid .panel,.admin-uploads{border-radius:22px}
+.library-grid{grid-template-columns:repeat(auto-fill,minmax(min(100%,235px),1fr));gap:22px}
+.library-document{display:flex;flex-direction:column;align-items:stretch;position:relative;border-radius:18px;box-shadow:0 4px 0 #ece8dc}
+.library-document .sketch{width:75%;transition:transform .2s}
+.library-document:hover .sketch{transform:rotate(-4deg)}
+.publication-arrow{position:absolute;top:14px;right:15px}
+.page-navigation input{width:58px;border:1px solid var(--border);border-radius:9px;padding:5px}
+.document-viewport:fullscreen{background:white}
+.results-page .result-header h2{font-size:clamp(1.4rem,3vw,2rem);font-weight:650}

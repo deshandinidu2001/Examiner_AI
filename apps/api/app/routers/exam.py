@@ -3,6 +3,7 @@ from datetime import UTC, datetime
 from typing import Annotated, Literal
 
 from fastapi import APIRouter, BackgroundTasks, Depends, Query
+from pydantic import BaseModel
 from sqlalchemy import Engine, func, select
 from sqlalchemy.orm import Session
 
@@ -242,3 +243,24 @@ def result(session_id: int, engine: Store, user: Actor, now: Clock) -> ExamResul
         exam = lock_exam(session, session_id, user.id)
         exam.synchronize(now)
         return exam.result()
+class SchemeEntry(BaseModel):
+    session: int
+    year: int
+    start: int
+
+
+@router.get("/exam/schemes")
+def unlocked_schemes(subject_id: int, engine: Store, user: Actor) -> list[SchemeEntry]:
+    with Session(engine) as db:
+        rows=db.execute(select(ExamSession.id,ExamSession.status,ExamSession.booklet,
+            Paper.document_id,Paper.year).join_from(ExamSession,Paper).where(
+            ExamSession.user_id==user.id, Paper.subject_id==subject_id
+        ).order_by(ExamSession.id))
+        blocked=set()
+        entries={}
+        for sid,status,booklet,doc,year in rows:
+            if status=="active":
+                blocked.add(doc)
+            elif booklet:
+                entries[doc]=SchemeEntry(session=sid,year=year,start=booklet["scheme_start"])
+        return [entry for doc,entry in entries.items() if doc not in blocked]

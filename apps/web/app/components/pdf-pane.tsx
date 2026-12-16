@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, ZoomIn, ZoomOut } from "lucide-react";
+import { Maximize, ChevronLeft, ChevronRight, ZoomIn, ZoomOut } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { PDFDocumentProxy } from "pdfjs-dist";
 import { Document, Page, pdfjs } from "react-pdf";
@@ -50,6 +50,7 @@ export function PdfPane({ citation, language, anchor, question, originalRequest 
   const [selection, setSelection] = useState({
     anchor, source: citation.pdf_page, page: citation.pdf_page, full: false, originalRequest,
   });
+  const viewportRef=useRef<HTMLDivElement>(null);
   const stage = useRef<HTMLDivElement>(null);
   const originalPage = useRef<HTMLDivElement>(null);
   const t = copy[language];
@@ -130,7 +131,7 @@ export function PdfPane({ citation, language, anchor, question, originalRequest 
     onRenderError={() => setPageError(page)} renderAnnotationLayer={false}
     renderTextLayer={false} loading={t.loading} error={t.unavailable} />;
 
-  return <div className="document-viewport">
+  return <div className="document-viewport" ref={viewportRef}>
     {pages > 0 && <div className="document-pagination">
       <div className="page-navigation">
         {!focus && <button className="secondary page-step" type="button" disabled={page <= 1}
@@ -138,6 +139,9 @@ export function PdfPane({ citation, language, anchor, question, originalRequest 
           <ChevronLeft size={16}/>
         </button>}
         {question && <strong className="document-question">{t.question} {question.number}</strong>}
+        {!focus && <input key={page} aria-label={language==="si"?"පිටුවට යන්න":"Go to page"} type="number" min={1} max={pages} defaultValue={page}
+          onKeyDown={e=>{if(e.key==="Enter") e.currentTarget.blur()}}
+          onBlur={e=>{const n=e.currentTarget.valueAsNumber;if(Number.isInteger(n)&&n>=1&&n<=pages)move(n-page);else e.target.value=String(page)}}/>}
         <span role="status">{t.page} {page} / {pages}</span>
         {!focus && <button className="secondary page-step" type="button" disabled={page >= pages}
           aria-label={t.next} title={t.next} onClick={() => move(1)}>
@@ -149,6 +153,10 @@ export function PdfPane({ citation, language, anchor, question, originalRequest 
           setSelection({ anchor, source: citation.pdf_page, page: citation.pdf_page, full: focus, originalRequest })}>
           {focus ? t.fullPage : t.focus}
         </button>}
+        {!question && <button className="secondary" aria-label={language==="si"?"පූර්ණ තිරය":"Fullscreen"} onClick={()=>{
+          if(document.fullscreenElement)void document.exitFullscreen();
+          else void viewportRef.current?.requestFullscreen?.().catch(()=>undefined);
+        }}><Maximize size={16}/></button>}
         <button className="secondary" disabled={zoom<=.75} onClick={()=>magnify(zoom-.25)} aria-label={language==="si"?"කුඩා කරන්න":"Zoom out"}><ZoomOut size={16}/></button>
         <button className="secondary" disabled={zoom>=2} onClick={()=>magnify(zoom+.25)} aria-label={language==="si"?"විශාල කරන්න":"Zoom in"}><ZoomIn size={16}/></button>
         <button className="secondary fit-width" type="button" aria-pressed={fitWidth}

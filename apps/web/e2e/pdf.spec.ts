@@ -1,3 +1,4 @@
+import { preview } from "./preview";
 import { expect, test, type Locator } from "@playwright/test";
 import { sourcePdf } from "./fixtures/source-pdf";
 
@@ -35,6 +36,8 @@ test("the library fits portrait and landscape PDF pages in the available viewpor
 
   await page.goto("/subjects/science");
   await page.getByRole("button", { name: "Library", exact: true }).click();
+  await expect(page.getByText("Viewport sample")).toBeVisible();
+  await preview(page,14);
   await page.getByRole("button", { name: /Viewport sample/ }).click();
   const dialog = page.getByRole("dialog");
   const stage = dialog.locator(".document-stage");
@@ -47,6 +50,9 @@ test("the library fits portrait and landscape PDF pages in the available viewpor
   await dialog.getByRole("button", { name: "Next page" }).click();
   await expect(dialog.getByRole("status")).toHaveText("Page 2 / 2");
   await expect.poll(() => canvas.evaluate((element) => element.clientWidth > element.clientHeight)).toBe(true);
+  await dialog.getByLabel("Go to page").fill("1");
+  await dialog.getByLabel("Go to page").press("Enter");
+  await expect(dialog.getByRole("status")).toHaveText("Page 1 / 2");
   await page.setViewportSize({ width: 360, height: 700 });
   await expect.poll(() => canvasFits(stage)).toBe(true);
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);

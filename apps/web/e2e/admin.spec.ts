@@ -1,3 +1,4 @@
+import { preview } from "./preview";
 import { expect, test } from "@playwright/test";
 
 test("an admin adds a subject, uploads a paper and key, and sees import results on mobile", async ({ page }) => {
@@ -67,12 +68,13 @@ test("an admin adds a subject, uploads a paper and key, and sees import results 
   await expect(page.getByRole("combobox", { name: "Subject", exact: true })).toHaveValue("33");
 
   const process = (title: string) => page.getByRole("listitem").filter({ hasText: title }).getByRole("button", { name: "Process PDF" });
-  const documentType = page.getByRole("combobox", { name: "Document type" });
+  await preview(page,141);
   const year = page.getByRole("spinbutton", { name: "Paper year" });
   const file = page.getByLabel("PDF file");
   const upload = page.getByRole("button", { name: "Upload PDF", exact: true });
   for (const kind of ["paper", "scheme", "textbook"]) {
-    await documentType.selectOption(kind);
+    await page.getByRole("button",{name:kind==="paper"?"Past papers":kind==="scheme"?"Marking schemes":"Textbooks",exact:true}).click();
+    if(kind==="textbook") await page.getByLabel("Grade").selectOption("11");
     if (kind !== "textbook") await year.fill("2025");
     else await expect(year).toHaveCount(0);
     await file.setInputFiles({ name: `${kind}.pdf`, mimeType: "application/pdf", buffer: Buffer.from("%PDF-fixture") });
@@ -83,7 +85,7 @@ test("an admin adds a subject, uploads a paper and key, and sees import results 
     if (kind === "scheme") await expect(page.getByText("MCQs imported · 40 / 40")).toBeVisible();
     if (kind === "textbook") await expect(page.getByText("Textbook indexed and ready in the library.")).toBeVisible();
   }
-  await page.getByRole("button", { name: "Subjects", exact: true }).click();
+  await page.getByRole("banner").getByRole("button", { name: "Subjects", exact: true }).click();
   await expect(page.getByRole("button", { name: subject.name_en })).toBeVisible();
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });

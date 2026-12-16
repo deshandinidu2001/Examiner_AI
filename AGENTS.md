@@ -34,6 +34,8 @@ Step 0 used file names, sizes, and extensions. Classification below follows name
 
 ## Architecture
 
+- The illustrated library uses session-authorized schemes, language and year filters, fullscreen and page jump. Admin separates grade-aware uploads and processing.
+
 - Subject reports page through saved attempts, isolate provisional and AI scores and compare matching questions and denominators.
 
 - Submitted results provide answer positions, elapsed time, score filters, separate booklet estimates and independent retries.
@@ -233,7 +235,7 @@ This sequence supersedes the pending navigation plan. Commits 42 and 43 provide 
 | 11 | Validated textbook-grounded model MCQs | done | 54 |
 | 12 | Exam results and answer review | done | 55 |
 | 13 | Subject analytics and paper comparisons | done | 56 |
-| 14 | Document library and administration | planned | 57 |
+| 14 | Document library and administration | done | 57 |
 | 15 | Responsive polish and end-to-end verification | planned | 58 |
 
 ## Decisions
@@ -293,6 +295,8 @@ This sequence supersedes the pending navigation plan. Commits 42 and 43 provide 
 | 2026-12-16 | redesign exam results and intelligent answer review | Submitted results provide answer positions, elapsed time, score filters, separate booklet estimates and independent retries. |
 
 | 2026-12-16 | implement subject analytics and paper comparisons | Subject reports page through saved attempts, isolate provisional and AI scores and compare matching questions and denominators. |
+
+| 2026-12-16 | redesign document library and administration | The illustrated library uses session-authorized schemes, language and year filters, fullscreen and page jump. Admin separates grade-aware uploads and processing. |
 
 ## Known issues and limits
 
@@ -371,3 +375,4 @@ This sequence supersedes the pending navigation plan. Commits 42 and 43 provide 
 | 54 | feat(ai): generate validated textbook-grounded model MCQs | 2026-12-16 | Model MCQs use the server gateway, literal excerpt checks and an independent validation pass. Only accepted item IDs enter practice. |
 | 55 | feat(results): redesign exam results and intelligent answer review | 2026-12-16 | Submitted results provide answer positions, elapsed time, score filters, separate booklet estimates and independent retries. |
 | 56 | feat(progress): implement subject analytics and paper comparisons | 2026-12-16 | Subject reports page through saved attempts, isolate provisional and AI scores and compare matching questions and denominators. |
+| 57 | feat(library): redesign document library and administration | 2026-12-16 | The illustrated library uses session-authorized schemes, language and year filters, fullscreen and page jump. Admin separates grade-aware uploads and processing. |

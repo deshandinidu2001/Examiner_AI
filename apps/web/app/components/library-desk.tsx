@@ -1,10 +1,11 @@
 "use client";
 
+import { Sketch } from "./choice";
 import { useEffect, useState } from "react";
 import { api, type Language, type Subject } from "../lib/api";
 import type { TextbookReference } from "../lib/exam";
 
-type Kind = "textbook" | "paper";
+type Kind = "textbook" | "paper" | "scheme";
 type Publication = {
   id: number;
   subject_id: number;
@@ -41,6 +42,10 @@ export function LibraryDesk({ language, subjects, initialSubject, onOpen }: {
   onOpen: (source: ViewerSource) => void;
 }) {
   const [kind, setKind] = useState<Kind>("textbook");
+  const si=language==="si";
+  const [year,setYear]=useState("");
+  const [medium,setMedium]=useState("");
+  const [schemes,setSchemes]=useState<{session:number;year:number;start:number}[]>([]);
   const [subject, setSubject] = useState(initialSubject);
   const [documents, setDocuments] = useState<Publication[]>();
   const [failed, setFailed] = useState(false);
@@ -52,6 +57,9 @@ export function LibraryDesk({ language, subjects, initialSubject, onOpen }: {
 
   useEffect(() => {
     const controller = new AbortController();
+    if(subject)api("/exam/schemes?subject_id="+subject,{signal:controller.signal})
+      .then(async res=>{if(!res.ok)throw new Error();const list=await res.json();if(!controller.signal.aborted)setSchemes(list)})
+      .catch(()=>{if(!controller.signal.aborted)setFailed(true)});
     api("/library", { signal: controller.signal })
       .then(async (response) => {
         if (!response.ok) throw new Error();
@@ -60,18 +68,27 @@ export function LibraryDesk({ language, subjects, initialSubject, onOpen }: {
       })
       .catch(() => { if (!controller.signal.aborted) setFailed(true); });
     return () => controller.abort();
-  }, [request]);
+  }, [request,subject]);
 
   const filtered = documents?.filter((item) =>
-    item.kind === kind && (!subject || item.subject_id === Number(subject)));
+    (!medium||item.language===medium) && (kind!=="paper"||!year||item.year===+year) && item.kind === kind && (!subject || item.subject_id === Number(subject)));
 
   return <section className="library">
-    <header className="section-heading"><h2>{t.title}</h2><p className="muted">{t.intro}</p></header>
+    <h2 className="page-title">{t.title}</h2>
     <div className="library-filters">
-      <div className="library-types" role="group" aria-label={t.filters}>
+      <div className="segments" role="group" aria-label={t.filters}>
         <button type="button" aria-pressed={kind === "textbook"} onClick={() => setKind("textbook")}>{t.textbook}</button>
         <button type="button" aria-pressed={kind === "paper"} onClick={() => setKind("paper")}>{t.paper}</button>
+        <button aria-pressed={kind==="scheme"} onClick={()=>setKind("scheme")}>{si?"ලකුණු යෝජනා":"Marking schemes"}</button>
       </div>
+      {kind==="paper" && <select className="secondary" aria-label={si?"වර්ෂය":"Year"} value={year} onChange={e=>setYear(e.target.value)}>
+        <option value="">{si?"සියලු වර්ෂ":"All years"}</option>
+        {[...new Set(documents?.filter(d=>d.kind==="paper"&&d.subject_id===Number(subject)).map(d=>d.year))].filter(Boolean).map(y=><option key={y}>{y}</option>)}
+      </select>}
+      {kind!=="scheme" && <select className="secondary" value={medium} onChange={e=>setMedium(e.target.value)} aria-label={si?"භාෂාව":"Language"}>
+        <option value="">{si?"සියලු භාෂා":"All languages"}</option>
+        <option value="si">{t.si}</option><option value="en">{t.en}</option><option value="mixed">{t.mixed}</option>
+      </select>}
       <label className="compact-select">{t.subject}
         <select value={subject} onChange={(event) => setSubject(event.target.value)}>
           {!initialSubject && <option value="">{t.all}</option>}
@@ -86,15 +103,20 @@ export function LibraryDesk({ language, subjects, initialSubject, onOpen }: {
       }}>{t.retry}</button>
     </div>}
     {!documents && !failed && <p className="library-status" role="status">{t.loading}</p>}
-    {filtered?.length === 0 && <p className="library-status">{t.empty}</p>}
+    {kind==="scheme" && <div className="library-grid">
+      {!schemes.length && <p>{si?"රචනා පත්‍රය භාර දුන් පසු ලකුණු යෝජනා බලන්න.":"Schemes unlock after you submit a matching booklet and finish active attempts."}</p>}
+      {schemes.map(s=><button className="library-document" key={s.session} onClick={()=>onOpen({bookletSession:s.session,document_id:0,pdf_page:s.start,book:String(s.year),kind:"paper"})}>
+        <Sketch art={11}/><strong>{s.year} · {si?"ලකුණු යෝජනාව":"Marking scheme"}</strong></button>)}
+    </div>}
+    {kind!=="scheme" && filtered?.length === 0 && <p className="library-status">{t.empty}</p>}
     {!!filtered?.length && <ul className="library-grid">
       {filtered.map((item) => {
         const name = names.get(item.subject_id);
         const title = item.kind === "paper" && name && item.year ? `${name} ${item.year}` : item.title;
         return <li key={item.id}>
           <button type="button" className="library-document" onClick={() =>
-            onOpen({ document_id: item.id, book: title, pdf_page: 1, kind: item.kind })}>
-            <span className={`publication-icon publication-${item.kind}`} aria-hidden="true">PDF</span>
+            onOpen({ document_id: item.id, book: title, pdf_page: 1, kind: item.kind==="paper"?"paper":"textbook" })}>
+            <Sketch art={item.kind==="paper"?7:item.title.includes("11")?13:12}/>
             <span className="publication-label">
               <strong>{title}</strong>
               <small>{[name, item.language && t[item.language]].filter(Boolean).join(" · ")}</small>
