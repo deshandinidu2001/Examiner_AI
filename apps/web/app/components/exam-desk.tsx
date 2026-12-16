@@ -446,6 +446,7 @@ export function ExamDesk({
   } : undefined;
   const splitPractice = Boolean(paperSource || current.type !== "mcq");
   const paperMcq = Boolean(paperSource && current.type === "mcq");
+  const transcription = paperMcq ? current.transcription_html : null;
   const paletteTitle = paperMcq ? t.questionList : t.count;
 
   function readOriginal() {
@@ -540,7 +541,11 @@ export function ExamDesk({
         <button className="secondary" onClick={()=>confirmSubmit.current?.close()}>{language==="si"?"ආපසු":"Go back"}</button>
         <button className="primary" disabled={unavailable} onClick={()=>{confirmSubmit.current?.close();submit()}}>{language==="si"?"තහවුරු කරන්න":"Confirm submission"}</button>
       </dialog>
-      {paperSource && <section className="quiz-paper" aria-label={t.originalPaper}
+      {transcription && <section className="quiz-paper word-question" aria-label={t.questionPrompt} lang="si">
+        {/* The API renders only allowlisted markup, escaped Word text and embedded PNGs. */}
+        <div dangerouslySetInnerHTML={{ __html: transcription }} />
+      </section>}
+      {paperSource && !transcription && <section className="quiz-paper" aria-label={t.originalPaper}
         ref={originalPaper} tabIndex={paperMcq ? -1 : undefined}>
         <PdfPane key={paperSource.document_id} citation={paperSource} language={language} anchor={current.id}
           question={paperMcq ? { number: current.number, regions: current.source_regions } : undefined}
@@ -563,11 +568,11 @@ export function ExamDesk({
         </div>
         {!paperMcq && current.topic_name && <p className="exam-origin muted">{t.coveredTopic} · {current.topic_name}</p>}
         {!paperMcq && current.text && (!splitPractice || paperSource) && <p className="exam-question">{current.text}</p>}
-        {paperMcq && <p className="quiz-paper-help" id="original-question-help">
+        {paperMcq && !transcription && <p className="quiz-paper-help" id="original-question-help">
           {t.paperHelp}{" "}<button type="button" onClick={readOriginal}>{t.readOriginal}</button>
         </p>}
         {current.type === "mcq" ? (
-          <fieldset className="quiz-options" aria-describedby={paperMcq ? "original-question-help" : undefined}
+          <fieldset className="quiz-options" aria-describedby={paperMcq && !transcription ? "original-question-help" : undefined}
             disabled={closed || current.locked || unavailable}>
             <legend className="sr-only">{t.mcq}</legend>
             {current.options.map((item, index) => <label key={item.id} className="quiz-option">

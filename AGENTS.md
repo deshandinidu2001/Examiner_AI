@@ -34,6 +34,8 @@ Step 0 used file names, sizes, and extensions. Classification below follows name
 
 ## Architecture
 
+- The 2025 Science Part I question pane reads the local Word transcription and validates 40 questions with four ordered choices each. It preserves diagrams, tables and scientific notation. Grading uses the existing option IDs and marking key. The local file stays under the ignored `Science/2025/` directory. The PDF pane is the fallback if the transcription is unavailable.
+
 - Student routes require subject context, resume filters by subject, and PDF text search scans pages on demand. Synthetic fixtures exercise both languages and generated MCQ submission.
 
 - The illustrated library uses session-authorized schemes, language and year filters, fullscreen and page jump. Admin separates grade-aware uploads and processing.
@@ -384,3 +386,4 @@ This sequence supersedes the pending navigation plan. Commits 42 and 43 provide 
 | 56 | feat(progress): implement subject analytics and paper comparisons | 2026-12-16 | Subject reports page through saved attempts, isolate provisional and AI scores and compare matching questions and denominators. |
 | 57 | feat(library): redesign document library and administration | 2026-12-16 | The illustrated library uses session-authorized schemes, language and year filters, fullscreen and page jump. Admin separates grade-aware uploads and processing. |
 | 58 | test(app): complete responsive polish and verify all student journeys | 2026-12-16 | Student routes require subject context, resume filters by subject, and PDF text search scans pages on demand. Synthetic fixtures exercise both languages and generated MCQ submission. |
+| 59 | feat(exam): display the 2025 Science Word transcription | 2026-12-16 | Render the current Science Part I question in the question pane with its original choices and figures. |

@@ -10,6 +10,7 @@ from sqlalchemy.orm import Session
 from app.exam.booklet import prepare_booklet
 from app.exam.chapters import chapters, match_question
 from app.exam.paper_focus import question_focus
+from app.exam.science_2025 import question_html
 from app.models import (
     Attempt,
     Document,
@@ -301,7 +302,7 @@ class RunningExam:
         paper_ids = {question.paper_id for _, question in self.rows if question.paper_id}
         sources = {
             row.id: row for row in self.transaction.execute(
-                select(Paper.id, Paper.document_id, Paper.year, Document.sha256)
+                select(Paper.id, Paper.document_id, Paper.year, Document.sha256, Document.path)
                 .join(Document, Paper.document_id == Document.id)
                 .where(Paper.id.in_(paper_ids))
             )
@@ -324,10 +325,13 @@ class RunningExam:
             )
             origin = sources.get(question.paper_id) if show else None
             regions = None
+            transcription = None
             if origin and question.source_pdf_page and question.type == "mcq":
                 regions = focus.get(origin.sha256, {}).get(question.source_pdf_page, {}).get(
                     question.number
                 )
+            if origin and question.type == "mcq" and row.position == self.record.current_position:
+                transcription = question_html(origin.path, question.number)
             response.append(
                 ExamQuestion(
                     id=question.id,
@@ -341,6 +345,7 @@ class RunningExam:
                     source_document_id=origin.document_id if origin else None,
                     source_year=origin.year if origin else None,
                     source_regions=regions,
+                    transcription_html=transcription,
                     topic_name=topics.get(question.topic_id) if show else None,
                     marks=question.marks,
                     options=[

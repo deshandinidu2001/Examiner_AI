@@ -3,7 +3,9 @@ import type { ExamMode, ExamView, QuizItem, TimerRule } from "../app/lib/exam";
 import { preview } from "./preview";
 import { sourcePdf } from "./fixtures/source-pdf";
 
-async function fixtureApi(page: Page, withSource = false, lookupReady?: Promise<void>) {
+async function fixtureApi(
+  page: Page, withSource = false, lookupReady?: Promise<void>, transcriptions?: string[],
+) {
   const subject = { id: 2, slug: "science", name_en: "Science", name_si: "විද්‍යාව" };
   const history = { id: 3, slug: "history", name_en: "History", name_si: "ඉතිහාසය" };
   const papers = [
@@ -68,6 +70,7 @@ async function fixtureApi(page: Page, withSource = false, lookupReady?: Promise<
         part: "", position, type: quiz ? "mcq" : "essay", source: "past_paper",
         text: quiz ? withSource && position === 2 ? "" : "Which container holds rainwater?" : "වැසි ජලය රැස් කිරීම විස්තර කරන්න.",
         ...(withSource ? { source_document_id: 11, source_pdf_page: quiz ? 1 : 2 } : {}),
+        transcription_html: transcriptions?.[position - 1],
         ...(withSource && quiz ? { source_regions: [
           { left: 100, top: 100 * position, right: 900, bottom: 100 * position + 125 },
         ] } : {}),
@@ -155,6 +158,27 @@ async function openPaper(page: Page) {
   await page.getByRole("button", { name: /^Science/ }).click();
   await page.getByRole("button", { name: "Paper Practice" }).click();
 }
+
+test("Word transcription renders in the question pane with numbered answers", async ({ page }) => {
+  const readState = await fixtureApi(page, true, undefined, [
+    "<p>1. ජලය</p><table><tbody><tr><td>(1) H<sub>2</sub>O</td></tr></tbody></table>",
+    "<p>2. දෙවන ප්‍රශ්නය</p>",
+  ]);
+  await openPaper(page);
+  await startPaper(page);
+  const question = page.locator(".word-question");
+  await expect(question).toContainText("1. ජලය");
+  await expect(question.locator("table sub")).toHaveText("2");
+  await expect(page.locator(".document-viewport")).toHaveCount(0);
+  await page.getByRole("radio", { name: "Answer 1", exact: true }).check();
+  await expect.poll(() => readState()?.questions[0].selected_option_id).toBe(11);
+  await page.getByRole("button", { name: "Next question" }).click();
+  await expect(question).toContainText("2. දෙවන ප්‍රශ්නය");
+  await expect(question).not.toContainText("1. ජලය");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(question).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
+});
 
 test("contextual header supports keyboard, language, account actions and sign-out retry", async ({ page }) => {
   await fixtureApi(page);

@@ -126,6 +126,7 @@ class ExamQuestion(BaseModel):
     source_document_id: int | None = None
     source_year: int | None = None
     source_regions: list[PaperRegion] | None = None
+    transcription_html: str | None = None
     topic_name: str | None = None
     marks: Decimal
     options: list[OptionInfo]

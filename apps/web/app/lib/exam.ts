@@ -25,6 +25,7 @@ export type QuizItem = {
   source_document_id?: number | null;
   source_year?: number | null;
   source_regions?: PaperRegion[] | null;
+  transcription_html?: string | null;
   topic_name?: string | null;
   id: number;
   number: number;

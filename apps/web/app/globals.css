@@ -915,3 +915,29 @@ button:disabled { opacity: .65; cursor: default; }
   .quiz-with-paper .quiz-main .quiz-heading{margin-top:0}
   .exam-strip strong{overflow-wrap:anywhere}
 }
+.quiz-paper.word-question {
+  padding: clamp(18px, 3vw, 42px);
+  overflow: auto;
+  background: var(--surface);
+  font-size: clamp(1rem, 1.1vw, 1.16rem);
+  line-height: 1.85;
+}
+.word-question > div { width: min(100%, 920px); margin-inline: auto; }
+.word-question p { margin-block: 0 .65em; white-space: pre-wrap; overflow-wrap: anywhere; }
+.word-question table { width: 100%; border-collapse: collapse; margin-block: .5em; }
+.word-question td { padding: .25em .6em; vertical-align: top; }
+.word-question td p:last-child { margin-bottom: 0; }
+.word-question .question-grid td { border: 1px solid var(--border); }
+.word-question .question-grid td:first-child p { white-space: nowrap; overflow-wrap: normal; }
+.word-question img { max-width: 100%; height: auto; display: block; margin: .6em auto; }
+.word-question .question-with-figure > tbody > tr > td:has(img) { min-width: 155px; }
+@media (max-width: 900px) {
+  .quiz-paper.word-question { height: auto; }
+}
+@media (max-width: 560px) {
+  .word-question .question-with-figure,
+  .word-question .question-with-figure > tbody,
+  .word-question .question-with-figure > tbody > tr,
+  .word-question .question-with-figure > tbody > tr > td { display: block; }
+  .word-question .question-with-figure > tbody > tr > td { padding-inline: 0; }
+}
