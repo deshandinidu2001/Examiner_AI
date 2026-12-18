@@ -132,7 +132,7 @@ function Results({ start, go, result, copy: t, busy, failed, grade, reset, onSou
   const paper=result.paper_id;
   const subject=si?result.subject_si:result.subject_en;
   const lessonPath = result.lesson_id && result.slug && "/subjects/" + result.slug + "/lessons/" + result.lesson_id;
-  const revisionPath = result.activity === "daily" ? "/study-plan/daily" : undefined;
+  const revisionPath = result.activity === "daily" || result.activity === "weekly" ? "/study-plan/" + result.activity : undefined;
   const learningTotal = result.questions.filter(q => q.accepted?.length).reduce((sum, q) => sum + Number(q.possible), 0);
   const possible = result.activity ? learningTotal : Number(result.possible_marks);
   const mode=result.mode && (si?{mcq:"බහුවරණ",essay:"රචනා",full:"සම්පූර්ණ පත්‍රය"}:{mcq:"MCQ",essay:"Essay",full:"Full paper"})[result.mode];
@@ -172,6 +172,12 @@ function Results({ start, go, result, copy: t, busy, failed, grade, reset, onSou
             <small>{timerLabel(q.time_spent)}</small>
           </div>
           {!!q.accepted?.length && <p>{si?"ඔබේ පිළිතුර":"Your answer"}  {q.chosen??"—"} · {t.correctChoices} {q.accepted.join(", ")}</p>}
+          {q.previous_awarded != null && q.awarded != null && <p>
+            {si ? "පෙර ලකුණු" : "Previous marks"} {Number(q.previous_awarded)} ·
+            {Number(q.awarded) > Number(q.previous_awarded) ? (si ? " වැඩි වී ඇත" : " Improved") :
+              Number(q.awarded) < Number(q.previous_awarded) ? (si ? " අඩු වී ඇත" : " Needs practice") :
+              (si ? " වෙනසක් නැත" : " Same score")}
+          </p>}
           {q.explanation && <p>{q.explanation}</p>}
           {!!q.self_review?.length && <section className="exam-feedback">
             <h4>{si ? "ස්වයං සමාලෝචනය" : "Self-review marking points"}</h4>

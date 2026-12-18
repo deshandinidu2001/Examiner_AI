@@ -73,3 +73,11 @@ class DueQuestion(BaseModel):
     note_path: str | None = None
     due_on: date
     streak: int
+
+
+class WeeklyReview(BaseModel):
+    week_of: date
+    lessons: list[str]
+    mcqs: int
+    written: int
+    latest_session: int | None

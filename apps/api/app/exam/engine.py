@@ -459,6 +459,18 @@ class RunningExam:
         years = dict(db.execute(select(Paper.id, Paper.year).where(
             Paper.id.in_({q.paper_id for _, q in self.rows if q.paper_id})
         )).all())
+        previous: dict[int, Decimal] = {}
+        if self.record.activity == "weekly":
+            for question_id, marks in db.execute(
+                select(SessionAnswer.question_id, Grade.awarded_marks)
+                .select_from(Grade).join(Attempt).join(ExamSession)
+                .join(SessionAnswer, Grade.session_answer_id == SessionAnswer.id)
+                .where(
+                    ExamSession.user_id == self.record.user_id, Attempt.id < attempt.id,
+                    SessionAnswer.question_id.in_([question.id for _, question in self.rows]),
+                ).order_by(Attempt.id.desc())
+            ):
+                previous.setdefault(question_id, marks)
         practice_rubrics: dict[int, list[str]] = defaultdict(list)
         if self.record.activity:
             for point in db.scalars(select(RubricPoint).where(
@@ -487,6 +499,7 @@ class RunningExam:
                     explanation=question.model_answer if question.type == "mcq" or (
                         self.record.activity
                     ) else None,
+                    previous_awarded=previous.get(question.id),
                     self_review=practice_rubrics.get(question.id, []),
                     reference=reference,
                     question_id=question.id,

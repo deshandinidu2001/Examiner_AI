@@ -34,3 +34,13 @@ def test_review_spacing_respects_nonstudy_days():
     assert next_review(friday, 1, weekdays) == date(2026, 12, 21)
     assert next_review(friday, 2, weekdays) == date(2026, 12, 25)
     assert next_review(friday, 1, weekdays, (4, 8)) == date(2026, 12, 23)
+
+
+def test_weekly_review_interleaves_lessons_and_deduplicates():
+    from app.models import Question
+    from app.services.weekly import mix_questions
+
+    one, two, three = [Question(id=key, type="mcq") for key in range(1, 4)]
+    writing = Question(id=4, type="structured")
+    assert mix_questions([[one, two], [one, three, writing]]) == [one, three, two, writing]
+    assert mix_questions([[], []]) == []

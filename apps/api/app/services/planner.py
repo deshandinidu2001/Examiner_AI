@@ -23,6 +23,7 @@ from app.models import (
 from app.schemas.planner import PlanCalendar, PlannedTask, PlanPreferences, PlanSchedule, calendar
 from app.services.learning import published_lessons, quick_check_questions
 from app.services.revision import revision_queue, sync_revision
+from app.services.weekly import weekly_content
 
 
 @dataclass(frozen=True)
@@ -133,6 +134,20 @@ def daily_tasks(db: Session, owner: int, plan: PlanCalendar) -> list[Task]:
     )]
 
 
+def weekly_tasks(db: Session, owner: int, plan: PlanCalendar) -> list[Task]:
+    review, items = weekly_content(db, owner, plan)
+    if not items or review.latest_session:
+        return []
+    week_end = review.week_of + timedelta(days=7)
+    first = max(review.week_of, plan.today)
+    days = list(study_dates(first, min(week_end, plan.preferences.exam_date),
+                            plan.preferences.weekdays))
+    return [Task(
+        f"weekly-{review.week_of.isoformat()}", "weekly", "", "/study-plan/weekly", "weekly",
+        review.mcqs * 2 + review.written * 5, 20, days[-1] if days else plan.today,
+    )]
+
+
 def saved_plan(db: Session, owner: int) -> StudyPlan:
     row = db.scalar(select(StudyPlan).where(StudyPlan.user_id == owner).with_for_update())
     if row is None:
@@ -158,7 +173,7 @@ def regenerate(db: Session, owner: int, now: datetime) -> PlanSchedule:
     tasks = [
         task for task in (
             daily_tasks(db, owner, plan) + lesson_tasks(db, owner, lessons, completed)
-            + timed_tasks(db, owner, plan)
+            + timed_tasks(db, owner, plan) + weekly_tasks(db, owner, plan)
         )
         if task.key not in records or records[task.key].completed_at is None
     ]

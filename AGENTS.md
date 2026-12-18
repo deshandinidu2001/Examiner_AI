@@ -263,7 +263,7 @@ This sequence supersedes the pending navigation plan. Commits 42 and 43 provide 
 | 8 | Reproducible daily scheduling and rebalancing | done | 69 |
 | 9 | Today, This Week, and Exam Countdown | done | 70 |
 | 10 | Daily revision driven by submitted mistakes | done | 71 |
-| 11 | Weekly mixed review and priority updates | planned | 72 |
+| 11 | Weekly mixed review and priority updates | done | 72 |
 | 12 | Admin publication and reviewed Science pilot | planned | 73 |
 | 13 | Full lesson and revision journey verification | planned | 74 |
 
@@ -423,3 +423,4 @@ This sequence supersedes the pending navigation plan. Commits 42 and 43 provide 
 | 69 | feat(planner): generate and rebalance daily study tasks | 2026-12-18 | Schedule deterministic lesson and timed-practice tasks within daily capacity, retaining completed work. |
 | 70 | feat(web): add the today view and exam countdown | 2026-12-18 | Add bilingual schedule views, countdown, task links, completion and rescheduling. |
 | 71 | feat(revision): schedule daily reviews from mistakes | 2026-12-18 | Schedule keyed mistakes and skipped answers with account-scoped retakes and configurable spacing. |
+| 72 | feat(revision): add weekly mixed review and plan updates | 2026-12-18 | Mix reviewed questions from studied lessons and feed revision results into the next schedule. |

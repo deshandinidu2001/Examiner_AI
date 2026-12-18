@@ -1002,3 +1002,6 @@ button:disabled { opacity: .65; cursor: default; }
 .plan-preferences, .plan-unscheduled { margin-block: 18px; border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
 .plan-preferences summary, .plan-unscheduled summary { cursor: pointer; font-weight: 650; }
 .plan-preferences form { margin-top: 14px; }
+
+.weekly-content { padding: 12px 18px; }
+.weekly-content ul { margin-block: 10px; }

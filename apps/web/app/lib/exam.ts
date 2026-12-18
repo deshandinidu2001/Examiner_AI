@@ -82,6 +82,7 @@ export type ExamResult = {
   possible_marks: string;
   pending: boolean;
   questions: {
+    previous_awarded?: string | null;
     flagged?:boolean;number?:number;year?:number;chosen?:number;accepted?:number[];
     explanation?:string;reference?:TextbookReference; self_review?: string[];
     question_id?: number;

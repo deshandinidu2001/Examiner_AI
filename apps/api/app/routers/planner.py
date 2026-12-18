@@ -6,10 +6,18 @@ from sqlalchemy.orm import Session
 from app.models import StudyPlan, StudyTask, Subject
 from app.routers.exam import Actor, Clock, Schedule, Store
 from app.schemas.exam import ExamView
-from app.schemas.planner import DueQuestion, PlanCalendar, PlanPreferences, PlanSchedule, calendar
+from app.schemas.planner import (
+    DueQuestion,
+    PlanCalendar,
+    PlanPreferences,
+    PlanSchedule,
+    WeeklyReview,
+    calendar,
+)
 from app.services.learning import learning_exam, published_lessons
 from app.services.planner import regenerate, saved_plan
 from app.services.revision import revision_queue, sync_revision
+from app.services.weekly import weekly_content
 
 router = APIRouter(prefix="/study-plan", tags=["study plan"])
 
@@ -91,6 +99,28 @@ def start_daily(
         if not due:
             raise HTTPException(409, "No questions are due for revision today.")
         exam = learning_exam(db, user.id, due[0].subject_id, now, due, "daily")
+        view = exam.public_view(now)
+    background.add_task(queue, view.id, view.deadline_at)
+    return view
+
+
+@router.get("/weekly")
+def read_weekly(engine: Store, user: Actor, now: Clock) -> WeeklyReview:
+    with Session(engine) as db, db.begin():
+        plan = calendar(PlanPreferences.model_validate(saved_plan(db, user.id)), now)
+        return weekly_content(db, user.id, plan)[0]
+
+
+@router.post("/weekly", status_code=201)
+def start_weekly(
+    engine: Store, user: Actor, now: Clock, background: BackgroundTasks, queue: Schedule,
+) -> ExamView:
+    with Session(engine) as db, db.begin():
+        plan = calendar(PlanPreferences.model_validate(saved_plan(db, user.id)), now)
+        _, items = weekly_content(db, user.id, plan)
+        if not items:
+            raise HTTPException(409, "No reviewed questions are available for this week.")
+        exam = learning_exam(db, user.id, items[0].subject_id, now, items, "weekly")
         view = exam.public_view(now)
     background.add_task(queue, view.id, view.deadline_at)
     return view

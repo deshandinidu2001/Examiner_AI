@@ -5,6 +5,8 @@ import { api, type Language, type Subject } from "../lib/api";
 
 const copy = {
   en: {
+    weekly: "Weekly revision", noWeekly: "No reviewed questions from your studied lessons yet.",
+    previous: "Open latest result", mcqs: "MCQs", written: "written",
     daily: "Daily revision", allCaughtUp: "No questions are due today.", startReview: "Start or resume revision",
     question: "Question", readNote: "Open lesson notes",
     today: "Today", week: "This Week", countdown: "Exam countdown", remaining: "days remaining",
@@ -21,6 +23,8 @@ const copy = {
     days: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
   },
   si: {
+    weekly: "සති පුනරීක්ෂණය", noWeekly: "ඉගෙනගත් පාඩම් සඳහා සමාලෝචිත ප්‍රශ්න තවම නැත.",
+    previous: "නවතම ප්‍රතිඵලය අරින්න", mcqs: "බහුවරණ", written: "ලිඛිත",
     daily: "දෛනික පුනරීක්ෂණය", allCaughtUp: "අද පුනරීක්ෂණයට ප්‍රශ්න නැත.",
     startReview: "පුනරීක්ෂණය අරඹන්න", question: "ප්‍රශ්නය", readNote: "පාඩම් සටහන් අරින්න",
     today: "අද", week: "මෙම සතිය", countdown: "විභාගයට ඉතිරි කාලය", remaining: "දින ඉතිරි",
@@ -75,7 +79,9 @@ type PlannerProps = {
 };
 
 export function StudyPlanner(props: PlannerProps) {
-  return props.pathname === "/study-plan/daily" ? <DailyRevision {...props} /> : <Planner {...props} />;
+  if (props.pathname.endsWith("/daily")) return <DailyRevision {...props} />;
+  if (props.pathname.endsWith("/weekly")) return <WeeklyRevision {...props} />;
+  return <Planner {...props} />;
 }
 
 function Planner({ language, subjects }: PlannerProps) {
@@ -157,7 +163,7 @@ function Planner({ language, subjects }: PlannerProps) {
   function taskList(items: Task[], allowDone: boolean) {
     return items.length ? <ul className="plan-tasks">{items.map(task => <li key={task.key}>
       <div>
-        <strong>{task.kind === "daily" ? t.daily : task.title}</strong>
+        <strong>{task.kind === "daily" ? t.daily : task.kind === "weekly" ? t.weekly : task.title}</strong>
         <small>{t.reason[task.reason]} · {task.minutes} {t.duration}
           {view !== "today" && task.scheduled_for ? " · " + task.scheduled_for : ""}</small>
       </div>
@@ -187,6 +193,10 @@ function Planner({ language, subjects }: PlannerProps) {
         <h2>{t.timed}</h2>
       </>}
       {taskList(destination, true)}
+      <div className="plan-tools">
+        <Link className="secondary" href="/study-plan/daily">{t.daily}</Link>
+        <Link className="secondary" href="/study-plan/weekly">{t.weekly}</Link>
+      </div>
       {!!unscheduled.length && <details className="plan-unscheduled"><summary>{t.unscheduled} ({unscheduled.length})</summary>
         {taskList(unscheduled, false)}
       </details>}
@@ -274,5 +284,60 @@ function DailyRevision({ language, subjects, openExam }: PlannerProps) {
     </> : null}
     {(items?.length === 0 || empty) && <p role="status" className="learning-empty">{t.allCaughtUp}</p>}
     {!items && !error && <p role="status">{t.loading}</p>}
+  </section>;
+}
+
+
+function WeeklyRevision({ language, openExam }: PlannerProps) {
+  const t = copy[language];
+  const [review, setReview] = useState<{
+    week_of: string; lessons: string[]; mcqs: number; written: number; latest_session: number | null;
+  }>();
+  const [error, setError] = useState(false);
+  const [starting, setStarting] = useState(false);
+  useEffect(() => {
+    const controller = new AbortController();
+    api("/study-plan/weekly", { signal: controller.signal }).then(async response => {
+      if (!response.ok) throw new Error();
+      const value = await response.json();
+      if (!controller.signal.aborted) setReview(value);
+    }).catch(() => { if (!controller.signal.aborted) setError(true); });
+    return () => controller.abort();
+  }, []);
+
+  async function open(session?: number) {
+    setStarting(true);
+    setError(false);
+    try {
+      if (session === undefined) {
+        const response = await api("/study-plan/weekly", { method: "POST" });
+        if (!response.ok) throw new Error();
+        session = (await response.json()).id as number;
+      }
+      await openExam(session);
+    } catch {
+      setError(true);
+    } finally {
+      setStarting(false);
+    }
+  }
+
+  return <section className="learning-page">
+    <header className="learning-heading"><h1 className="page-title">{t.weekly}</h1></header>
+    <Link href="/study-plan">{t.title}</Link>
+    {error && <p role="alert" className="error">{t.failed}</p>}
+    {!review && !error && <p role="status">{t.loading}</p>}
+    {review && <section className="lesson-shelf">
+      <h2>{review.week_of}</h2>
+      {review.mcqs || review.written ? <div className="weekly-content">
+        <p>{review.mcqs} {t.mcqs} · {review.written} {t.written}</p>
+        <ul>{review.lessons.map((lesson, i) => <li key={i}>{lesson}</li>)}</ul>
+        <button className="primary" disabled={starting} onClick={() => void open()}>{t.startReview}</button>
+      </div> : <p className="weekly-content">{t.noWeekly}</p>}
+      {review.latest_session && <div className="weekly-content">
+        <button className="secondary" disabled={starting}
+          onClick={() => void open(review.latest_session ?? undefined)}>{t.previous}</button>
+      </div>}
+    </section>}
   </section>;
 }

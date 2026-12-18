@@ -169,6 +169,7 @@ class ExamView(BaseModel):
 
 
 class ResultItem(BaseModel):
+    previous_awarded: Decimal | None = None
     self_review: list[str] = Field(default_factory=list)
     flagged: bool = False
     number: int | None = None
