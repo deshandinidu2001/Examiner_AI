@@ -37,3 +37,16 @@ class StudyTask(Base):
     minutes: Mapped[int] = mapped_column(SmallInteger)
     scheduled_for: Mapped[date | None]
     completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class RevisionItem(Base):
+    __tablename__ = "revision_items"
+
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("study_plans.user_id", ondelete="CASCADE"), primary_key=True
+    )
+    question_id: Mapped[int] = mapped_column(ForeignKey("questions.id"), primary_key=True)
+    last_attempt_id: Mapped[int] = mapped_column(ForeignKey("attempts.id"))
+    lesson_id: Mapped[int | None] = mapped_column(ForeignKey("lessons.id"))
+    due_on: Mapped[date]
+    streak: Mapped[int] = mapped_column(SmallInteger)

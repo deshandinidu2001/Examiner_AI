@@ -64,3 +64,12 @@ class PlanSchedule(PlanCalendar):
     tasks: list[PlannedTask]
     lessons_completed: int
     lessons_available: int
+
+
+class DueQuestion(BaseModel):
+    id: int
+    title: str
+    subject: str
+    note_path: str | None = None
+    due_on: date
+    streak: int

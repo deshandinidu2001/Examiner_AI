@@ -346,7 +346,7 @@ export function Workspace() {
                 await desk.resume(id);
                 if (examDesk.current) navigate("/practice");
               }} />}
-            {section === "study-plan" && <StudyPlanner language={language} subjects={subjects} />}
+            {section === "study-plan" && <StudyPlanner language={language} subjects={subjects} pathname={pathname} openExam={openExam} />}
             {section === "lessons" && subject && <LessonDesk key={pathname} subject={subject}
               lessonId={lessonId} noteVariant={depth === 6 ? pathname.split("/")[5] : undefined} language={language} go={navigate} onSource={setSource} openExam={openExam} />}
             {section === "study" && <StudyDesk key={pathname} lessonId={lessonId} accountId={account.id} language={language}

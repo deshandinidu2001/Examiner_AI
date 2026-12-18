@@ -9,6 +9,7 @@ export type Destination =
 
 export function destination(path: string): Destination | null {
   if (path === "/login" || path === "/register" || path === "/" || path === "/subjects") return { view: "subjects" };
+  if (path === "/study-plan/daily") return { view: "study-plan" };
   const global = globalViews.find((view) => path === "/" + view);
   if (global) return { view: global };
 

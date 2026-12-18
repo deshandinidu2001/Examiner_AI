@@ -22,6 +22,7 @@ from app.models import (
 )
 from app.schemas.planner import PlanCalendar, PlannedTask, PlanPreferences, PlanSchedule, calendar
 from app.services.learning import published_lessons, quick_check_questions
+from app.services.revision import revision_queue, sync_revision
 
 
 @dataclass(frozen=True)
@@ -120,6 +121,18 @@ def timed_tasks(db: Session, owner: int, plan: PlanCalendar) -> list[Task]:
     ]
 
 
+def daily_tasks(db: Session, owner: int, plan: PlanCalendar) -> list[Task]:
+    queue = revision_queue(db, owner, plan)
+    if not queue:
+        return []
+    earliest = max(queue[0][0].due_on, plan.today)
+    batch = [item for item, _, _ in queue if item.due_on <= earliest][:5]
+    return [Task(
+        f"daily-{earliest.isoformat()}-{batch[0].last_attempt_id}-{batch[0].question_id}",
+        "daily", "", "/study-plan/daily", "mistake", len(batch) * 2, 5, earliest,
+    )]
+
+
 def saved_plan(db: Session, owner: int) -> StudyPlan:
     row = db.scalar(select(StudyPlan).where(StudyPlan.user_id == owner).with_for_update())
     if row is None:
@@ -130,6 +143,7 @@ def saved_plan(db: Session, owner: int) -> StudyPlan:
 def regenerate(db: Session, owner: int, now: datetime) -> PlanSchedule:
     row = saved_plan(db, owner)
     plan = calendar(PlanPreferences.model_validate(row), now)
+    sync_revision(db, owner, plan.preferences)
     lessons = learner_lessons(db, plan.preferences.subject_ids)
     completed = set(db.scalars(select(LessonReading.lesson_id).where(
         LessonReading.user_id == owner, LessonReading.completed_at.is_not(None),
@@ -142,7 +156,10 @@ def regenerate(db: Session, owner: int, now: datetime) -> PlanSchedule:
         if task.completed_at is not None and task.scheduled_for:
             occupied[task.scheduled_for] += task.minutes
     tasks = [
-        task for task in lesson_tasks(db, owner, lessons, completed) + timed_tasks(db, owner, plan)
+        task for task in (
+            daily_tasks(db, owner, plan) + lesson_tasks(db, owner, lessons, completed)
+            + timed_tasks(db, owner, plan)
+        )
         if task.key not in records or records[task.key].completed_at is None
     ]
     assigned = allocate(tasks, plan, occupied)

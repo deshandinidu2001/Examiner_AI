@@ -132,6 +132,7 @@ function Results({ start, go, result, copy: t, busy, failed, grade, reset, onSou
   const paper=result.paper_id;
   const subject=si?result.subject_si:result.subject_en;
   const lessonPath = result.lesson_id && result.slug && "/subjects/" + result.slug + "/lessons/" + result.lesson_id;
+  const revisionPath = result.activity === "daily" ? "/study-plan/daily" : undefined;
   const learningTotal = result.questions.filter(q => q.accepted?.length).reduce((sum, q) => sum + Number(q.possible), 0);
   const possible = result.activity ? learningTotal : Number(result.possible_marks);
   const mode=result.mode && (si?{mcq:"බහුවරණ",essay:"රචනා",full:"සම්පූර්ණ පත්‍රය"}:{mcq:"MCQ",essay:"Essay",full:"Full paper"})[result.mode];
@@ -139,7 +140,8 @@ function Results({ start, go, result, copy: t, busy, failed, grade, reset, onSou
     <section className="results-page">
       <div className="result-header">
         <h2>{t.result}</h2>
-        <button className="secondary" type="button" disabled={busy} onClick={lessonPath ? () => go(lessonPath) : reset}>{lessonPath ?
+        <button className="secondary" type="button" disabled={busy} onClick={lessonPath || revisionPath ? () => go(lessonPath || revisionPath || "/") : reset}>{revisionPath ?
+          (si ? "සැලැස්මට ආපසු" : "Back to revision") : lessonPath ?
           (si ? "පාඩමට ආපසු" : "Back to lesson") : t.again}</button>
       </div>
       <section className="score-band">

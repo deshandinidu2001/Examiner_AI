@@ -5,6 +5,8 @@ import { api, type Language, type Subject } from "../lib/api";
 
 const copy = {
   en: {
+    daily: "Daily revision", allCaughtUp: "No questions are due today.", startReview: "Start or resume revision",
+    question: "Question", readNote: "Open lesson notes",
     today: "Today", week: "This Week", countdown: "Exam countdown", remaining: "days remaining",
     coverage: "lessons read", unscheduled: "Couldn’t fit before the exam", timed: "Upcoming timed practice",
     done: "Mark done", complete: "Done", reschedule: "Reschedule", settings: "Study preferences",
@@ -19,6 +21,8 @@ const copy = {
     days: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
   },
   si: {
+    daily: "දෛනික පුනරීක්ෂණය", allCaughtUp: "අද පුනරීක්ෂණයට ප්‍රශ්න නැත.",
+    startReview: "පුනරීක්ෂණය අරඹන්න", question: "ප්‍රශ්නය", readNote: "පාඩම් සටහන් අරින්න",
     today: "අද", week: "මෙම සතිය", countdown: "විභාගයට ඉතිරි කාලය", remaining: "දින ඉතිරි",
     coverage: "කියවූ පාඩම්", unscheduled: "විභාගයට පෙර සැලසුම් කළ නොහැකි වැඩ",
     timed: "ඉදිරි කාල සීමා සහිත පුහුණුව", done: "අවසන් කරන්න", complete: "අවසන්",
@@ -66,7 +70,15 @@ const initial: Preferences = {
   exam_date: "", subject_ids: [], weekdays: [0, 1, 2, 3, 4], daily_minutes: 45, timezone: "Asia/Colombo",
 };
 
-export function StudyPlanner({ language, subjects }: { language: Language; subjects: Subject[] }) {
+type PlannerProps = {
+  language: Language; subjects: Subject[]; pathname: string; openExam: (id: number) => Promise<void>;
+};
+
+export function StudyPlanner(props: PlannerProps) {
+  return props.pathname === "/study-plan/daily" ? <DailyRevision {...props} /> : <Planner {...props} />;
+}
+
+function Planner({ language, subjects }: PlannerProps) {
   const t = copy[language];
   const [settings, setSettings] = useState(initial);
   const [plan, setPlan] = useState<Calendar>();
@@ -145,7 +157,7 @@ export function StudyPlanner({ language, subjects }: { language: Language; subje
   function taskList(items: Task[], allowDone: boolean) {
     return items.length ? <ul className="plan-tasks">{items.map(task => <li key={task.key}>
       <div>
-        <strong>{task.title}</strong>
+        <strong>{task.kind === "daily" ? t.daily : task.title}</strong>
         <small>{t.reason[task.reason]} · {task.minutes} {t.duration}
           {view !== "today" && task.scheduled_for ? " · " + task.scheduled_for : ""}</small>
       </div>
@@ -202,5 +214,65 @@ export function StudyPlanner({ language, subjects }: { language: Language; subje
         {plan.study_days} {t.studyDays} · {plan.study_minutes} {t.available}</p>}
       <button className="primary" type="submit" disabled={saving || !settings.weekdays.length || !settings.subject_ids.length}>{t.save}</button>
     </form></details>}
+  </section>;
+}
+
+
+type DueQuestion = { id: number; title: string; subject: string; note_path?: string; due_on: string };
+
+function DailyRevision({ language, subjects, openExam }: PlannerProps) {
+  const t = copy[language];
+  const [items, setItems] = useState<DueQuestion[]>();
+  const [error, setError] = useState(false);
+  const [starting, setStarting] = useState(false);
+  const [empty, setEmpty] = useState(false);
+  const [reload, setReload] = useState(0);
+  useEffect(() => {
+    const controller = new AbortController();
+    api("/study-plan/daily", { signal: controller.signal }).then(async response => {
+      if (!response.ok) throw new Error();
+      const rows: DueQuestion[] = await response.json();
+      if (!controller.signal.aborted) setItems(rows);
+    }).catch(() => { if (!controller.signal.aborted) setError(true); });
+    return () => controller.abort();
+  }, [reload]);
+
+  async function start() {
+    setStarting(true);
+    setError(false);
+    setEmpty(false);
+    try {
+      const response = await api("/study-plan/daily", { method: "POST" });
+      if (response.status === 409) { setEmpty(true); return; }
+      if (!response.ok) throw new Error();
+      const { id } = await response.json();
+      await openExam(id);
+    } catch {
+      setError(true);
+    } finally {
+      setStarting(false);
+    }
+  }
+
+  return <section className="learning-page">
+    <header className="learning-heading"><h1 className="page-title">{t.daily}</h1></header>
+    <Link href="/study-plan">{t.title}</Link>
+    {error && <div className="catalogue-message" role="alert">{t.failed}
+      <button className="secondary" onClick={() => { setError(false); setReload(n => n + 1); }}>{t.retry}</button>
+    </div>}
+    {items?.length ? <>
+      <ul className="plan-tasks">{items.map(item => {
+        const subject = subjects.find(record => record.slug === item.subject);
+        return <li key={item.id}>
+          <div><strong>{t.question} {item.title}</strong><small>
+            {language === "si" ? subject?.name_si : subject?.name_en} · {item.due_on}
+          </small></div>
+          {item.note_path && <Link className="secondary" href={item.note_path}>{t.readNote}</Link>}
+        </li>;
+      })}</ul>
+      <button className="primary" disabled={starting || empty} onClick={() => void start()}>{t.startReview}</button>
+    </> : null}
+    {(items?.length === 0 || empty) && <p role="status" className="learning-empty">{t.allCaughtUp}</p>}
+    {!items && !error && <p role="status">{t.loading}</p>}
   </section>;
 }

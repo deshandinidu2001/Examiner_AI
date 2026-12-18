@@ -1,12 +1,15 @@
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, BackgroundTasks, HTTPException
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from app.models import StudyPlan, StudyTask, Subject
-from app.routers.exam import Actor, Clock, Store
-from app.schemas.planner import PlanCalendar, PlanPreferences, PlanSchedule, calendar
+from app.routers.exam import Actor, Clock, Schedule, Store
+from app.schemas.exam import ExamView
+from app.schemas.planner import DueQuestion, PlanCalendar, PlanPreferences, PlanSchedule, calendar
+from app.services.learning import learning_exam, published_lessons
 from app.services.planner import regenerate, saved_plan
+from app.services.revision import revision_queue, sync_revision
 
 router = APIRouter(prefix="/study-plan", tags=["study plan"])
 
@@ -55,3 +58,39 @@ def mark_done(key: str, engine: Store, user: Actor, now: Clock) -> PlanSchedule:
             task.completed_at = now
             db.flush()
         return regenerate(db, user.id, now)
+
+
+@router.get("/daily")
+def daily_revision(engine: Store, user: Actor, now: Clock) -> list[DueQuestion]:
+    with Session(engine) as db, db.begin():
+        plan = calendar(PlanPreferences.model_validate(saved_plan(db, user.id)), now)
+        sync_revision(db, user.id, plan.preferences)
+        lessons = {lesson.id for lesson in db.scalars(published_lessons())}
+        return [
+            DueQuestion(
+                id=question.id, title=str(question.number), subject=slug,
+                note_path=f"/subjects/{slug}/lessons/{item.lesson_id}"
+                if item.lesson_id in lessons else None,
+                due_on=item.due_on, streak=item.streak,
+            )
+            for item, question, slug in revision_queue(db, user.id, plan)[:20]
+        ]
+
+
+@router.post("/daily", status_code=201)
+def start_daily(
+    engine: Store, user: Actor, now: Clock, background: BackgroundTasks, queue: Schedule,
+) -> ExamView:
+    with Session(engine) as db, db.begin():
+        plan = calendar(PlanPreferences.model_validate(saved_plan(db, user.id)), now)
+        sync_revision(db, user.id, plan.preferences)
+        due = [
+            question for item, question, _ in revision_queue(db, user.id, plan)
+            if item.due_on <= plan.today
+        ][:5]
+        if not due:
+            raise HTTPException(409, "No questions are due for revision today.")
+        exam = learning_exam(db, user.id, due[0].subject_id, now, due, "daily")
+        view = exam.public_view(now)
+    background.add_task(queue, view.id, view.deadline_at)
+    return view

@@ -23,3 +23,14 @@ def test_local_day_capacity_priority_and_missed_days():
     assert all(value is None for value in allocate(
         tasks, calendar(preferences, datetime(2026, 12, 23, tzinfo=UTC)), {}
     ).values())
+
+
+def test_review_spacing_respects_nonstudy_days():
+    from app.services.revision import next_review
+
+    friday = date(2026, 12, 18)
+    weekdays = {0, 2, 4}
+    assert next_review(friday, 0, weekdays) == date(2026, 12, 21)
+    assert next_review(friday, 1, weekdays) == date(2026, 12, 21)
+    assert next_review(friday, 2, weekdays) == date(2026, 12, 25)
+    assert next_review(friday, 1, weekdays, (4, 8)) == date(2026, 12, 23)
