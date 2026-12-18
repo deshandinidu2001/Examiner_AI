@@ -53,12 +53,13 @@ function pageLabel(source: Citation, label: string) {
 }
 
 export function StudyDesk({
-  accountId, language, subjects, initialSubject, active, voiceEnabled, modelSelection, onLibrary,
+  accountId, language, subjects, initialSubject, active, voiceEnabled, modelSelection, onLibrary, lessonId,
 }: {
   accountId: number;
   language: Language;
   subjects: Subject[];
   initialSubject?: string;
+  lessonId?: number;
   active: boolean;
   voiceEnabled: boolean;
   modelSelection: ModelSelection;
@@ -78,7 +79,8 @@ export function StudyDesk({
   const follow = useRef(true);
   const editor = useRef<HTMLTextAreaElement>(null);
   const request = useRef<AbortController>(null);
-  const storageKey = `examiner.chat.${accountId}` + (initialSubject ? "." + initialSubject : "");
+  const storageKey = `examiner.chat.${accountId}` + (initialSubject ? "." + initialSubject : "")
+    + (lessonId ? ".lesson." + lessonId : "");
   const t = copy[language];
   const selected = subjects.find((item) => item.slug === subject);
   const [source, onSource] = useState<TextbookReference>();
@@ -165,7 +167,7 @@ export function StudyDesk({
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({
           question: text, subject: subject || null, topic_id: topic ?? null, model: modelSelection.value,
-          conversation_id: identifier, ...(tutor ? { subject_id: selected?.id } : {}),
+          lesson_id: lessonId, conversation_id: identifier, ...(tutor ? { subject_id: selected?.id } : {}),
         }),
       });
       if (response.status === 429) {
@@ -288,17 +290,17 @@ export function StudyDesk({
               </option>)}
             </select>
           </label>}
-          {topics.length > 0 && <label className="compact-select composer-topic">
+          {!lessonId && topics.length > 0 && <label className="compact-select composer-topic">
             <span className="sr-only">{t.topic}</span>
             <select value={topic ?? ""} onChange={(event) => setTopic(Number(event.target.value) || undefined)}>
               <option value="">{t.allTopics}</option>
               {topics.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
             </select>
           </label>}
-          <ModelPicker selection={modelSelection} language={language} />
+          {!lessonId && <><ModelPicker selection={modelSelection} language={language} />
           <label className="composer-toggle"><input type="checkbox" checked={tutor}
-            onChange={(event) => setTutor(event.target.checked)} /> {t.tutor}</label>
-      {voiceEnabled && active && <VoiceButton key={`${language}/${subject}/${topic ?? ""}`}
+            onChange={(event) => setTutor(event.target.checked)} /> {t.tutor}</label></>}
+      {!lessonId && voiceEnabled && active && <VoiceButton key={`${language}/${subject}/${topic ?? ""}`}
         language={language} subject={subject} topic={topic} disabled={!!pending}
         onActive={setVoiceActive} onSpeech={() => { voiceTurn.current = null; }}
         onTranscript={(text) => { if (text.trim()) voiceTurn.current = addTurn(text); }}

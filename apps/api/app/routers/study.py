@@ -11,6 +11,7 @@ from pydantic import Field, ValidationError
 from pydantic_settings import BaseSettings, SettingsConfigDict
 from sqlalchemy import create_engine
 from sqlalchemy.exc import SQLAlchemyError
+from sqlalchemy.orm import Session
 
 from app.core.telemetry import timed
 from app.db.config import DatabaseSettings
@@ -23,10 +24,11 @@ from app.llm.provider import StructuredLLM
 from app.models import User
 from app.retrieval.rerank import BgeReranker
 from app.retrieval.search import HybridRetriever
-from app.routers.exam import Actor
+from app.routers.exam import Actor, Store
 from app.schemas.study import AskRequest, StudyModelOption, StudyModels
 from app.services.auth import consume_usage, current_user
 from app.services.demo import DemoModel, DemoSearch, enabled
+from app.services.learning import published_lesson
 from app.services.memory import ConversationMemory, ConversationState, conversation_memory
 from app.services.study import StudyService
 
@@ -146,8 +148,13 @@ def ask(
     service: Annotated[StudyService, Depends(study_service)],
     user: Annotated[User, Depends(consume_usage)],
     memory: Annotated[ConversationMemory, Depends(conversation_memory)],
+    engine: Store,
 ) -> StreamingResponse:
-    model = choose_model(request.model, service.llm)
+    if request.lesson_id is not None:
+        with Session(engine) as db:
+            lesson = published_lesson(db, request.lesson_id)
+            request._lesson_scope = lesson.document_id, lesson.chapter, lesson.source_sha256
+    model = choose_model("local" if request.lesson_id else request.model, service.llm)
     if model is not service.llm:
         service = service.with_model(model)
     return StreamingResponse(

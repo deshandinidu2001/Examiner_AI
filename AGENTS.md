@@ -255,7 +255,7 @@ This sequence supersedes the pending navigation plan. Commits 42 and 43 provide 
 | --- | --- | --- | --- |
 | 1 | Workflow design and Science pilot coverage | done | 62 |
 | 2 | Textbook-linked lesson catalogue and published API | done | 63 |
-| 3 | Subject lesson browsing and bilingual reader | planned | 64 |
+| 3 | Subject lesson browsing and bilingual reader | done | 64 |
 | 4 | Key theory and saved short notes | planned | 65 |
 | 5 | Lesson MCQ and written quick checks | planned | 66 |
 | 6 | Lesson completion, practice outcomes, and mistakes | planned | 67 |
@@ -415,3 +415,4 @@ This sequence supersedes the pending navigation plan. Commits 42 and 43 provide 
 | 61 | feat(exam): add numbered Science Part II answer spaces | 2026-12-16 | Show the Word essay questions and their nested answer labels alongside the saved booklet. |
 | 62 | docs(learning): define lesson and study plan workflows | 2026-12-18 | Map reusable services, audit local Science question coverage, and specify the 13-step lesson and revision delivery sequence. |
 | 63 | feat(lessons): add the textbook-linked lesson catalogue | 2026-12-18 | Add a published lesson API backed by current textbook chapters and verified source identity. |
+| 64 | feat(web): add lesson browsing and the lesson reader | 2026-12-18 | Add responsive grade and chapter browsing, an authenticated source viewer, and textbook-scoped chat. |

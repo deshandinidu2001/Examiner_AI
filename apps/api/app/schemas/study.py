@@ -2,7 +2,7 @@ from typing import Literal
 from unicodedata import normalize
 from uuid import UUID
 
-from pydantic import BaseModel, ConfigDict, Field, field_validator
+from pydantic import BaseModel, ConfigDict, Field, PrivateAttr, field_validator
 
 from app.llm.gemini import ModelChoice
 
@@ -25,6 +25,8 @@ class AskRequest(BaseModel):
     question: str = Field(min_length=3, max_length=900)
     subject: str | None = Field(default=None, pattern=r"^[a-z0-9][a-z0-9-]{0,79}$")
     topic_id: int | None = Field(default=None, gt=0)
+    lesson_id: int | None = Field(default=None, gt=0)
+    _lesson_scope: tuple[int, str, str] | None = PrivateAttr(default=None)
     conversation_id: UUID | None = None
     language: Literal["en", "si"] | None = None
     model: ModelChoice | None = None

@@ -16,6 +16,7 @@ import { ExamDesk } from "./exam-desk";
 import dynamic from "next/dynamic";
 import { LibraryDesk, type ViewerSource } from "./library-desk";
 import { StudyDesk } from "./study-desk";
+import { LessonDesk } from "./lesson-desk";
 import { AdminDesk } from "./admin-desk";
 import type { StudyModels } from "./model-picker";
 
@@ -24,7 +25,7 @@ const demo = process.env.NEXT_PUBLIC_EXAMINER_DEMO === "true";
 const ProgressDesk=dynamic(()=>import("./progress-desk").then(m=>m.ProgressDesk),{ssr:false});
 const copy = {
   en: {
-    papers: "Paper Practice", mcqs: "MCQ Practice", missing: "This subject is unavailable.",
+    lessons: "Learn Lessons", papers: "Paper Practice", mcqs: "MCQ Practice", missing: "This subject is unavailable.",
     subjects: "Subjects", tagline: "An open book for your next exam.",
     login: "Sign in", register: "Create account", email: "Email address", password: "Password",
     welcome: "Welcome back", accessIntro: "Sign in to open your study workspace.",
@@ -39,7 +40,7 @@ const copy = {
     unavailable: "The service is unavailable. Try again shortly.",
   },
   si: {
-    papers: "ප්‍රශ්න පත්‍ර පුහුණුව", mcqs: "බහුවරණ ප්‍රශ්න පුහුණුව", missing: "මෙම විෂය ලබාගත නොහැක.",
+    lessons: "පාඩම් ඉගෙන ගන්න", papers: "ප්‍රශ්න පත්‍ර පුහුණුව", mcqs: "බහුවරණ ප්‍රශ්න පුහුණුව", missing: "මෙම විෂය ලබාගත නොහැක.",
     subjects: "විෂයයන්", tagline: "ඔබේ ඊළඟ විභාගයට සූදානම් වන්න.",
     login: "පිවිසෙන්න", register: "ගිණුමක් සාදන්න", email: "විද්‍යුත් තැපැල් ලිපිනය",
     welcome: "නැවත සාදරයෙන් පිළිගනිමු", accessIntro: "ඔබේ අධ්‍යයන කවුළුව විවෘත කිරීමට පිවිසෙන්න.",
@@ -233,7 +234,12 @@ export function Workspace() {
   }
 
   const depth = pathname.split("/").length;
-  const back = (view === "papers" || view==="mcqs") && depth > 4 ? {
+  const lessonId = (view === "study" || view === "lessons") && depth === 5 ?
+    Number(pathname.split("/").at(-1)) : undefined;
+  const back = subject && lessonId ? {
+    label: t.lessons,
+    action: () => navigate(subjectPath(subject.slug, "lessons") + (view === "study" ? "/" + lessonId : "")),
+  } : (view === "papers" || view==="mcqs") && depth > 4 ? {
     label: view==="mcqs"?t.mcqs:t.papers, action:()=>navigate(pathname.split("/").slice(0,-1).join("/")),
   } : !route?.slug && section === "subjects" ? undefined : {
     label: subjectName && section !== "subject" ? subjectName : t.subjects,
@@ -332,7 +338,9 @@ export function Workspace() {
                 await desk.resume(id);
                 if (examDesk.current) navigate("/practice");
               }} />}
-            {section === "study" && <StudyDesk key={subject?.slug ?? account.id} accountId={account.id} language={language}
+            {section === "lessons" && subject && <LessonDesk key={pathname} subject={subject}
+              lessonId={lessonId} language={language} go={navigate} onSource={setSource} />}
+            {section === "study" && <StudyDesk key={pathname} lessonId={lessonId} accountId={account.id} language={language}
               initialSubject={subject?.slug} subjects={subject ? [subject] : subjects}
               active={section === "study"} voiceEnabled={!demo} modelSelection={modelSelection}
               onLibrary={() => navigate(subject ? subjectPath(subject.slug, "library") : "/")} />}

@@ -33,7 +33,8 @@ class Passage:
 
 class Search(Protocol):
     def search(
-        self, question: str, subject: str | None = None, topic_id: int | None = None
+        self, question: str, subject: str | None = None, topic_id: int | None = None,
+        *, lesson_scope: tuple[int, str, str] | None = None,
     ) -> list[Passage]: ...
 
 
@@ -73,7 +74,8 @@ class HybridRetriever:
         self.embedding_lock = Lock()
 
     def search(
-        self, question: str, subject: str | None = None, topic_id: int | None = None
+        self, question: str, subject: str | None = None, topic_id: int | None = None,
+        *, lesson_scope: tuple[int, str, str] | None = None,
     ) -> list[Passage]:
         started = perf_counter()
         offsets = self.embedder.offsets(question)
@@ -109,6 +111,13 @@ class HybridRetriever:
         )
         if subject:
             base = base.where(Subject.slug == subject)
+        if lesson_scope:
+            document, chapter, checksum = lesson_scope
+            base = base.where(
+                TextbookChunk.document_id == document,
+                TextbookChunk.chapter == chapter,
+                TextbookChunk.source_sha256 == checksum,
+            )
         with self.engine.connect() as connection:
             if topic_id:
                 chapters = topic_chapters(connection, topic_id)

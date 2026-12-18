@@ -66,11 +66,12 @@ class StudyService:
         )
 
     def candidates(self, question: str, request: AskRequest) -> dict[int, Passage]:
-        passages = (
-            self.retriever.search(question, request.subject, request.topic_id)
-            if request.topic_id
-            else self.retriever.search(question, request.subject)
-        )
+        if request._lesson_scope:
+            passages = self.retriever.search(question, lesson_scope=request._lesson_scope)
+        elif request.topic_id:
+            passages = self.retriever.search(question, request.subject, request.topic_id)
+        else:
+            passages = self.retriever.search(question, request.subject)
         return {
             item.id: replace(item, text=short_passage(item.text))
             for item in passages

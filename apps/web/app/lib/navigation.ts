@@ -1,5 +1,5 @@
 const globalViews = ["practice", "admin"] as const;
-export const activities = ["study", "papers", "mcqs", "progress", "library"] as const;
+export const activities = ["study", "papers", "mcqs", "progress", "library", "lessons"] as const;
 
 export type GlobalView = "subjects" | typeof globalViews[number];
 export type Activity = typeof activities[number];
@@ -12,6 +12,8 @@ export function destination(path: string): Destination | null {
   const global = globalViews.find((view) => path === "/" + view);
   if (global) return { view: global };
 
+  const lesson = /^\/subjects\/([a-z0-9]+(?:-[a-z0-9]+)*)\/(lessons|study)\/[1-9]\d*$/.exec(path);
+  if (lesson && lesson[1].length <= 80) return { view: lesson[2] as "lessons" | "study", slug: lesson[1] };
   const topic = /^\/subjects\/([a-z0-9]+(?:-[a-z0-9]+)*)\/mcqs\/(10|11)(?:\/[1-9]\d*(?:\/(?:past|model))?)?$/.exec(path);
   if(topic && topic[1].length<=80) return {view:"mcqs",slug:topic[1]};
   const paper = /^\/subjects\/([a-z0-9]+(?:-[a-z0-9]+)*)\/papers\/(mcq|essay|full)(?:\/(\d{4}))?$/.exec(path);

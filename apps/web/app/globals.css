@@ -945,3 +945,31 @@ button:disabled { opacity: .65; cursor: default; }
 @media (max-width: 900px) {
   .booklet-layout .quiz-paper.word-question { max-height: 58dvh; }
 }
+
+.learning-page { width: min(100%, 1140px); margin-inline: auto; padding: clamp(16px, 4vw, 56px); }
+.learning-heading { border-bottom: 1px solid var(--border); padding-bottom: 22px; margin-bottom: 24px; }
+.learning-heading .page-title { margin-block: 6px 10px; font-size: clamp(2.15rem, 5vw, 4rem); }
+.learning-heading p { color: var(--muted); max-width: 65ch; }
+.lesson-shelf { margin-top: 20px; border: 1px solid var(--border); border-radius: 14px; background: white; overflow: hidden; }
+.lesson-shelf h2 { display: flex; gap: 10px; align-items: center; padding: 12px 20px; background: var(--accent-wash); font-size: 1rem; }
+.lesson-row { display: flex; width: 100%; align-items: center; gap: 14px; padding: 18px 20px; border-top: 1px solid var(--border); text-align: start; }
+.lesson-row:hover { background: var(--paper); }
+.lesson-row span:first-child { flex: 1; min-width: 0; }
+.lesson-row strong, .lesson-row small { display: block; overflow-wrap: anywhere; }
+.lesson-row small, .lesson-language { color: var(--muted); }
+.learning-empty { padding: 24px; border: 1px dashed var(--border); border-radius: 14px; margin-top: 16px; }
+.lesson-spread { display: grid; grid-template-columns: minmax(0, 1fr) minmax(190px, 255px); gap: clamp(16px, 4vw, 48px); align-items: start; }
+.lesson-section { margin-bottom: 22px; }
+.lesson-section h3 { font-size: 1.25rem; margin-bottom: 8px; }
+.lesson-section p { max-width: 67ch; line-height: 1.75; margin-bottom: 10px; white-space: pre-wrap; overflow-wrap: anywhere; }
+.lesson-section figure { margin-block: 12px; }
+.lesson-examples { background: var(--accent-wash); padding: 18px; border-radius: 14px; }
+.lesson-examples h2 { margin-bottom: 12px; }
+.lesson-margin { position: sticky; top: 16px; display: grid; gap: 12px; }
+.lesson-margin h2 { font-size: 1rem; margin-top: 8px; }
+.lesson-margin .primary, .lesson-reference { display: flex; gap: 8px; align-items: center; text-align: start; }
+.lesson-reference svg { flex-shrink: 0; }
+@media (max-width: 690px) {
+  .lesson-spread { grid-template-columns: minmax(0, 1fr); }
+  .lesson-margin { position: static; }
+}
