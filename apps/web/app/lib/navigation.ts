@@ -12,6 +12,8 @@ export function destination(path: string): Destination | null {
   const global = globalViews.find((view) => path === "/" + view);
   if (global) return { view: global };
 
+  const note = /^\/subjects\/([a-z0-9]+(?:-[a-z0-9]+)*)\/lessons\/[1-9]\d*\/(?:short|medium|detailed)$/.exec(path);
+  if (note && note[1].length <= 80) return { view: "lessons", slug: note[1] };
   const lesson = /^\/subjects\/([a-z0-9]+(?:-[a-z0-9]+)*)\/(lessons|study)\/[1-9]\d*$/.exec(path);
   if (lesson && lesson[1].length <= 80) return { view: lesson[2] as "lessons" | "study", slug: lesson[1] };
   const topic = /^\/subjects\/([a-z0-9]+(?:-[a-z0-9]+)*)\/mcqs\/(10|11)(?:\/[1-9]\d*(?:\/(?:past|model))?)?$/.exec(path);

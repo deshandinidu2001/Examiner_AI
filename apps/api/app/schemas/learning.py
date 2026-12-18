@@ -30,8 +30,15 @@ class LessonSection(BaseModel):
     figure: PageReference | None = None
 
 
+NoteVariant = Literal["short", "medium", "detailed"]
+
+
 class LessonContent(BaseModel):
     sections: list[LessonSection] = Field(min_length=1, max_length=20)
+    key_theory: list[Paragraph] = Field(default_factory=list, max_length=12)
+    notes: dict[NoteVariant, Annotated[list[Paragraph], Field(min_length=1, max_length=12)]] = (
+        Field(default_factory=dict)
+    )
     examples: list[LessonSection] = Field(default_factory=list, max_length=10)
     references: list[PageReference] = Field(min_length=1, max_length=20)
 
@@ -51,3 +58,11 @@ class LessonCard(BaseModel):
 
 class LessonDetail(LessonCard):
     content: LessonContent
+
+
+class SaveNote(BaseModel):
+    saved: bool
+
+
+class SavedNote(LessonCard):
+    variant: NoteVariant

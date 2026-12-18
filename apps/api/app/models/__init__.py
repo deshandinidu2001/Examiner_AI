@@ -14,7 +14,7 @@ from app.models.content import (
     Topic,
 )
 from app.models.exam import Attempt, ExamSession, Grade, SessionAnswer, User
-from app.models.learning import Lesson
+from app.models.learning import Lesson, SavedLessonNote
 from app.models.progress import TopicProfile
 from app.models.usage import LlmUsage
 
@@ -33,6 +33,7 @@ __all__ = [
     "Question",
     "RefreshToken",
     "RubricPoint",
+    "SavedLessonNote",
     "SessionAnswer",
     "Subject",
     "TextbookChunk",

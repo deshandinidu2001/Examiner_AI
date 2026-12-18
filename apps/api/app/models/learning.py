@@ -36,3 +36,18 @@ class Lesson(Base):
     description: Mapped[str] = mapped_column(Text)
     content: Mapped[dict] = mapped_column(JSONB)
     published: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
+
+
+class SavedLessonNote(Base):
+    __tablename__ = "saved_lesson_notes"
+    __table_args__ = (
+        CheckConstraint("variant IN ('short', 'medium', 'detailed')", name="variant"),
+    )
+
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    lesson_id: Mapped[int] = mapped_column(
+        ForeignKey("lessons.id", ondelete="CASCADE"), primary_key=True
+    )
+    variant: Mapped[str] = mapped_column(String(8), primary_key=True)

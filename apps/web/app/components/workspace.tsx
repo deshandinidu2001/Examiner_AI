@@ -234,8 +234,8 @@ export function Workspace() {
   }
 
   const depth = pathname.split("/").length;
-  const lessonId = (view === "study" || view === "lessons") && depth === 5 ?
-    Number(pathname.split("/").at(-1)) : undefined;
+  const lessonId = (view === "study" || view === "lessons") && depth >= 5 ?
+    Number(pathname.split("/")[4]) : undefined;
   const back = subject && lessonId ? {
     label: t.lessons,
     action: () => navigate(subjectPath(subject.slug, "lessons") + (view === "study" ? "/" + lessonId : "")),
@@ -339,7 +339,7 @@ export function Workspace() {
                 if (examDesk.current) navigate("/practice");
               }} />}
             {section === "lessons" && subject && <LessonDesk key={pathname} subject={subject}
-              lessonId={lessonId} language={language} go={navigate} onSource={setSource} />}
+              lessonId={lessonId} noteVariant={depth === 6 ? pathname.split("/")[5] : undefined} language={language} go={navigate} onSource={setSource} />}
             {section === "study" && <StudyDesk key={pathname} lessonId={lessonId} accountId={account.id} language={language}
               initialSubject={subject?.slug} subjects={subject ? [subject] : subjects}
               active={section === "study"} voiceEnabled={!demo} modelSelection={modelSelection}

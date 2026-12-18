@@ -10,12 +10,17 @@ export type Lesson = {
   id: number; document_id: number; grade: 10 | 11; title: string;
   description: string; chapter: string; language: "en" | "si" | "mixed";
 };
+type Variant = "short" | "medium" | "detailed";
+type SavedNote = Lesson & { variant: Variant };
 type LessonDetail = Lesson & {
-  content: { sections: Section[]; examples: Section[]; references: Page[] };
+  content: { sections: Section[]; examples: Section[]; references: Page[]; key_theory: string[]; notes: Partial<Record<Variant, string[]>> };
 };
 
 const copy = {
   en: {
+    theory: "Key theory", notes: "Short notes", saved: "Saved notes", save: "Save note",
+    remove: "Remove bookmark", noteError: "Couldn’t update saved notes.", noNotes: "No saved notes yet.",
+    short: "Short", medium: "Medium", detailed: "Detailed",
     title: "Learn Lessons", grade: "Grade", open: "Open lesson", loading: "Opening lessons…",
     empty: "No reviewed lessons are available for this grade yet.",
     chapter: "Chapter", examples: "Worked examples", references: "Textbook references",
@@ -23,6 +28,9 @@ const copy = {
     missing: "This lesson is unavailable.", si: "Sinhala", en: "English", mixed: "Bilingual",
   },
   si: {
+    theory: "ප්‍රධාන න්‍යාය", notes: "කෙටි සටහන්", saved: "සුරැකි සටහන්", save: "සටහන සුරකින්න",
+    remove: "සුරැකුම ඉවත් කරන්න", noteError: "සුරැකි සටහන් යාවත්කාලීන කළ නොහැක.", noNotes: "සුරැකි සටහන් නැත.",
+    short: "කෙටි", medium: "මධ්‍යම", detailed: "විස්තරාත්මක",
     title: "පාඩම් ඉගෙන ගන්න", grade: "ශ්‍රේණිය", open: "පාඩම අරින්න", loading: "පාඩම් ලබාගනිමින්…",
     empty: "මෙම ශ්‍රේණියට සමාලෝචිත පාඩම් තවම නැත.",
     chapter: "පරිච්ඡේදය", examples: "විසඳූ උදාහරණ", references: "පෙළපොත් යොමු",
@@ -32,12 +40,17 @@ const copy = {
   },
 };
 
-export function LessonDesk({ subject, language, lessonId, go, onSource }: {
-  subject: Subject; language: Language; lessonId?: number; go: (path: string) => void;
+export function LessonDesk({ subject, language, lessonId, noteVariant, go, onSource }: {
+  subject: Subject; language: Language; lessonId?: number; noteVariant?: string; go: (path: string) => void;
   onSource: (page: TextbookReference) => void;
 }) {
   const t = copy[language];
   const base = subjectPath(subject.slug, "lessons");
+  const [saved, setSaved] = useState<SavedNote[]>([]);
+  const [noteList, showNoteList] = useState(false);
+  const [noteError, setNoteError] = useState(false);
+  const [saving, setSaving] = useState(false);
+  const [chosenVariant, chooseVariant] = useState<Variant>();
   const [grade, setGrade] = useState<10 | 11>(10);
   const [catalogue, setCatalogue] = useState<Lesson[]>();
   const [lesson, setLesson] = useState<LessonDetail>();
@@ -60,6 +73,40 @@ export function LessonDesk({ subject, language, lessonId, go, onSource }: {
     }).catch(() => { if (!controller.signal.aborted) setStatus("failed"); });
     return () => controller.abort();
   }, [lessonId, subject.id, reload]);
+
+  useEffect(() => {
+    const controller = new AbortController();
+    api("/lessons/saved?subject_id=" + subject.id, { signal: controller.signal })
+      .then(async response => {
+        if (!response.ok) throw new Error();
+        const items: SavedNote[] = await response.json();
+        if (!controller.signal.aborted) setSaved(items);
+      }).catch(() => { if (!controller.signal.aborted) setNoteError(true); });
+    return () => controller.abort();
+  }, [subject.id, reload]);
+
+  const variants = lesson ? (["short", "medium", "detailed"] as const)
+    .filter(item => lesson.content.notes?.[item]) : [];
+  const variant = chosenVariant ?? variants.find(item => item === noteVariant) ?? variants[0];
+  const bookmarked = saved.some(note => note.id === lesson?.id && note.variant === variant);
+  async function bookmark() {
+    if (!lesson || !variant || saving) return;
+    setSaving(true);
+    setNoteError(false);
+    try {
+      const result = await api("/lessons/" + lesson.id + "/notes/" + variant, {
+        method: "PUT", body: JSON.stringify({ saved: !bookmarked }),
+      });
+      if (!result.ok) throw new Error();
+      setSaved(items => bookmarked ?
+        items.filter(item => item.id !== lesson.id || item.variant !== variant) :
+        [...items, { ...lesson, variant }]);
+    } catch {
+      setNoteError(true);
+    } finally {
+      setSaving(false);
+    }
+  }
 
   function pageButton(page: Page) {
     return <button className="secondary lesson-reference" onClick={() => lesson && onSource({
@@ -85,6 +132,15 @@ export function LessonDesk({ subject, language, lessonId, go, onSource }: {
     {status === "missing" && <p role="status">{t.missing}</p>}
     {status === "failed" && <div className="catalogue-message" role="alert">{t.failed}
       <button className="secondary" onClick={() => { setStatus("loading"); setReload(n => n + 1); }}>{t.retry}</button></div>}
+    {noteError && <p className="error" role="alert">{t.noteError}</p>}
+    {catalogue && <button className="secondary" aria-expanded={noteList}
+      onClick={() => showNoteList(value => !value)}>{t.saved}</button>}
+    {noteList && <section className="lesson-shelf"><h2>{t.saved}</h2>
+      {saved.length ? saved.map(item => <button className="lesson-row"
+        key={item.id + item.variant} onClick={() => go(base + "/" + item.id + "/" + item.variant)}>
+        <span>{item.title}</span><small>{t[item.variant]}</small>
+      </button>) : <p className="learning-empty">{t.noNotes}</p>}
+    </section>}
     {catalogue && <>
       <div className="segments" aria-label={t.grade}>
         {([10, 11] as const).map(item =>
@@ -109,6 +165,18 @@ export function LessonDesk({ subject, language, lessonId, go, onSource }: {
       <div className="lesson-spread">
         <article lang={lesson.language === "mixed" ? undefined : lesson.language}>
           {sections(lesson.content.sections)}
+          {!!lesson.content.key_theory?.length && <section className="lesson-section">
+            <h2>{t.theory}</h2><ul>{lesson.content.key_theory.map((point, i) => <li key={i}>{point}</li>)}</ul>
+          </section>}
+          {variant && <section className="lesson-section lesson-examples">
+            <h2>{t.notes}</h2>
+            <div className="segments">{variants.map(item => <button key={item} aria-pressed={variant === item}
+              onClick={() => chooseVariant(item)}>{t[item]}</button>)}</div>
+            {lesson.content.notes[variant]?.map((point, i) => <p key={i}>{point}</p>)}
+            <button className="secondary" disabled={saving} onClick={bookmark}>
+              {bookmarked ? t.remove : t.save}
+            </button>
+          </section>}
           {!!lesson.content.examples.length && <section className="lesson-examples">
             <h2>{t.examples}</h2>{sections(lesson.content.examples)}
           </section>}
