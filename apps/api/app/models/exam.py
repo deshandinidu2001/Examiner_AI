@@ -58,6 +58,8 @@ class ExamSession(Base):
     id: Mapped[int] = mapped_column(primary_key=True)
     user_id: Mapped[int] = mapped_column(ForeignKey("users.id"), index=True)
     paper_id: Mapped[int | None] = mapped_column(ForeignKey("papers.id"))
+    lesson_id: Mapped[int | None] = mapped_column(ForeignKey("lessons.id"))
+    activity: Mapped[str | None] = mapped_column(String(12))
     timer_mode: Mapped[str] = mapped_column(String(12), server_default="total_only")
     per_question_seconds: Mapped[int | None]
     on_expiry: Mapped[str | None] = mapped_column(String(16))

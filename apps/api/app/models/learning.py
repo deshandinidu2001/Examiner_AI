@@ -51,3 +51,13 @@ class SavedLessonNote(Base):
         ForeignKey("lessons.id", ondelete="CASCADE"), primary_key=True
     )
     variant: Mapped[str] = mapped_column(String(8), primary_key=True)
+
+
+class LessonQuestion(Base):
+    __tablename__ = "lesson_questions"
+
+    lesson_id: Mapped[int] = mapped_column(
+        ForeignKey("lessons.id", ondelete="CASCADE"), primary_key=True
+    )
+    question_id: Mapped[int] = mapped_column(ForeignKey("questions.id"), primary_key=True)
+    position: Mapped[int] = mapped_column()

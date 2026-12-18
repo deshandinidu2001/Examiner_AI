@@ -13,11 +13,14 @@ export type Lesson = {
 type Variant = "short" | "medium" | "detailed";
 type SavedNote = Lesson & { variant: Variant };
 type LessonDetail = Lesson & {
+  mcqs: number; written: number;
   content: { sections: Section[]; examples: Section[]; references: Page[]; key_theory: string[]; notes: Partial<Record<Variant, string[]>> };
 };
 
 const copy = {
   en: {
+    check: "Start or resume quick check", mcqs: "MCQs", written: "written questions",
+    noCheck: "No reviewed questions yet.", startError: "Couldn’t open the quick check. Try again.",
     theory: "Key theory", notes: "Short notes", saved: "Saved notes", save: "Save note",
     remove: "Remove bookmark", noteError: "Couldn’t update saved notes.", noNotes: "No saved notes yet.",
     short: "Short", medium: "Medium", detailed: "Detailed",
@@ -28,6 +31,8 @@ const copy = {
     missing: "This lesson is unavailable.", si: "Sinhala", en: "English", mixed: "Bilingual",
   },
   si: {
+    check: "කෙටි පුහුණුව අරඹන්න", mcqs: "බහුවරණ", written: "ලිඛිත ප්‍රශ්න",
+    noCheck: "සමාලෝචිත ප්‍රශ්න තවම නැත.", startError: "කෙටි පුහුණුව විවෘත කළ නොහැකි විය.",
     theory: "ප්‍රධාන න්‍යාය", notes: "කෙටි සටහන්", saved: "සුරැකි සටහන්", save: "සටහන සුරකින්න",
     remove: "සුරැකුම ඉවත් කරන්න", noteError: "සුරැකි සටහන් යාවත්කාලීන කළ නොහැක.", noNotes: "සුරැකි සටහන් නැත.",
     short: "කෙටි", medium: "මධ්‍යම", detailed: "විස්තරාත්මක",
@@ -40,14 +45,17 @@ const copy = {
   },
 };
 
-export function LessonDesk({ subject, language, lessonId, noteVariant, go, onSource }: {
+export function LessonDesk({ subject, language, lessonId, noteVariant, go, onSource, openExam }: {
   subject: Subject; language: Language; lessonId?: number; noteVariant?: string; go: (path: string) => void;
   onSource: (page: TextbookReference) => void;
+  openExam: (id: number) => Promise<void>;
 }) {
   const t = copy[language];
   const base = subjectPath(subject.slug, "lessons");
   const [saved, setSaved] = useState<SavedNote[]>([]);
   const [noteList, showNoteList] = useState(false);
+  const [starting, setStarting] = useState(false);
+  const [startError, setStartError] = useState(false);
   const [noteError, setNoteError] = useState(false);
   const [saving, setSaving] = useState(false);
   const [chosenVariant, chooseVariant] = useState<Variant>();
@@ -105,6 +113,22 @@ export function LessonDesk({ subject, language, lessonId, noteVariant, go, onSou
       setNoteError(true);
     } finally {
       setSaving(false);
+    }
+  }
+
+  async function startCheck() {
+    if (!lesson || starting) return;
+    setStarting(true);
+    setStartError(false);
+    try {
+      const response = await api("/lessons/" + lesson.id + "/quick-check", { method: "POST" });
+      if (!response.ok) throw new Error();
+      const { id } = await response.json();
+      await openExam(id);
+    } catch {
+      setStartError(true);
+    } finally {
+      setStarting(false);
     }
   }
 
@@ -185,6 +209,11 @@ export function LessonDesk({ subject, language, lessonId, noteVariant, go, onSou
           <button className="primary" onClick={() => go(subjectPath(subject.slug, "study") + "/" + lesson.id)}>
             <MessagesSquare size={18} aria-hidden="true" /> {t.ask}
           </button>
+          {lesson.mcqs || lesson.written ? <>
+            <p>{lesson.mcqs} {t.mcqs} · {lesson.written} {t.written}</p>
+            <button className="secondary" disabled={starting} onClick={startCheck}>{t.check}</button>
+          </> : <p>{t.noCheck}</p>}
+          {startError && <p className="error" role="alert">{t.startError}</p>}
           <h2>{t.references}</h2>
           {lesson.content.references.map((page, index) => <div key={index}>{pageButton(page)}</div>)}
         </aside>

@@ -92,6 +92,7 @@ def resumable_exam(
         .where(
             ExamSession.user_id == user.id,
             ExamSession.status == "active",
+            ExamSession.activity.is_(None),
             ExamSession.deadline_at > now,
         )
         .order_by(

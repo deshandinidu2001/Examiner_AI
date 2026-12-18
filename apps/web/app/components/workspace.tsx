@@ -233,6 +233,13 @@ export function Workspace() {
     setSource(undefined);
   }
 
+  async function openExam(id: number) {
+    const desk = examDesk.current;
+    if (!desk) throw new Error("Exam unavailable");
+    await desk.resume(id);
+    navigate("/practice");
+  }
+
   const depth = pathname.split("/").length;
   const lessonId = (view === "study" || view === "lessons") && depth >= 5 ?
     Number(pathname.split("/")[4]) : undefined;
@@ -339,7 +346,7 @@ export function Workspace() {
                 if (examDesk.current) navigate("/practice");
               }} />}
             {section === "lessons" && subject && <LessonDesk key={pathname} subject={subject}
-              lessonId={lessonId} noteVariant={depth === 6 ? pathname.split("/")[5] : undefined} language={language} go={navigate} onSource={setSource} />}
+              lessonId={lessonId} noteVariant={depth === 6 ? pathname.split("/")[5] : undefined} language={language} go={navigate} onSource={setSource} openExam={openExam} />}
             {section === "study" && <StudyDesk key={pathname} lessonId={lessonId} accountId={account.id} language={language}
               initialSubject={subject?.slug} subjects={subject ? [subject] : subjects}
               active={section === "study"} voiceEnabled={!demo} modelSelection={modelSelection}

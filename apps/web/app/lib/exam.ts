@@ -72,6 +72,7 @@ export type ExamView = {
   questions: QuizItem[];
 };
 export type ExamResult = {
+  activity?: string; lesson_id?: number;
   subject_id?:number; slug?:string; subject_en?:string; subject_si?:string;
   mode?:ExamMode;year?:number;paper_id?:number;elapsed?:number;
   booklet?: Booklet | null;
@@ -82,7 +83,7 @@ export type ExamResult = {
   pending: boolean;
   questions: {
     flagged?:boolean;number?:number;year?:number;chosen?:number;accepted?:number[];
-    explanation?:string;reference?:TextbookReference;
+    explanation?:string;reference?:TextbookReference; self_review?: string[];
     question_id?: number;
     position: number;
     awarded: string | null;

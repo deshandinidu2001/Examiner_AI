@@ -1,12 +1,13 @@
 from typing import Annotated
 
-from fastapi import APIRouter, HTTPException, Query
+from fastapi import APIRouter, BackgroundTasks, HTTPException, Query
 from sqlalchemy import delete
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from app.models import SavedLessonNote
-from app.routers.exam import Actor, Store
+from app.models import Document, SavedLessonNote
+from app.routers.exam import Actor, Clock, Schedule, Store
+from app.schemas.exam import ExamView
 from app.schemas.learning import (
     LessonCard,
     LessonContent,
@@ -15,7 +16,12 @@ from app.schemas.learning import (
     SavedNote,
     SaveNote,
 )
-from app.services.learning import published_lesson, published_lessons
+from app.services.learning import (
+    learning_exam,
+    published_lesson,
+    published_lessons,
+    quick_check_questions,
+)
 
 router = APIRouter(prefix="/lessons", tags=["lessons"])
 SubjectId = Annotated[int, Query(gt=0)]
@@ -32,7 +38,12 @@ def catalogue(subject_id: SubjectId, engine: Store, user: Actor) -> list[LessonC
 @router.get("/{lesson_id:int}")
 def detail(lesson_id: int, subject_id: SubjectId, engine: Store, user: Actor) -> LessonDetail:
     with Session(engine) as db:
-        return LessonDetail.model_validate(published_lesson(db, lesson_id, subject_id))
+        lesson = published_lesson(db, lesson_id, subject_id)
+        items = quick_check_questions(db, lesson)
+        mcqs = sum(q.type == "mcq" for q in items)
+        return LessonDetail.model_validate(lesson).model_copy(
+            update={"mcqs": mcqs, "written": len(items) - mcqs}
+        )
 
 
 @router.get("/saved")
@@ -62,3 +73,20 @@ def save_note(
         else:
             db.execute(delete(SavedLessonNote).filter_by(**key))
     return change
+
+
+@router.post("/{lesson_id:int}/quick-check", status_code=201)
+def quick_check(
+    lesson_id: int, engine: Store, user: Actor, now: Clock,
+    background: BackgroundTasks, queue: Schedule,
+) -> ExamView:
+    with Session(engine) as db, db.begin():
+        lesson = published_lesson(db, lesson_id)
+        items = quick_check_questions(db, lesson)
+        if not items:
+            raise HTTPException(409, "No reviewed questions are available.")
+        subject = db.get(Document, lesson.document_id).subject_id
+        exam = learning_exam(db, user.id, subject, now, items, "lesson", lesson.id)
+        view = exam.public_view(now)
+    background.add_task(queue, view.id, view.deadline_at)
+    return view

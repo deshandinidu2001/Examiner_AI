@@ -257,7 +257,7 @@ This sequence supersedes the pending navigation plan. Commits 42 and 43 provide 
 | 2 | Textbook-linked lesson catalogue and published API | done | 63 |
 | 3 | Subject lesson browsing and bilingual reader | done | 64 |
 | 4 | Key theory and saved short notes | done | 65 |
-| 5 | Lesson MCQ and written quick checks | planned | 66 |
+| 5 | Lesson MCQ and written quick checks | done | 66 |
 | 6 | Lesson completion, practice outcomes, and mistakes | planned | 67 |
 | 7 | Exam date and owned study preferences | planned | 68 |
 | 8 | Reproducible daily scheduling and rebalancing | planned | 69 |
@@ -417,3 +417,4 @@ This sequence supersedes the pending navigation plan. Commits 42 and 43 provide 
 | 63 | feat(lessons): add the textbook-linked lesson catalogue | 2026-12-18 | Add a published lesson API backed by current textbook chapters and verified source identity. |
 | 64 | feat(web): add lesson browsing and the lesson reader | 2026-12-18 | Add responsive grade and chapter browsing, an authenticated source viewer, and textbook-scoped chat. |
 | 65 | feat(lessons): add key theory and saved short notes | 2026-12-18 | Store reviewed note variants and account-scoped bookmarks with direct links. |
+| 66 | feat(practice): add lesson MCQs and written quick checks | 2026-12-18 | Reuse server-controlled sessions for reviewed practice and expose keys and rubric points after submission. |

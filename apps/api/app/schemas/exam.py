@@ -169,6 +169,7 @@ class ExamView(BaseModel):
 
 
 class ResultItem(BaseModel):
+    self_review: list[str] = Field(default_factory=list)
     flagged: bool = False
     number: int | None = None
     year: int | None = None
@@ -195,6 +196,8 @@ class TopicResult(BaseModel):
 
 
 class ExamResult(BaseModel):
+    activity: str | None = None
+    lesson_id: int | None = None
     subject_id: int | None = None
     slug: str | None = None
     subject_en: str | None = None

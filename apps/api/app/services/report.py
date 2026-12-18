@@ -58,6 +58,7 @@ def report(db: Session, owner: int, subject: int, before: int | None):
         .outerjoin(Paper, Paper.id == ExamSession.paper_id)
         .where(
             ExamSession.user_id == owner,
+            ExamSession.activity.is_(None),
             (Paper.subject_id == subject) | (ExamSession.paper_id.is_(None) & included),
         )
     )

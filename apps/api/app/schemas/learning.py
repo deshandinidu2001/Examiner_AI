@@ -58,6 +58,8 @@ class LessonCard(BaseModel):
 
 class LessonDetail(LessonCard):
     content: LessonContent
+    mcqs: int = 0
+    written: int = 0
 
 
 class SaveNote(BaseModel):

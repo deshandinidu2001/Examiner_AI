@@ -459,6 +459,12 @@ class RunningExam:
         years = dict(db.execute(select(Paper.id, Paper.year).where(
             Paper.id.in_({q.paper_id for _, q in self.rows if q.paper_id})
         )).all())
+        practice_rubrics: dict[int, list[str]] = defaultdict(list)
+        if self.record.activity:
+            for point in db.scalars(select(RubricPoint).where(
+                RubricPoint.question_id.in_([question.id for _, question in self.rows])
+            ).order_by(RubricPoint.position)):
+                practice_rubrics[point.question_id].append(f"{point.text} ({point.marks:g})")
         for row, question in self.rows:
             grade = scores.get(row.id)
             feedback = (grade.feedback or {}) if grade else {}
@@ -478,7 +484,10 @@ class RunningExam:
                     year=years.get(question.paper_id), chosen=choices.get(row.selected_option_id),
                     accepted=[p for oid,p in choices.items() if oid in feedback.get(
                         "correct_option_ids", [feedback.get("correct_option_id")])],
-                    explanation=question.model_answer if question.type=="mcq" else None,
+                    explanation=question.model_answer if question.type == "mcq" or (
+                        self.record.activity
+                    ) else None,
+                    self_review=practice_rubrics.get(question.id, []),
                     reference=reference,
                     question_id=question.id,
                     position=row.position,
@@ -498,6 +507,7 @@ class RunningExam:
             subject_id=subject.id, slug=subject.slug, subject_en=subject.name_en,
             subject_si=subject.name_si, mode=self.record.mode,
             year=paper.year if paper else None, paper_id=self.record.paper_id,
+            activity=self.record.activity, lesson_id=self.record.lesson_id,
             elapsed=max(0,int((min(attempt.created_at,self.record.deadline_at)
                                - self.record.started_at).total_seconds())),
             booklet=self.record.booklet,
@@ -505,7 +515,7 @@ class RunningExam:
             attempt_id=attempt.id,
             earned_marks=attempt.earned_marks,
             possible_marks=attempt.possible_marks,
-            pending=len(scores) < len(self.rows),
+            pending=not self.record.activity and len(scores) < len(self.rows),
             questions=items,
             topics=[
                 TopicResult(topic_id=key, awarded=values[0], possible=values[1])
@@ -553,9 +563,17 @@ def start_exam(session: Session, user_id: int, setup: Setup, now: datetime) -> R
             paper_minutes += minutes
     else:
         questions, paper_minutes = eligible_questions(session, setup)
+    return open_exam(session, user_id, setup, now, questions, paper_minutes, booklet=booklet)
+
+
+def open_exam(
+    session: Session, user_id: int, setup: Setup, now: datetime, questions: list[Question],
+    paper_minutes: int = 0, *, booklet: dict | None = None,
+    activity: str | None = None, lesson_id: int | None = None,
+) -> RunningExam:
     total, seconds, rule = timer_settings(setup, len(questions), paper_minutes)
     record = ExamSession(
-        booklet=booklet,
+        booklet=booklet, lesson_id=lesson_id, activity=activity,
         user_id=user_id,
         paper_id=setup.paper_id if setup.source == "paper" else None,
         mode=setup.mode,
