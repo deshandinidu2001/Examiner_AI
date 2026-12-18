@@ -38,6 +38,7 @@ class Lesson(Base):
     title: Mapped[str] = mapped_column(Text)
     description: Mapped[str] = mapped_column(Text)
     content: Mapped[dict] = mapped_column(JSONB)
+    sample: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
     published: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
 
 

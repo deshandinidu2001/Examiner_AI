@@ -8,7 +8,7 @@ type Page = { pdf_page: number; printed_page?: string; label: string };
 type Section = { title: string; paragraphs: string[]; figure?: Page };
 export type Lesson = {
   id: number; document_id: number; grade: 10 | 11; title: string;
-  description: string; chapter: string; language: "en" | "si" | "mixed";
+  description: string; sample?: boolean; chapter: string; language: "en" | "si" | "mixed";
 };
 type Variant = "short" | "medium" | "detailed";
 type LessonProgress = {
@@ -27,7 +27,7 @@ const copy = {
     review: "Needs review", progressError: "Couldn’t update lesson progress. Try again.",
     check: "Start or resume quick check", mcqs: "MCQs", written: "written questions",
     noCheck: "No reviewed questions yet.", startError: "Couldn’t open the quick check. Try again.",
-    theory: "Key theory", notes: "Short notes", saved: "Saved notes", save: "Save note",
+    diagramError: "Open the textbook page to see this diagram.", sample: "Free sample", theory: "Key theory", notes: "Short notes", saved: "Saved notes", save: "Save note",
     remove: "Remove bookmark", noteError: "Couldn’t update saved notes.", noNotes: "No saved notes yet.",
     short: "Short", medium: "Medium", detailed: "Detailed",
     title: "Learn Lessons", grade: "Grade", open: "Open lesson", loading: "Opening lessons…",
@@ -41,7 +41,7 @@ const copy = {
     review: "නැවත බලන්න", progressError: "පාඩම් ප්‍රගතිය යාවත්කාලීන කළ නොහැක.",
     check: "කෙටි පුහුණුව අරඹන්න", mcqs: "බහුවරණ", written: "ලිඛිත ප්‍රශ්න",
     noCheck: "සමාලෝචිත ප්‍රශ්න තවම නැත.", startError: "කෙටි පුහුණුව විවෘත කළ නොහැකි විය.",
-    theory: "ප්‍රධාන න්‍යාය", notes: "කෙටි සටහන්", saved: "සුරැකි සටහන්", save: "සටහන සුරකින්න",
+    diagramError: "රූපය බැලීමට පෙළපොත් පිටුව අරින්න.", sample: "නොමිලේ නියැදිය", theory: "ප්‍රධාන න්‍යාය", notes: "කෙටි සටහන්", saved: "සුරැකි සටහන්", save: "සටහන සුරකින්න",
     remove: "සුරැකුම ඉවත් කරන්න", noteError: "සුරැකි සටහන් යාවත්කාලීන කළ නොහැක.", noNotes: "සුරැකි සටහන් නැත.",
     short: "කෙටි", medium: "මධ්‍යම", detailed: "විස්තරාත්මක",
     title: "පාඩම් ඉගෙන ගන්න", grade: "ශ්‍රේණිය", open: "පාඩම අරින්න", loading: "පාඩම් ලබාගනිමින්…",
@@ -183,11 +183,15 @@ export function LessonDesk({ subject, language, lessonId, noteVariant, go, onSou
     })}><BookOpen size={18} aria-hidden="true" /> {page.label} · {t.page} {page.printed_page ?? page.pdf_page}</button>;
   }
 
-  function sections(items: Section[]) {
+  function sections(items: Section[], group: "sections" | "examples") {
     return items.map((section, index) => <section className="lesson-section" key={index}>
       <h3>{section.title}</h3>
       {section.paragraphs.map((paragraph, i) => <p key={i}>{paragraph}</p>)}
-      {section.figure && <figure>{pageButton(section.figure)}</figure>}
+      {section.figure && lesson && <figure>
+        <LessonFigure path={"/lessons/" + lesson.id + "/figure/" + group + "/" + index}
+          label={section.figure.label} unavailable={t.diagramError} />
+        <figcaption>{pageButton(section.figure)}</figcaption>
+      </figure>}
     </section>);
   }
 
@@ -220,7 +224,7 @@ export function LessonDesk({ subject, language, lessonId, noteVariant, go, onSou
         {filtered.filter(item => item.chapter === chapter).map(item =>
           <button className="lesson-row" onClick={() => go(base + "/" + item.id)} key={item.id}>
             <span><strong>{item.title}</strong><small>{item.description}</small></span>
-            <span className="lesson-language">{t[item.language]}</span><ArrowUpRight size={21} aria-hidden="true" />
+            <span className="lesson-language">{item.sample ? t.sample + " · " : ""}{t[item.language]}</span><ArrowUpRight size={21} aria-hidden="true" />
           </button>)}
       </section>)}
     </>}
@@ -232,7 +236,7 @@ export function LessonDesk({ subject, language, lessonId, noteVariant, go, onSou
       </header>
       <div className="lesson-spread">
         <article lang={lesson.language === "mixed" ? undefined : lesson.language}>
-          {sections(lesson.content.sections)}
+          {sections(lesson.content.sections, "sections")}
           {!!lesson.content.key_theory?.length && <section className="lesson-section">
             <h2>{t.theory}</h2><ul>{lesson.content.key_theory.map((point, i) => <li key={i}>{point}</li>)}</ul>
           </section>}
@@ -246,7 +250,7 @@ export function LessonDesk({ subject, language, lessonId, noteVariant, go, onSou
             </button>
           </section>}
           {!!lesson.content.examples.length && <section className="lesson-examples">
-            <h2>{t.examples}</h2>{sections(lesson.content.examples)}
+            <h2>{t.examples}</h2>{sections(lesson.content.examples, "examples")}
           </section>}
         </article>
         <aside className="lesson-margin">
@@ -276,4 +280,26 @@ export function LessonDesk({ subject, language, lessonId, noteVariant, go, onSou
       </div>
     </>}
   </section>;
+}
+
+
+function LessonFigure({ path, label, unavailable }: { path: string; label: string; unavailable: string }) {
+  const [url, setUrl] = useState<string>();
+  const [failed, setFailed] = useState(false);
+  useEffect(() => {
+    const controller = new AbortController();
+    let objectUrl: string | undefined;
+    api(path, { signal: controller.signal }).then(async response => {
+      if (!response.ok) throw new Error();
+      const blob = await response.blob();
+      if (controller.signal.aborted) return;
+      objectUrl = URL.createObjectURL(blob);
+      setUrl(objectUrl);
+    }).catch(() => { if (!controller.signal.aborted) setFailed(true); });
+    return () => { controller.abort(); if (objectUrl) URL.revokeObjectURL(objectUrl); };
+  }, [path]);
+  if (failed) return <p>{unavailable}</p>;
+  // A private, short-lived browser object URL cannot be optimized by Next.
+  // eslint-disable-next-line @next/next/no-img-element
+  return url ? <img src={url} alt={label} className="lesson-figure" /> : null;
 }

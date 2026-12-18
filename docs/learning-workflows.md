@@ -70,3 +70,12 @@ Use typed endpoints under `/lessons` for the catalogue, lesson details, saved no
 | 13 | `test(learning): verify the complete lesson and revision journey` | Cover the full student journey, mobile and bilingual UI, ownership, failed saves, and timed-paper regressions. Update student and admin documentation. |
 
 Follow the [repository checks](../AGENTS.md#commands) on every commit. Use synthetic or original fixtures and fake providers in automated tests. Run PostgreSQL migration and ownership checks for database changes, and Playwright for changed student or admin flows.
+
+
+## Publishing the Science pilot
+
+Open **Admin → Lessons**, choose Science, and select a Grade 10 or Grade 11 indexed textbook chapter. Enter a title, summary, lesson language and display order. The content field starts with a lesson schema. Write reviewed explanations in each section's paragraphs, worked examples in \`examples\`, core definitions or equations in \`key_theory\`, and note variants in \`notes\`. Use one-based \`pdf_page\` numbers. Optional printed page labels are displayed separately. Add a \`figure\` page reference to a section or example to display its source diagram. Optional \`region\` coordinates use fractions between 0 and 1 for \`left\`, \`top\`, \`right\` and \`bottom\`, measured from the top-left of the PDF page.
+
+Link reviewed question-bank IDs in teaching order. Check the original wording, figures, answer keys and written rubric against the official material, then save the draft and confirm publication. Update a published lesson by unpublishing it, editing and reviewing it, and publishing it again. A replaced textbook requires renewed source review. Mark an approved lesson **Feature as a free sample** to badge it in the catalogue. The signed-in product currently has no payment system.
+
+No private Science lessons have been marked reviewed or published by this change. The pilot inventory above records the actual question coverage. Use the local source files to prepare three to five lessons as review allows.

@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useState, type FormEvent } from "react";
+import { LessonAdmin } from "./lesson-admin";
 import { api, type Language, type Subject } from "../lib/api";
 
 type Kind = "paper" | "scheme" | "textbook";
@@ -74,7 +75,7 @@ export function AdminDesk({ language, subjects, onSubject }: {
   const [subjectId, setSubjectId] = useState("");
   const [tab,show]=useState(0);
   const si=language==="si";
-  const tabs=si?["විෂයයන්","පෙළපොත්","ප්‍රශ්න පත්‍ර","ලකුණු යෝජනා","තත්ත්වය"]:["Subjects","Textbooks","Past papers","Marking schemes","Processing status"];
+  const tabs=si?["විෂයයන්","පෙළපොත්","ප්‍රශ්න පත්‍ර","ලකුණු යෝජනා","තත්ත්වය","පාඩම්"]:["Subjects","Textbooks","Past papers","Marking schemes","Processing status","Lessons"];
   const [kind, setKind] = useState<Kind>("paper");
   const [uploads, setUploads] = useState<Upload[]>([]);
   const [listError, setListError] = useState<string | null>(null);
@@ -228,7 +229,7 @@ export function AdminDesk({ language, subjects, onSubject }: {
             <button className="primary" type="submit" disabled={Boolean(busy)}>{t.create}</button>
           </form>
         </section>
-        <section hidden={tab===0||tab===4} className="panel" aria-labelledby="admin-upload-heading">
+        <section hidden={tab===0||tab>=4} className="panel" aria-labelledby="admin-upload-heading">
           <h2 id="admin-upload-heading">{t.uploadTitle}</h2>
           <form className="stack" onSubmit={upload}>
             <label>{t.subject}
@@ -252,6 +253,7 @@ export function AdminDesk({ language, subjects, onSubject }: {
           </form>
         </section>
       </div>
+      {tab === 5 && <LessonAdmin language={language} subjects={subjects} />}
       <section hidden={tab!==4} className="panel stack admin-uploads" aria-labelledby="admin-uploads-heading">
         <h2 id="admin-uploads-heading">{t.uploads}</h2>
         {listError !== null && <div>

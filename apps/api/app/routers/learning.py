@@ -1,11 +1,25 @@
+from functools import lru_cache
+from hashlib import file_digest
+from pathlib import Path
 from typing import Annotated
 
+import fitz
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Query
+from fastapi.responses import Response
 from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from app.models import Attempt, Document, ExamSession, Grade, LessonReading, SavedLessonNote
+from app.models import (
+    Attempt,
+    Document,
+    ExamSession,
+    Grade,
+    LessonReading,
+    SavedLessonNote,
+    Subject,
+)
+from app.routers.auth import textbook_file
 from app.routers.exam import Actor, Clock, Schedule, Store
 from app.schemas.exam import ExamView
 from app.schemas.learning import (
@@ -143,3 +157,45 @@ def update_reading(
             statement = statement.on_conflict_do_nothing()
         db.execute(statement)
     return change
+
+
+@lru_cache(maxsize=32)
+def textbook_digest(path: Path, modified_at: int, size: int) -> str:
+    with path.open("rb") as handle:
+        return file_digest(handle, "sha256").hexdigest()
+
+
+@router.get("/{lesson_id:int}/figure/{group}/{index:int}")
+def read_figure(
+    lesson_id: int, group: str, index: int, engine: Store, user: Actor,
+) -> Response:
+    with Session(engine) as db:
+        lesson = published_lesson(db, lesson_id)
+        book = db.get(Document, lesson.document_id)
+        subject = db.get(Subject, book.subject_id)
+        path = textbook_file(Path.cwd().resolve(), subject.slug, book.path)
+        content = LessonContent.model_validate(lesson.content)
+        sections = {"sections": content.sections, "examples": content.examples}.get(group, [])
+        figure = sections[index].figure if 0 <= index < len(sections) else None
+        checksum = lesson.source_sha256
+    if not figure:
+        raise HTTPException(404, "Figure not found.")
+    try:
+        stat = path.stat()
+        if textbook_digest(path, stat.st_mtime_ns, stat.st_size) != checksum:
+            raise HTTPException(404, "The reviewed textbook has changed.")
+        with fitz.open(path) as pdf:
+            page = pdf[figure.pdf_page - 1]
+            clip = page.rect
+            if region := figure.region:
+                clip = fitz.Rect(
+                    clip.x0 + clip.width * region.left, clip.y0 + clip.height * region.top,
+                    clip.x0 + clip.width * region.right, clip.y0 + clip.height * region.bottom,
+                )
+            if clip.width < 1 or clip.height < 1:
+                raise HTTPException(404, "The figure bounds are unavailable.")
+            scale = min(3, 1300 / max(clip.width, clip.height))
+            png = page.get_pixmap(matrix=fitz.Matrix(scale, scale), clip=clip).tobytes("png")
+    except (OSError, ValueError, IndexError, RuntimeError):
+        raise HTTPException(404, "Figure source unavailable.") from None
+    return Response(png, media_type="image/png", headers={"Cache-Control": "private, no-store"})

@@ -1005,3 +1005,5 @@ button:disabled { opacity: .65; cursor: default; }
 
 .weekly-content { padding: 12px 18px; }
 .weekly-content ul { margin-block: 10px; }
+
+.lesson-figure { display: block; width: auto; max-width: 100%; max-height: 70vh; object-fit: contain; margin-block-end: 8px; }

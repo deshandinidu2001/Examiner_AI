@@ -2,7 +2,9 @@ from datetime import datetime
 from typing import Annotated, Literal
 from unicodedata import normalize
 
-from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, PositiveInt, StringConstraints
+
+from app.schemas.exam import PaperRegion
 
 
 def nfc(text: str) -> str:
@@ -23,6 +25,7 @@ class PageReference(BaseModel):
     pdf_page: int = Field(gt=0)
     printed_page: Label | None = None
     label: Label
+    region: PaperRegion | None = None
 
 
 class LessonSection(BaseModel):
@@ -55,6 +58,7 @@ class LessonCard(BaseModel):
     language: Literal["si", "en", "mixed"]
     title: str
     description: str
+    sample: bool = False
 
 
 class LessonDetail(LessonCard):
@@ -86,3 +90,27 @@ class CheckRecord(BaseModel):
 class LessonProgress(BaseModel):
     reading: Literal["new", "in_progress", "completed"]
     checks: list[CheckRecord]
+
+
+class LessonDraft(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+
+    document_id: PositiveInt
+    grade: Literal[10, 11]
+    chapter: Label
+    position: PositiveInt = 1
+    language: Literal["si", "en", "mixed"]
+    title: Label
+    description: Paragraph
+    content: LessonContent
+    sample: bool = False
+    question_ids: list[PositiveInt] = Field(default_factory=list, max_length=50)
+
+
+class EditorialLesson(LessonDraft):
+    id: int
+    published: bool
+
+
+class Publication(BaseModel):
+    published: bool
