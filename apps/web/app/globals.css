@@ -986,3 +986,19 @@ button:disabled { opacity: .65; cursor: default; }
   .app-header { flex-wrap: wrap; }
   .plan-entry { font-size: .78rem; padding: 5px 8px; }
 }
+
+.lesson-check { display: grid; gap: 6px; scroll-margin-top: 70px; }
+.plan-tools { display: flex; justify-content: space-between; align-items: start; gap: 10px; flex-wrap: wrap; }
+.plan-board h2 { margin-top: 14px; }
+.plan-countdown { display: flex; align-items: baseline; gap: 10px; flex-wrap: wrap; background: var(--accent-wash); border-radius: 12px; padding: 18px; margin-block: 12px; }
+.plan-countdown strong { font: 500 2.8rem var(--display); }
+.plan-countdown span { margin-inline-start: auto; }
+.plan-tasks { padding: 0; margin: 14px 0; list-style: none; }
+.plan-tasks li { display: flex; align-items: center; flex-wrap: wrap; gap: 8px; border-top: 1px solid var(--border); padding-block: 12px; }
+.plan-tasks li > div { flex: 1 0 35%; min-width: min(180px, 100%); }
+.plan-tasks small { display: block; color: var(--muted); }
+.plan-tasks a, .plan-done { display: inline-flex; align-items: center; gap: 6px; }
+.plan-done { color: #265741; }
+.plan-preferences, .plan-unscheduled { margin-block: 18px; border: 1px solid var(--border); border-radius: 12px; padding: 14px; }
+.plan-preferences summary, .plan-unscheduled summary { cursor: pointer; font-weight: 650; }
+.plan-preferences form { margin-top: 14px; }

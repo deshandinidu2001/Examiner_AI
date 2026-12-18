@@ -26,7 +26,7 @@ const demo = process.env.NEXT_PUBLIC_EXAMINER_DEMO === "true";
 const ProgressDesk=dynamic(()=>import("./progress-desk").then(m=>m.ProgressDesk),{ssr:false});
 const copy = {
   en: {
-    lessons: "Learn Lessons", papers: "Paper Practice", mcqs: "MCQ Practice", missing: "This subject is unavailable.",
+    "study-plan": "My Study Plan", lessons: "Learn Lessons", papers: "Paper Practice", mcqs: "MCQ Practice", missing: "This subject is unavailable.",
     subjects: "Subjects", tagline: "An open book for your next exam.",
     login: "Sign in", register: "Create account", email: "Email address", password: "Password",
     welcome: "Welcome back", accessIntro: "Sign in to open your study workspace.",
@@ -41,7 +41,7 @@ const copy = {
     unavailable: "The service is unavailable. Try again shortly.",
   },
   si: {
-    lessons: "පාඩම් ඉගෙන ගන්න", papers: "ප්‍රශ්න පත්‍ර පුහුණුව", mcqs: "බහුවරණ ප්‍රශ්න පුහුණුව", missing: "මෙම විෂය ලබාගත නොහැක.",
+    "study-plan": "මගේ අධ්‍යයන සැලැස්ම", lessons: "පාඩම් ඉගෙන ගන්න", papers: "ප්‍රශ්න පත්‍ර පුහුණුව", mcqs: "බහුවරණ ප්‍රශ්න පුහුණුව", missing: "මෙම විෂය ලබාගත නොහැක.",
     subjects: "විෂයයන්", tagline: "ඔබේ ඊළඟ විභාගයට සූදානම් වන්න.",
     login: "පිවිසෙන්න", register: "ගිණුමක් සාදන්න", email: "විද්‍යුත් තැපැල් ලිපිනය",
     welcome: "නැවත සාදරයෙන් පිළිගනිමු", accessIntro: "ඔබේ අධ්‍යයන කවුළුව විවෘත කිරීමට පිවිසෙන්න.",

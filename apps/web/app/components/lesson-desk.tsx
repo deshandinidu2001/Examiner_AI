@@ -253,10 +253,10 @@ export function LessonDesk({ subject, language, lessonId, noteVariant, go, onSou
           <button className="primary" onClick={() => go(subjectPath(subject.slug, "study") + "/" + lesson.id)}>
             <MessagesSquare size={18} aria-hidden="true" /> {t.ask}
           </button>
-          {lesson.mcqs || lesson.written ? <>
+          {lesson.mcqs || lesson.written ? <div id="quick-check" className="lesson-check">
             <p>{lesson.mcqs} {t.mcqs} · {lesson.written} {t.written}</p>
             <button className="secondary" disabled={starting} onClick={startCheck}>{t.check}</button>
-          </> : <p>{t.noCheck}</p>}
+          </div> : <p>{t.noCheck}</p>}
           {startError && <p className="error" role="alert">{t.startError}</p>}
           <button className="secondary" disabled={completeBusy || progress?.reading === "completed"}
             onClick={finishReading}>{progress?.reading === "completed" ? t.completed : t.complete}</button>

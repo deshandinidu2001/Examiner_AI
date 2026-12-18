@@ -3,10 +3,10 @@ from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from app.models import StudyPlan, Subject
+from app.models import StudyPlan, StudyTask, Subject
 from app.routers.exam import Actor, Clock, Store
 from app.schemas.planner import PlanCalendar, PlanPreferences, PlanSchedule, calendar
-from app.services.planner import regenerate
+from app.services.planner import regenerate, saved_plan
 
 router = APIRouter(prefix="/study-plan", tags=["study plan"])
 
@@ -41,4 +41,17 @@ def save_plan(
 @router.post("/schedule")
 def rebuild_plan(engine: Store, user: Actor, now: Clock) -> PlanSchedule:
     with Session(engine) as db, db.begin():
+        return regenerate(db, user.id, now)
+
+
+@router.put("/tasks/{key}")
+def mark_done(key: str, engine: Store, user: Actor, now: Clock) -> PlanSchedule:
+    with Session(engine) as db, db.begin():
+        saved_plan(db, user.id)
+        task = db.get(StudyTask, (user.id, key))
+        if task is None:
+            raise HTTPException(404, "Study task not found.")
+        if task.completed_at is None:
+            task.completed_at = now
+            db.flush()
         return regenerate(db, user.id, now)
