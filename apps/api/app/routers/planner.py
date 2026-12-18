@@ -5,7 +5,8 @@ from sqlalchemy.orm import Session
 
 from app.models import StudyPlan, Subject
 from app.routers.exam import Actor, Clock, Store
-from app.schemas.planner import PlanCalendar, PlanPreferences, calendar
+from app.schemas.planner import PlanCalendar, PlanPreferences, PlanSchedule, calendar
+from app.services.planner import regenerate
 
 router = APIRouter(prefix="/study-plan", tags=["study plan"])
 
@@ -35,3 +36,9 @@ def save_plan(
             index_elements=["user_id"], set_=values
         ))
     return preview
+
+
+@router.post("/schedule")
+def rebuild_plan(engine: Store, user: Actor, now: Clock) -> PlanSchedule:
+    with Session(engine) as db, db.begin():
+        return regenerate(db, user.id, now)

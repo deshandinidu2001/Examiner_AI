@@ -45,3 +45,22 @@ def calendar(preferences: PlanPreferences, now: datetime) -> PlanCalendar:
         preferences=preferences, today=today, days_remaining=remaining,
         study_days=study_days, study_minutes=study_days * preferences.daily_minutes,
     )
+
+
+class PlannedTask(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    key: str
+    kind: str
+    title: str
+    href: str
+    reason: str
+    minutes: int
+    scheduled_for: date | None
+    completed_at: datetime | None
+
+
+class PlanSchedule(PlanCalendar):
+    tasks: list[PlannedTask]
+    lessons_completed: int
+    lessons_available: int

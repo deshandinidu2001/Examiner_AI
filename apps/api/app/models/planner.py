@@ -1,6 +1,6 @@
-from datetime import date
+from datetime import date, datetime
 
-from sqlalchemy import CheckConstraint, ForeignKey, Integer, SmallInteger, String
+from sqlalchemy import CheckConstraint, DateTime, ForeignKey, Integer, SmallInteger, String, Text
 from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import Mapped, mapped_column
 
@@ -21,3 +21,19 @@ class StudyPlan(Base):
     weekdays: Mapped[list[int]] = mapped_column(ARRAY(SmallInteger))
     daily_minutes: Mapped[int] = mapped_column(SmallInteger)
     timezone: Mapped[str] = mapped_column(String(80))
+
+
+class StudyTask(Base):
+    __tablename__ = "study_tasks"
+
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("study_plans.user_id", ondelete="CASCADE"), primary_key=True
+    )
+    key: Mapped[str] = mapped_column(String(80), primary_key=True)
+    kind: Mapped[str] = mapped_column(String(12))
+    title: Mapped[str] = mapped_column(Text)
+    href: Mapped[str] = mapped_column(Text)
+    reason: Mapped[str] = mapped_column(String(30))
+    minutes: Mapped[int] = mapped_column(SmallInteger)
+    scheduled_for: Mapped[date | None]
+    completed_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))

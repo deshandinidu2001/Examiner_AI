@@ -260,7 +260,7 @@ This sequence supersedes the pending navigation plan. Commits 42 and 43 provide 
 | 5 | Lesson MCQ and written quick checks | done | 66 |
 | 6 | Lesson completion, practice outcomes, and mistakes | done | 67 |
 | 7 | Exam date and owned study preferences | done | 68 |
-| 8 | Reproducible daily scheduling and rebalancing | planned | 69 |
+| 8 | Reproducible daily scheduling and rebalancing | done | 69 |
 | 9 | Today, This Week, and Exam Countdown | planned | 70 |
 | 10 | Daily revision driven by submitted mistakes | planned | 71 |
 | 11 | Weekly mixed review and priority updates | planned | 72 |
@@ -420,3 +420,4 @@ This sequence supersedes the pending navigation plan. Commits 42 and 43 provide 
 | 66 | feat(practice): add lesson MCQs and written quick checks | 2026-12-18 | Reuse server-controlled sessions for reviewed practice and expose keys and rubric points after submission. |
 | 67 | feat(progress): track lesson completion and practice results | 2026-12-18 | Track optional reading completion separately from saved quick-check scores and retry history. |
 | 68 | feat(planner): add study preferences and exam dates | 2026-12-18 | Add account-owned study preferences and an exam calendar with available study time. |
+| 69 | feat(planner): generate and rebalance daily study tasks | 2026-12-18 | Schedule deterministic lesson and timed-practice tasks within daily capacity, retaining completed work. |
