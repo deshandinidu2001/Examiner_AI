@@ -1,0 +1,72 @@
+# Learn Lessons and My Study Plan
+
+This plan extends the signed-in Examiner AI workspace for Grade 10 and Grade 11 O/L students. A student opens a textbook-linked lesson, saves a revision note, tries a quick check, and sees the result inform later revision. The routes and data contracts below are proposed. The first commit records the design.
+
+## Existing routes and services
+
+| Area | Existing implementation | How the new workflow uses it |
+| --- | --- | --- |
+| Subject navigation | `GET /subjects`, `apps/web/app/lib/navigation.ts`, and `components/workspace.tsx` | Add Learn Lessons under each subject and My Study Plan to the signed-in workspace. Extend the current guarded route parser and same-origin API allowlist. |
+| Textbook chapters | `GET /exam/chapters?subject_id=…`, `exam/chapters.py`, and `exam/engine.py::chapter_bank` | Reuse subject-scoped book, grade, chapter and section resolution. The current chapter response ID comes from the first matching textbook chunk and can change when chunks are rebuilt. Persist a lesson's own ID and its existing document/chapter identity. Resolve the live chapter ID at the API boundary. |
+| Textbook citations | `GET /library`, `GET /documents/{document_id}/pdf`, `schemas/study.py::Citation`, and `PdfPane` in the workspace dialog | Use the existing authenticated reader. Store a document ID, source checksum and one-based PDF page for each reference. Show the printed page label separately when available. |
+| Study Desk | Streaming `POST /ask`, `GET /study/history/{conversation_id}`, and `components/study-desk.tsx` | Pass a validated lesson context into a lesson-scoped conversation and reuse the current subject and topic filtering, citation display and bilingual input. Resolve lesson scope server-side. Existing `topic_id` identifies a Topic row and is distinct from a chapter response ID. |
+| Question selection and marking | `exam/engine.py::eligibility`, `eligible_questions`, `ExamSession`, `SessionAnswer`, `Attempt`, and `Grade` | Reuse the question bank, option IDs, rubric points and normal save/submit/result lifecycle. Use reviewed lesson-to-question links for quick checks. The chapter bank supplies past-paper MCQ candidates and has no written-question coverage contract. |
+| Results and mistakes | `GET /sessions/{id}/result`, `GET /sessions/{id}/review/{question_id}`, `GET /progress`, and `GET /progress/{subject_id}` | Use submitted answers, marks and accepted choices to derive mistakes. Keep a separate activity purpose for quick checks and revision so paper comparisons continue to group actual papers. The current report is paginated, so the planner should query the underlying records with ownership filters. |
+| Admin and ownership | `services/auth.py::current_user` and the Admin role dependency used by `routers/admin.py` | Protect lesson draft, review and publication operations with the existing admin check. Use the authenticated student ID for notes, completion, attempts and plans. |
+
+## Science pilot inventory
+
+A local metadata query on 2026-12-18 found the following. Chapter matching counts are candidates from the current index and selection logic.
+
+| Check | Local result | Implementation implication |
+| --- | --- | --- |
+| Extracted Science textbooks | Two Sinhala-medium books, one per grade | Start with Sinhala material. Show the published lesson language in the English interface. English lesson text is available once a reviewed translation is published. |
+| Indexed chapter entries | 21 for Grade 10 and 16 for Grade 11 | The indexed chapter identifiers are numeric. Review titles and boundaries against the actual textbook before displaying them as lesson names. |
+| Past-paper MCQs matched and deduplicated by chapter | 40 total. Three Grade 11 chapters and zero Grade 10 chapters have at least five. | Short quick checks use the real reviewed count. Confirm that an item covers the specific lesson and that any question figure is available before linking it. |
+| Rubric-backed written questions | Six eligible Science items, with three chapter matches. No indexed chapter has both five MCQs and two rubric-backed written candidates. | Review or author written items and marking points for the pilot. A Part II booklet or Word transcription can supply question wording, but a separately verified rubric is needed for scored subquestions. |
+
+For a pilot, choose three to five reviewed lessons across the two grades as coverage allows, including a diagram-led lesson and a calculation example. Each published lesson needs verified page references, accurate figures and formulas, notes, and reviewed practice links. Start with fewer published lessons if review coverage is smaller. Keep source files and private content local under the existing [data policy](data-policy.md).
+
+The inventory can be reproduced against the local database in a read-only SQLAlchemy session. Resolve the Science subject by slug, call `chapter_bank(db, subject_id)` to count chapters by grade and sum the deduplicated MCQ lists, then select Science questions using `eligibility("essay")`. Use `chapters` and `match_question` to count written candidates in each chapter. Record counts only in tracked documentation.
+
+## Lesson workflow and data contracts
+
+- **Browse** using `/subjects/{slug}/lessons`. Deep-link to an individual lesson at `/subjects/{slug}/lessons/{lesson_id}`. The API returns published lessons grouped by verified grade and chapter. Provide distinguishable empty, loading, and retry states.
+- **Read** the explanation, worked examples, Key Theory, and available Short Note views. Store content language and publication state. Display reviewed diagrams with descriptions and authorized page or asset links. Validate references against the intended document and checksum before publication.
+- **Save a note** through an idempotent save or remove operation keyed by student and lesson note. Saved Notes opens the lesson and the saved note. An unavailable variant remains unavailable until reviewed content is published.
+- **Try a quick check** with up to five MCQs and two written or structured items selected server-side from the lesson's eligible links. Display the available counts before starting. Use a stable attempt ID and resume the same active check on refresh. Return questions and options while active, then expose accepted choices, rubrics, and model answers after submission. Use answer keys for MCQs. Written responses can use rubric-guided self-review if automated grading is unavailable. Record assisted estimates and self-review separately from verified marks.
+- **Track learning** with an explicit completion action, plus separate quick-check results. A saved start or answer can show In progress. Completing the reading shows Completed. Assessed missing or incorrect responses can show Needs review alongside the reading status. Opening a lesson, saving a note, or completing the reading adds no mastery evidence. Retry attempts are new records and preserve the earlier result.
+- **Publish** with admin-only draft, review and publication actions. The student never receives draft data or a marking key before submitting. Reuse any existing access controls for paid content when available. No billing or payment integration is part of this sequence.
+
+Use typed endpoints under `/lessons` for the catalogue, lesson details, saved notes, and completion. Add a lesson-scoped quick-check start endpoint and use the existing session endpoints for the active attempt and results. Derive student ownership from the account dependency. Use unique keys or conflict-safe writes for saves, completion and attempt creation, and preserve the original record on retry.
+
+## Plan workflow and scheduling assumptions
+
+`/study-plan` opens the signed-in planner, with Today, This Week and Exam Countdown views. Use a typed API under `/study-plan` for settings, schedule refresh, and task actions.
+
+- **Inputs:** Exam date, selected subjects, study weekdays, daily minutes, and IANA time zone. Default to `Asia/Colombo` for the local pilot. Store each study date as a local calendar date and use that time zone to determine the current day and weekday. Validate past exam dates, an empty subject list or weekday selection, and unusable daily capacity. Keep the exam day visible in the countdown and schedule routine preparation up to the preceding day.
+- **Deterministic schedule:** With the same plan, local date, learning records and content, return the same tasks in the same order. Use a stable tie-break by subject, lesson order and activity ID. Each task has an estimated duration, reason, status and internal deep link. Fit tasks within that day's remaining minutes. Return work that cannot fit as unscheduled and explain why.
+- **Priorities:** Include due mistake review, unfinished lessons in the selected subjects, and a weekly mixed review. Increase emphasis on timed practice and mistakes as the exam approaches. Use attempted questions as evidence for weakness. When no practice evidence exists, use reviewed lesson order and label the topic as unassessed.
+- **Rescheduling:** Rebuild only unfinished work when capacity or exam dates change, or a study day passes. Keep completed tasks, historical results and activity links. Use a stable occurrence identity and a transaction when regenerating to avoid duplicate tasks under refresh or concurrent requests.
+- **Daily revision:** Schedule wrong and skipped items for the next eligible study day, with successful retries moving to longer configurable intervals, initially three and then seven days. Use the student's submitted result to update the next due date and one current due record per student and question. Bring up the related note and original question where available.
+- **Weekly revision:** Use the lessons studied during the student's local week. Prefer a mix of eligible topics and a written item when reviewed content supports it. Show the result and the topics it affects. Move incomplete review work into remaining capacity and update the following week's priorities without changing completed tasks.
+
+## Delivery sequence
+
+| Step | Commit | Verification target |
+| --- | --- | --- |
+| 1 | `docs(learning): define lesson and study plan workflows` | Verify repository reuse points, pilot coverage, routes and data rules. |
+| 2 | `feat(lessons): add the textbook-linked lesson catalogue` | Apply the Alembic revision to a test database and verify chapter links and publication filtering. |
+| 3 | `feat(web): add lesson browsing and the lesson reader` | Test subject entry, deep links, empty chapters, figures, citations and Study Desk context on desktop and phone. |
+| 4 | `feat(lessons): add key theory and saved short notes` | Check note variants, save/reopen/remove, ownership and source links. |
+| 5 | `feat(practice): add lesson MCQs and written quick checks` | Check real availability counts, resumption, accepted choices after submission and exclusion from past-paper comparisons. |
+| 6 | `feat(progress): track lesson completion and practice results` | Verify independent reading completion, mistakes and immutable earlier attempts. |
+| 7 | `feat(planner): add study preferences and exam dates` | Validate account scope, date, weekdays, time zone and capacity preview. |
+| 8 | `feat(planner): generate and rebalance daily study tasks` | Check reproducibility, missed days, short windows, date changes, capacity limits and concurrent retries. |
+| 9 | `feat(web): add the today view and exam countdown` | Check task deep links, completion and rescheduling across refresh and sign-in. |
+| 10 | `feat(revision): schedule daily reviews from mistakes` | Check due dates, longer intervals after success and deduplication. |
+| 11 | `feat(revision): add weekly mixed review and plan updates` | Verify that a short bank stays usable and results alter future priorities. |
+| 12 | `feat(admin): add reviewed lesson publishing and the science pilot` | Verify admin role, drafts, reviewed references, genuine pilot availability and the free sample. |
+| 13 | `test(learning): verify the complete lesson and revision journey` | Cover the full student journey, mobile and bilingual UI, ownership, failed saves, and timed-paper regressions. Update student and admin documentation. |
+
+Follow the [repository checks](../AGENTS.md#commands) on every commit. Use synthetic or original fixtures and fake providers in automated tests. Run PostgreSQL migration and ownership checks for database changes, and Playwright for changed student or admin flows.

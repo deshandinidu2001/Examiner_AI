@@ -34,6 +34,8 @@ Step 0 used file names, sizes, and extensions. Classification below follows name
 
 ## Architecture
 
+- The [Learn Lessons and My Study Plan plan](docs/learning-workflows.md) documents the proposed student routes, ownership, scheduling and Science pilot coverage. Implementation starts from the existing chapter index, exam marking services and textbook viewer.
+
 - Science 2025 Part II opens an authenticated Word question pane with figures and tables beside the numbered answer booklet. The original-paper viewer opens on the selected question's page. Unfilled template labels are skipped in essay review and existing free-form drafts stay editable.
 
 - The 2025 Science Part I question pane reads the local Word transcription and validates 40 questions with four ordered choices each. Six figures are cropped from the checksum-verified original PDF, including question 29's energy diagram. Students can open the original question while answering. The Word file stays under the ignored `Science/2025/` directory. Grading uses the existing option IDs and marking key.
@@ -247,10 +249,30 @@ This sequence supersedes the pending navigation plan. Commits 42 and 43 provide 
 | 14 | Document library and administration | done | 57 |
 | 15 | Responsive polish and end-to-end verification | done | 58 |
 
+### Learn Lessons and My Study Plan
+
+| Step | Feature | Status | Commit |
+| --- | --- | --- | --- |
+| 1 | Workflow design and Science pilot coverage | done | 62 |
+| 2 | Textbook-linked lesson catalogue and published API | planned | 63 |
+| 3 | Subject lesson browsing and bilingual reader | planned | 64 |
+| 4 | Key theory and saved short notes | planned | 65 |
+| 5 | Lesson MCQ and written quick checks | planned | 66 |
+| 6 | Lesson completion, practice outcomes, and mistakes | planned | 67 |
+| 7 | Exam date and owned study preferences | planned | 68 |
+| 8 | Reproducible daily scheduling and rebalancing | planned | 69 |
+| 9 | Today, This Week, and Exam Countdown | planned | 70 |
+| 10 | Daily revision driven by submitted mistakes | planned | 71 |
+| 11 | Weekly mixed review and priority updates | planned | 72 |
+| 12 | Admin publication and reviewed Science pilot | planned | 73 |
+| 13 | Full lesson and revision journey verification | planned | 74 |
+
 ## Decisions
 
 | Date | Decision | Reason |
 | --- | --- | --- |
+| 2026-12-18 | Persist stable lesson IDs and resolve present-day chapter IDs against reviewed textbook references. | The current chapter response ID can change when textbook chunks are rebuilt. |
+| 2026-12-18 | Allocate plan work by local calendar day and retain completed tasks during rescheduling. | Students need dates that match their study week and a preserved record of finished work. |
 | 2026-11-28 | Treat `*_paper.pdf` as a candidate paper, `*_answer.pdf` as a candidate marking scheme, and `Text Book/` as candidate textbooks | Both subjects follow these path patterns. Inventory will verify the classification. |
 | 2026-11-28 | Run the API and web on the host with Compose for PostgreSQL and Redis | Keeps the foundation focused on local development. Container application images are scheduled for step 20. |
 | 2026-11-28 | Bind PostgreSQL and Redis to loopback with defaults 55432 and 56379 | Keeps the development services local and avoids common default-port conflicts. |
@@ -391,3 +413,4 @@ This sequence supersedes the pending navigation plan. Commits 42 and 43 provide 
 | 59 | feat(exam): display the 2025 Science Word transcription | 2026-12-16 | Render the current Science Part I question in the question pane with its original choices and figures. |
 | 60 | fix(exam): verify Science figures and reopen original questions | 2026-12-16 | Replace inaccurate figure extracts with checked PDF crops and let students inspect the original question during practice. |
 | 61 | feat(exam): add numbered Science Part II answer spaces | 2026-12-16 | Show the Word essay questions and their nested answer labels alongside the saved booklet. |
+| 62 | docs(learning): define lesson and study plan workflows | 2026-12-18 | Map reusable services, audit local Science question coverage, and specify the 13-step lesson and revision delivery sequence. |
