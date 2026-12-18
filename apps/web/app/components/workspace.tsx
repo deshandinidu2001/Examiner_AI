@@ -16,6 +16,7 @@ import { ExamDesk } from "./exam-desk";
 import dynamic from "next/dynamic";
 import { LibraryDesk, type ViewerSource } from "./library-desk";
 import { StudyDesk } from "./study-desk";
+import { StudyPlanner } from "./study-planner";
 import { LessonDesk } from "./lesson-desk";
 import { AdminDesk } from "./admin-desk";
 import type { StudyModels } from "./model-picker";
@@ -321,7 +322,7 @@ export function Workspace() {
       ) : (
         <>
           {view !== "practice" && <AppHeader key={pathname} account={account} language={language} onChange={setLanguage}
-            back={back} notice={demo ? t.demo : undefined} onAdmin={() => navigate("/admin")}
+            back={back} onPlan={() => navigate("/study-plan")} notice={demo ? t.demo : undefined} onAdmin={() => navigate("/admin")}
             signOut={signOut} error={error} />}
           <main className={`workspace-main workspace-${section}`}>
             {route?.slug && !subject && catalogue === "ready" && <p role="alert">{t.missing}</p>}
@@ -345,6 +346,7 @@ export function Workspace() {
                 await desk.resume(id);
                 if (examDesk.current) navigate("/practice");
               }} />}
+            {section === "study-plan" && <StudyPlanner language={language} subjects={subjects} />}
             {section === "lessons" && subject && <LessonDesk key={pathname} subject={subject}
               lessonId={lessonId} noteVariant={depth === 6 ? pathname.split("/")[5] : undefined} language={language} go={navigate} onSource={setSource} openExam={openExam} />}
             {section === "study" && <StudyDesk key={pathname} lessonId={lessonId} accountId={account.id} language={language}

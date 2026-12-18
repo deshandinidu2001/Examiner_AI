@@ -96,14 +96,18 @@ function AccountMenu({ account, language, notice, onAdmin, signOut, error }: Acc
 }
 
 type HeaderProps = AccountProps & LanguageProps & {
+  onPlan: () => void;
   back?: { label: string; action: () => void };
 };
 
-export function AppHeader({ back, onChange, ...props }: HeaderProps) {
+export function AppHeader({ back, onChange, onPlan, ...props }: HeaderProps) {
   return <header className="app-header">
     {back ? <button type="button" className="back-link" onClick={back.action}>
       <ArrowLeft size={20} aria-hidden="true" /><span>{back.label}</span>
     </button> : <Brand />}
+    <button className="secondary plan-entry" onClick={onPlan}>
+      {props.language === "si" ? "මගේ අධ්‍යයන සැලැස්ම" : "My Study Plan"}
+    </button>
     <LanguagePicker language={props.language} onChange={onChange} />
     <AccountMenu {...props} />
   </header>;
