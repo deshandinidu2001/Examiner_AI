@@ -4,9 +4,9 @@ type Context = { params: Promise<{ slug: string[] }> };
 
 const routes = {
   // Keep the session-scoped booklet and scheme behind the authenticated proxy.
-  GET: /^\/(?:lessons(?:\/(?:saved|\d+))?|auth\/me|subjects|library|documents\/\d+\/pdf|admin\/(?:documents|uploads(?:\/jobs\/[0-9a-f-]{36})?)|progress(?:\/\d+)?|study\/(?:models|history\/[0-9a-f-]{36})|exam\/(?:schemes|chapters|papers|topics|lecture-topics|resume)|sessions\/\d+(?:\/result|\/review\/\d+)?)$/,
+  GET: /^\/(?:lessons(?:\/(?:saved|\d+(?:\/progress)?))?|auth\/me|subjects|library|documents\/\d+\/pdf|admin\/(?:documents|uploads(?:\/jobs\/[0-9a-f-]{36})?)|progress(?:\/\d+)?|study\/(?:models|history\/[0-9a-f-]{36})|exam\/(?:schemes|chapters|papers|topics|lecture-topics|resume)|sessions\/\d+(?:\/result|\/review\/\d+)?)$/,
   POST: /^\/(?:lessons\/\d+\/quick-check|auth\/(?:register|login|refresh|logout)|admin\/(?:subjects|uploads(?:\/\d+\/process)?)|ask|agent\/chat|practice\/(?:generate|mcqs)|sessions(?:\/\d+\/(?:advance|submit|grade|answers\/\d+\/handwriting))?)$/,
-  PUT: /^\/(?:sessions\/\d+\/answers\/\d+|lessons\/\d+\/notes\/(?:short|medium|detailed))$/,
+  PUT: /^\/(?:sessions\/\d+\/answers\/\d+|lessons\/\d+\/(?:progress|notes\/(?:short|medium|detailed)))$/,
 };
 
 const bodyLimit = 9 * 1024 * 1024;

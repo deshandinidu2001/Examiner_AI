@@ -1,18 +1,21 @@
 from typing import Annotated
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Query
-from sqlalchemy import delete
+from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
-from app.models import Document, SavedLessonNote
+from app.models import Attempt, Document, ExamSession, Grade, LessonReading, SavedLessonNote
 from app.routers.exam import Actor, Clock, Schedule, Store
 from app.schemas.exam import ExamView
 from app.schemas.learning import (
+    CheckRecord,
     LessonCard,
     LessonContent,
     LessonDetail,
+    LessonProgress,
     NoteVariant,
+    ReadingChange,
     SavedNote,
     SaveNote,
 )
@@ -90,3 +93,53 @@ def quick_check(
         view = exam.public_view(now)
     background.add_task(queue, view.id, view.deadline_at)
     return view
+
+
+@router.get("/{lesson_id:int}/progress")
+def lesson_progress(lesson_id: int, engine: Store, user: Actor) -> LessonProgress:
+    with Session(engine) as db:
+        published_lesson(db, lesson_id)
+        reading = db.get(LessonReading, (user.id, lesson_id))
+        query = (
+            select(ExamSession.id, Attempt.created_at,
+                   func.coalesce(func.sum(Grade.awarded_marks), 0),
+                   func.coalesce(func.sum(Grade.possible_marks), 0))
+            .join(Attempt, Attempt.session_id == ExamSession.id)
+            .outerjoin(Grade, Grade.attempt_id == Attempt.id)
+            .where(
+                ExamSession.user_id == user.id, ExamSession.lesson_id == lesson_id,
+                ExamSession.activity == "lesson",
+            )
+            .group_by(ExamSession.id, Attempt.created_at)
+            .order_by(Attempt.created_at.desc(), ExamSession.id.desc()).limit(20)
+        )
+        return LessonProgress(
+            reading="completed" if reading and reading.completed_at else
+            "in_progress" if reading else "new",
+            checks=[
+                CheckRecord(session_id=key, submitted_at=date, score=score, total=total,
+                            needs_review=score < total)
+                for key, date, score, total in db.execute(query)
+            ],
+        )
+
+
+@router.put("/{lesson_id:int}/progress")
+def update_reading(
+    lesson_id: int, change: ReadingChange, engine: Store, user: Actor, now: Clock,
+) -> ReadingChange:
+    with Session(engine) as db, db.begin():
+        published_lesson(db, lesson_id)
+        statement = insert(LessonReading).values(
+            user_id=user.id, lesson_id=lesson_id, started_at=now,
+            completed_at=now if change.complete else None,
+        )
+        if change.complete:
+            statement = statement.on_conflict_do_update(
+                index_elements=["user_id", "lesson_id"],
+                set_={"completed_at": func.coalesce(LessonReading.completed_at, now)},
+            )
+        else:
+            statement = statement.on_conflict_do_nothing()
+        db.execute(statement)
+    return change

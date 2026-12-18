@@ -1,3 +1,4 @@
+from datetime import datetime
 from typing import Annotated, Literal
 from unicodedata import normalize
 
@@ -68,3 +69,20 @@ class SaveNote(BaseModel):
 
 class SavedNote(LessonCard):
     variant: NoteVariant
+
+
+class ReadingChange(BaseModel):
+    complete: bool = False
+
+
+class CheckRecord(BaseModel):
+    session_id: int
+    submitted_at: datetime
+    score: float
+    total: float
+    needs_review: bool
+
+
+class LessonProgress(BaseModel):
+    reading: Literal["new", "in_progress", "completed"]
+    checks: list[CheckRecord]

@@ -14,7 +14,7 @@ from app.models.content import (
     Topic,
 )
 from app.models.exam import Attempt, ExamSession, Grade, SessionAnswer, User
-from app.models.learning import Lesson, LessonQuestion, SavedLessonNote
+from app.models.learning import Lesson, LessonQuestion, LessonReading, SavedLessonNote
 from app.models.progress import TopicProfile
 from app.models.usage import LlmUsage
 
@@ -28,6 +28,7 @@ __all__ = [
     "Grade",
     "Lesson",
     "LessonQuestion",
+    "LessonReading",
     "LlmUsage",
     "McqOption",
     "Paper",

@@ -11,6 +11,10 @@ export type Lesson = {
   description: string; chapter: string; language: "en" | "si" | "mixed";
 };
 type Variant = "short" | "medium" | "detailed";
+type LessonProgress = {
+  reading: "new" | "in_progress" | "completed";
+  checks: { session_id: number; score: number; total: number; needs_review: boolean; submitted_at: string }[];
+};
 type SavedNote = Lesson & { variant: Variant };
 type LessonDetail = Lesson & {
   mcqs: number; written: number;
@@ -19,6 +23,8 @@ type LessonDetail = Lesson & {
 
 const copy = {
   en: {
+    complete: "Mark reading complete", completed: "Reading complete", progress: "Quick check history",
+    review: "Needs review", progressError: "Couldn’t update lesson progress. Try again.",
     check: "Start or resume quick check", mcqs: "MCQs", written: "written questions",
     noCheck: "No reviewed questions yet.", startError: "Couldn’t open the quick check. Try again.",
     theory: "Key theory", notes: "Short notes", saved: "Saved notes", save: "Save note",
@@ -31,6 +37,8 @@ const copy = {
     missing: "This lesson is unavailable.", si: "Sinhala", en: "English", mixed: "Bilingual",
   },
   si: {
+    complete: "කියවීම අවසන් ලෙස සලකුණු කරන්න", completed: "කියවීම අවසන්", progress: "කෙටි පුහුණු ඉතිහාසය",
+    review: "නැවත බලන්න", progressError: "පාඩම් ප්‍රගතිය යාවත්කාලීන කළ නොහැක.",
     check: "කෙටි පුහුණුව අරඹන්න", mcqs: "බහුවරණ", written: "ලිඛිත ප්‍රශ්න",
     noCheck: "සමාලෝචිත ප්‍රශ්න තවම නැත.", startError: "කෙටි පුහුණුව විවෘත කළ නොහැකි විය.",
     theory: "ප්‍රධාන න්‍යාය", notes: "කෙටි සටහන්", saved: "සුරැකි සටහන්", save: "සටහන සුරකින්න",
@@ -54,6 +62,9 @@ export function LessonDesk({ subject, language, lessonId, noteVariant, go, onSou
   const base = subjectPath(subject.slug, "lessons");
   const [saved, setSaved] = useState<SavedNote[]>([]);
   const [noteList, showNoteList] = useState(false);
+  const [progress, setProgress] = useState<LessonProgress>();
+  const [progressError, setProgressError] = useState(false);
+  const [completeBusy, setCompleteBusy] = useState(false);
   const [starting, setStarting] = useState(false);
   const [startError, setStartError] = useState(false);
   const [noteError, setNoteError] = useState(false);
@@ -92,6 +103,39 @@ export function LessonDesk({ subject, language, lessonId, noteVariant, go, onSou
       }).catch(() => { if (!controller.signal.aborted) setNoteError(true); });
     return () => controller.abort();
   }, [subject.id, reload]);
+
+  const activeLesson = lesson?.id;
+  useEffect(() => {
+    if (!activeLesson) return;
+    const controller = new AbortController();
+    const path = "/lessons/" + activeLesson + "/progress";
+    api(path, { method: "PUT", body: JSON.stringify({ complete: false }), signal: controller.signal })
+      .then(async response => {
+        if (!response.ok) throw new Error();
+        const status = await api(path, { signal: controller.signal });
+        if (!status.ok) throw new Error();
+        const record: LessonProgress = await status.json();
+        if (!controller.signal.aborted) setProgress(record);
+      }).catch(() => { if (!controller.signal.aborted) setProgressError(true); });
+    return () => controller.abort();
+  }, [activeLesson]);
+
+  async function finishReading() {
+    if (!activeLesson || completeBusy) return;
+    setCompleteBusy(true);
+    setProgressError(false);
+    try {
+      const response = await api("/lessons/" + activeLesson + "/progress", {
+        method: "PUT", body: JSON.stringify({ complete: true }),
+      });
+      if (!response.ok) throw new Error();
+      setProgress(current => ({ checks: current?.checks ?? [], reading: "completed" }));
+    } catch {
+      setProgressError(true);
+    } finally {
+      setCompleteBusy(false);
+    }
+  }
 
   const variants = lesson ? (["short", "medium", "detailed"] as const)
     .filter(item => lesson.content.notes?.[item]) : [];
@@ -214,6 +258,18 @@ export function LessonDesk({ subject, language, lessonId, noteVariant, go, onSou
             <button className="secondary" disabled={starting} onClick={startCheck}>{t.check}</button>
           </> : <p>{t.noCheck}</p>}
           {startError && <p className="error" role="alert">{t.startError}</p>}
+          <button className="secondary" disabled={completeBusy || progress?.reading === "completed"}
+            onClick={finishReading}>{progress?.reading === "completed" ? t.completed : t.complete}</button>
+          {progressError && <p className="error" role="alert">{t.progressError}</p>}
+          {!!progress?.checks.length && <details>
+            <summary>{t.progress}</summary>
+            <ul>{progress.checks.map(check => <li key={check.session_id}>
+              <button className="secondary" onClick={() => void openExam(check.session_id).catch(() => setProgressError(true))}>
+                {new Date(check.submitted_at).toLocaleDateString(language)} · {check.score}/{check.total}
+                {check.needs_review ? " · " + t.review : ""}
+              </button>
+            </li>)}</ul>
+          </details>}
           <h2>{t.references}</h2>
           {lesson.content.references.map((page, index) => <div key={index}>{pageButton(page)}</div>)}
         </aside>
