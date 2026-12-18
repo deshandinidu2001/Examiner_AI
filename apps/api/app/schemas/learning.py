@@ -1,0 +1,53 @@
+from typing import Annotated, Literal
+from unicodedata import normalize
+
+from pydantic import AfterValidator, BaseModel, ConfigDict, Field, StringConstraints
+
+
+def nfc(text: str) -> str:
+    return normalize("NFC", text)
+
+
+Label = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=180),
+    AfterValidator(nfc),
+]
+Paragraph = Annotated[
+    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000),
+    AfterValidator(nfc),
+]
+
+
+class PageReference(BaseModel):
+    pdf_page: int = Field(gt=0)
+    printed_page: Label | None = None
+    label: Label
+
+
+class LessonSection(BaseModel):
+    title: Label
+    paragraphs: list[Paragraph] = Field(min_length=1, max_length=20)
+    figure: PageReference | None = None
+
+
+class LessonContent(BaseModel):
+    sections: list[LessonSection] = Field(min_length=1, max_length=20)
+    examples: list[LessonSection] = Field(default_factory=list, max_length=10)
+    references: list[PageReference] = Field(min_length=1, max_length=20)
+
+
+class LessonCard(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int
+    document_id: int
+    grade: Literal[10, 11]
+    chapter: str
+    position: int
+    language: Literal["si", "en", "mixed"]
+    title: str
+    description: str
+
+
+class LessonDetail(LessonCard):
+    content: LessonContent

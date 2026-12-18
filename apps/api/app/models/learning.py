@@ -1,0 +1,38 @@
+from sqlalchemy import (
+    Boolean,
+    CheckConstraint,
+    ForeignKey,
+    Index,
+    SmallInteger,
+    String,
+    Text,
+    false,
+)
+from sqlalchemy.dialects.postgresql import JSONB
+from sqlalchemy.orm import Mapped, mapped_column
+
+from app.db.base import Base
+from app.models.content import TEXT_LANGUAGE
+
+
+class Lesson(Base):
+    __tablename__ = "lessons"
+    __table_args__ = (
+        CheckConstraint("grade IN (10, 11)", name="grade"),
+        CheckConstraint(TEXT_LANGUAGE, name="language"),
+        CheckConstraint("source_sha256 ~ '^[0-9a-f]{64}$'", name="source_sha256"),
+        CheckConstraint("position > 0", name="position"),
+        Index("ix_lessons_document_id", "document_id"),
+    )
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    document_id: Mapped[int] = mapped_column(ForeignKey("documents.id"))
+    source_sha256: Mapped[str] = mapped_column(String(64))
+    grade: Mapped[int] = mapped_column(SmallInteger)
+    chapter: Mapped[str] = mapped_column(Text)
+    position: Mapped[int] = mapped_column(default=1, server_default="1")
+    language: Mapped[str] = mapped_column(String(5))
+    title: Mapped[str] = mapped_column(Text)
+    description: Mapped[str] = mapped_column(Text)
+    content: Mapped[dict] = mapped_column(JSONB)
+    published: Mapped[bool] = mapped_column(Boolean, default=False, server_default=false())
