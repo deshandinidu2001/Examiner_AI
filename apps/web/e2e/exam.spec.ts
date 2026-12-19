@@ -704,11 +704,15 @@ test("learn lessons saves and reopens a note on a narrow phone", async ({ page }
       json: saved ? [{ ...card, variant: "medium" }] : [],
     });
     if (pathname.endsWith("/notes/medium")) {
+      expect(route.request().headers()["content-type"]).toBe("application/json");
       if (++attempts === 1) return route.fulfill({ status: 503, json: {} });
       ({ saved } = route.request().postDataJSON());
       return route.fulfill({ json: { saved } });
     }
     if (pathname.endsWith("/progress")) {
+      if (route.request().method() === "PUT") {
+        expect(route.request().headers()["content-type"]).toBe("application/json");
+      }
       return route.fulfill({ json: { reading: "in_progress", checks: [] } });
     }
     return route.fulfill({ json: lesson });
@@ -757,7 +761,12 @@ test("study planner persists task completion and opens revision views", async ({
     const path = new URL(route.request().url()).pathname;
     if (path.endsWith("/study-plan")) {
       if (route.request().method() === "PUT") {
-        expect(route.request().postDataJSON()).toMatchObject(preferences);
+        expect(route.request().headers()["content-type"]).toBe("application/json");
+        const payload = route.request().postDataJSON();
+        if (payload.timezone === "Invalid/Zone") return route.fulfill({
+          status: 422, json: { detail: [{ loc: ["body", "timezone"], type: "value_error" }] },
+        });
+        expect(payload).toMatchObject(preferences);
         hasPlan = true;
       }
       return route.fulfill({ json: hasPlan ? plan : null });
@@ -775,6 +784,10 @@ test("study planner persists task completion and opens revision views", async ({
   await page.getByRole("button", { name: "My Study Plan" }).click();
   await page.getByLabel("Exam date").fill(preferences.exam_date);
   await page.getByRole("checkbox", { name: "Science", exact: true }).check();
+  await page.getByLabel("Time zone").fill("Invalid/Zone");
+  await page.getByRole("button", { name: "Save plan" }).click();
+  await expect(page.getByText("Use a valid time zone such as Asia/Colombo.")).toBeVisible();
+  await page.getByLabel("Time zone").fill(" Asia/Colombo ");
   await page.getByRole("button", { name: "Save plan" }).click();
   await expect(page.getByText("Water and resources", { exact: true })).toBeVisible();
   await page.getByRole("button", { name: "Mark done", exact: true }).click();

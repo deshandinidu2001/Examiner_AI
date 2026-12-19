@@ -78,7 +78,14 @@ Open **Admin → Lessons**, choose Science, and select a Grade 10 or Grade 11 in
 
 Link reviewed question-bank IDs in teaching order. Check the original wording, figures, answer keys and written rubric against the official material, then save the draft and confirm publication. Update a published lesson by unpublishing it, editing and reviewing it, and publishing it again. A replaced textbook requires renewed source review. Mark an approved lesson **Feature as a free sample** to badge it in the catalogue. The signed-in product currently has no payment system.
 
-No private Science lessons have been marked reviewed or published by this change. The pilot inventory above records the actual question coverage. Use the local source files to prepare three to five lessons as review allows.
+The local Science pilot has four Sinhala lessons. Each lesson has original quick-check questions, worked examples, and short, medium, and detailed notes. The local database stores the lessons and question links. The private source PDFs and the local import file under `data/lesson-review/` stay outside Git.
+
+| Grade | Topic | Printed textbook pages |
+| --- | --- | --- |
+| 10 | Distance and displacement | 23–24 |
+| 10 | Newton’s second law | 85–86 |
+| 11 | Mass fraction in mixtures | 39–40 |
+| 11 | Mechanical waves | 68, 70 |
 
 
 ## Use Learn Lessons and My Study Plan

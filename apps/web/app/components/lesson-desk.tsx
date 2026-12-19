@@ -1,6 +1,6 @@
 import { ArrowUpRight, BookOpen, GraduationCap, MessagesSquare } from "lucide-react";
 import { useEffect, useState } from "react";
-import { api, type Language, type Subject } from "../lib/api";
+import { api, apiJson, type Language, type Subject } from "../lib/api";
 import type { TextbookReference } from "../lib/exam";
 import { subjectPath } from "../lib/navigation";
 
@@ -31,7 +31,7 @@ const copy = {
     remove: "Remove bookmark", noteError: "Couldn’t update saved notes.", noNotes: "No saved notes yet.",
     short: "Short", medium: "Medium", detailed: "Detailed",
     title: "Learn Lessons", grade: "Grade", open: "Open lesson", loading: "Opening lessons…",
-    empty: "No reviewed lessons are available for this grade yet.",
+    empty: "No reviewed lessons are available for this grade yet.", library: "Browse textbooks",
     chapter: "Chapter", examples: "Worked examples", references: "Textbook references",
     ask: "Ask Study Desk", page: "Page", retry: "Try again", failed: "Couldn’t open the lesson.",
     missing: "This lesson is unavailable.", si: "Sinhala", en: "English", mixed: "Bilingual",
@@ -45,7 +45,7 @@ const copy = {
     remove: "සුරැකුම ඉවත් කරන්න", noteError: "සුරැකි සටහන් යාවත්කාලීන කළ නොහැක.", noNotes: "සුරැකි සටහන් නැත.",
     short: "කෙටි", medium: "මධ්‍යම", detailed: "විස්තරාත්මක",
     title: "පාඩම් ඉගෙන ගන්න", grade: "ශ්‍රේණිය", open: "පාඩම අරින්න", loading: "පාඩම් ලබාගනිමින්…",
-    empty: "මෙම ශ්‍රේණියට සමාලෝචිත පාඩම් තවම නැත.",
+    empty: "මෙම ශ්‍රේණියට සමාලෝචිත පාඩම් තවම නැත.", library: "පෙළපොත් බලන්න",
     chapter: "පරිච්ඡේදය", examples: "විසඳූ උදාහරණ", references: "පෙළපොත් යොමු",
     ask: "අධ්‍යයන කවුළුවෙන් අසන්න", page: "පිටුව", retry: "නැවත උත්සාහ කරන්න",
     failed: "පාඩම විවෘත කළ නොහැකි විය.", missing: "මෙම පාඩම ලබාගත නොහැක.",
@@ -109,7 +109,7 @@ export function LessonDesk({ subject, language, lessonId, noteVariant, go, onSou
     if (!activeLesson) return;
     const controller = new AbortController();
     const path = "/lessons/" + activeLesson + "/progress";
-    api(path, { method: "PUT", body: JSON.stringify({ complete: false }), signal: controller.signal })
+    apiJson(path, "PUT", { complete: false }, controller.signal)
       .then(async response => {
         if (!response.ok) throw new Error();
         const status = await api(path, { signal: controller.signal });
@@ -125,9 +125,7 @@ export function LessonDesk({ subject, language, lessonId, noteVariant, go, onSou
     setCompleteBusy(true);
     setProgressError(false);
     try {
-      const response = await api("/lessons/" + activeLesson + "/progress", {
-        method: "PUT", body: JSON.stringify({ complete: true }),
-      });
+      const response = await apiJson("/lessons/" + activeLesson + "/progress", "PUT", { complete: true });
       if (!response.ok) throw new Error();
       setProgress(current => ({ checks: current?.checks ?? [], reading: "completed" }));
     } catch {
@@ -146,9 +144,7 @@ export function LessonDesk({ subject, language, lessonId, noteVariant, go, onSou
     setSaving(true);
     setNoteError(false);
     try {
-      const result = await api("/lessons/" + lesson.id + "/notes/" + variant, {
-        method: "PUT", body: JSON.stringify({ saved: !bookmarked }),
-      });
+      const result = await apiJson("/lessons/" + lesson.id + "/notes/" + variant, "PUT", { saved: !bookmarked });
       if (!result.ok) throw new Error();
       setSaved(items => bookmarked ?
         items.filter(item => item.id !== lesson.id || item.variant !== variant) :
@@ -218,7 +214,10 @@ export function LessonDesk({ subject, language, lessonId, noteVariant, go, onSou
         {([10, 11] as const).map(item =>
           <button key={item} aria-pressed={grade === item} onClick={() => setGrade(item)}>{t.grade} {item}</button>)}
       </div>
-      {!filtered.length && <p className="learning-empty" role="status">{t.empty}</p>}
+      {!filtered.length && <div className="learning-empty catalogue-message">
+        <p role="status">{t.empty}</p>
+        <button className="secondary" onClick={() => go(subjectPath(subject.slug, "library"))}>{t.library}</button>
+      </div>}
       {chapters.map(chapter => <section key={chapter} className="lesson-shelf">
         <h2><GraduationCap size={21} aria-hidden="true" /> {t.chapter} {chapter}</h2>
         {filtered.filter(item => item.chapter === chapter).map(item =>

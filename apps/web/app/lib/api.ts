@@ -53,6 +53,14 @@ export async function api(path: string, init?: RequestInit): Promise<Response> {
   return refreshed ? send(refreshed.access_token) : first;
 }
 
+export function apiJson(path: string, method: "POST" | "PUT", body: object, signal?: AbortSignal) {
+  return api(path, {
+    method, signal,
+    headers: { "Content-Type": "application/json" },
+    body: JSON.stringify(body),
+  });
+}
+
 export async function* events(response: Response) {
   if (!response.ok || !response.body) throw new Error(String(response.status));
   const reader = response.body.getReader();

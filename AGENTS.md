@@ -266,6 +266,7 @@ This sequence supersedes the pending navigation plan. Commits 42 and 43 provide 
 | 11 | Weekly mixed review and priority updates | done | 72 |
 | 12 | Admin publication and reviewed Science pilot | done | 73 |
 | 13 | Full lesson and revision journey verification | done | 74 |
+| 14 | Study plan saves and four locally published Science lessons | done | 75 |
 
 ## Decisions
 
@@ -426,3 +427,4 @@ This sequence supersedes the pending navigation plan. Commits 42 and 43 provide 
 | 72 | feat(revision): add weekly mixed review and plan updates | 2026-12-18 | Mix reviewed questions from studied lessons and feed revision results into the next schedule. |
 | 73 | feat(admin): add reviewed lesson publishing and the science pilot | 2026-12-18 | Add draft review, version-checked textbook pages and figures, and free-sample controls. Document the Science review gap. |
 | 74 | test(learning): verify the complete lesson and revision journey | 2026-12-19 | Verify editorial and student access, lesson practice, spaced revision, rescheduling, mobile notes and source views. |
+| 75 | fix(learning): save study plans and publish the Science starters | 2026-12-19 | Send JSON for learning writes, show actionable save errors, and publish source-checked local lessons across two grades. |

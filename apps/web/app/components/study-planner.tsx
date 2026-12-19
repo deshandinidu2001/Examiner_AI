@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { CalendarDays, Check, ArrowUpRight } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
-import { api, type Language, type Subject } from "../lib/api";
+import { api, apiJson, type Language, type Subject } from "../lib/api";
 
 const copy = {
   en: {
@@ -18,7 +18,12 @@ const copy = {
     title: "My Study Plan", exam: "Exam date", subjects: "Subjects", weekdays: "Study days",
     minutes: "Minutes per study day", timezone: "Time zone", save: "Save plan", loading: "Loading plan…",
     failed: "Couldn’t load your plan.", retry: "Try again",
-    saveFailed: "Couldn’t save. Check the exam date, study days, subjects and time zone.",
+    saveFailed: "Couldn’t save your plan. Try again.",
+    pastExam: "Choose an exam date today or later.",
+    subjectUnavailable: "A selected subject is unavailable. Refresh the page and choose again.",
+    invalidTimezone: "Use a valid time zone such as Asia/Colombo.",
+    invalidPlan: "Check your exam date, study days and daily minutes.",
+    signInAgain: "Sign in again to save your study plan.",
     studyDays: "study days", available: "minutes available",
     days: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
   },
@@ -37,7 +42,12 @@ const copy = {
     title: "මගේ අධ්‍යයන සැලැස්ම", exam: "විභාග දිනය", subjects: "විෂයයන්", weekdays: "අධ්‍යයන දින",
     minutes: "දිනකට මිනිත්තු", timezone: "වේලා කලාපය", save: "සැලැස්ම සුරකින්න", loading: "සැලැස්ම ලබාගනිමින්…",
     failed: "සැලැස්ම ලබාගත නොහැක.", retry: "නැවත උත්සාහ කරන්න",
-    saveFailed: "සුරැකිය නොහැක. දිනය, දින, විෂයයන් සහ වේලා කලාපය පරීක්ෂා කරන්න.",
+    saveFailed: "සැලැස්ම සුරැකිය නොහැක. නැවත උත්සාහ කරන්න.",
+    pastExam: "අද හෝ ඉදිරි විභාග දිනයක් තෝරන්න.",
+    subjectUnavailable: "තෝරාගත් විෂයක් ලබාගත නොහැක. පිටුව යාවත්කාලීන කර නැවත තෝරන්න.",
+    invalidTimezone: "Asia/Colombo වැනි වලංගු වේලා කලාපයක් යොදන්න.",
+    invalidPlan: "විභාග දිනය, අධ්‍යයන දින සහ දෛනික මිනිත්තු පරීක්ෂා කරන්න.",
+    signInAgain: "සැලැස්ම සුරැකීමට නැවත පිවිසෙන්න.",
     studyDays: "අධ්‍යයන දින", available: "අධ්‍යයන මිනිත්තු",
     days: ["සඳු", "අඟ", "බදා", "බ්‍රහ", "සිකු", "සෙන", "ඉරි"],
   },
@@ -54,6 +64,18 @@ type Task = {
   minutes: number; scheduled_for: string | null; completed_at: string | null;
 };
 type Schedule = Calendar & { tasks: Task[]; lessons_completed: number; lessons_available: number };
+type SaveError = "saveFailed" | "pastExam" | "subjectUnavailable" | "invalidTimezone" | "invalidPlan" | "signInAgain";
+
+async function planSaveError(response: Response): Promise<SaveError> {
+  if (response.status === 401) return "signInAgain";
+  if (response.status !== 422) return "saveFailed";
+  const detail: unknown = (await response.json().catch(() => null))?.detail;
+  if (detail === "Choose an exam date today or in the future.") return "pastExam";
+  if (detail === "One or more subjects are unavailable.") return "subjectUnavailable";
+  if (Array.isArray(detail) && detail.some(issue => issue?.loc?.at?.(-1) === "timezone")) return "invalidTimezone";
+  return "invalidPlan";
+}
+
 type View = "today" | "week" | "countdown";
 
 async function fetchSchedule(signal?: AbortSignal, key?: string): Promise<Schedule> {
@@ -94,7 +116,7 @@ function Planner({ language, subjects }: PlannerProps) {
   const [refreshing, setRefreshing] = useState(false);
   const [status, setStatus] = useState<"loading" | "ready" | "failed">("loading");
   const [saving, setSaving] = useState(false);
-  const [saveFailed, setSaveFailed] = useState(false);
+  const [saveError, setSaveError] = useState<SaveError>();
   const [reload, setReload] = useState(0);
   useEffect(() => {
     const controller = new AbortController();
@@ -128,14 +150,17 @@ function Planner({ language, subjects }: PlannerProps) {
   async function save(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
     setSaving(true);
-    setSaveFailed(false);
+    setSaveError(undefined);
     try {
-      const response = await api("/study-plan", { method: "PUT", body: JSON.stringify(settings) });
-      if (!response.ok) throw new Error();
+      const response = await apiJson("/study-plan", "PUT", { ...settings, timezone: settings.timezone.trim() });
+      if (!response.ok) {
+        setSaveError(await planSaveError(response));
+        return;
+      }
       setPlan(await response.json());
       await updateSchedule();
     } catch {
-      setSaveFailed(true);
+      setSaveError("saveFailed");
     } finally {
       setSaving(false);
     }
@@ -219,7 +244,7 @@ function Planner({ language, subjects }: PlannerProps) {
       <label>{t.minutes}<input type="number" min={10} max={720} required value={settings.daily_minutes}
         onChange={e => change("daily_minutes", Number(e.target.value))} /></label>
       <label>{t.timezone}<input required maxLength={80} value={settings.timezone} onChange={e => change("timezone", e.target.value)} /></label>
-      {saveFailed && <p role="alert" className="error">{t.saveFailed}</p>}
+      {saveError && <p role="alert" className="error">{t[saveError]}</p>}
       {plan && <p className="plan-preview" role="status"><CalendarDays size={18} aria-hidden="true" />
         {plan.study_days} {t.studyDays} · {plan.study_minutes} {t.available}</p>}
       <button className="primary" type="submit" disabled={saving || !settings.weekdays.length || !settings.subject_ids.length}>{t.save}</button>

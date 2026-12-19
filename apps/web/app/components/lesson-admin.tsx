@@ -1,5 +1,5 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { api, type Language, type Subject } from "../lib/api";
+import { api, apiJson, type Language, type Subject } from "../lib/api";
 
 type Chapter = { id: number; document_id: number; chapter: string; name: string; grade: number };
 type Lesson = {
@@ -59,11 +59,11 @@ export function LessonAdmin({ language, subjects }: { language: Language; subjec
     return () => controller.abort();
   }, [subjectId, revision, t.failed]);
 
-  async function send(path: string, method: string, body: object) {
+  async function send(path: string, method: "POST" | "PUT", body: object) {
     setBusy(true);
     setError("");
     try {
-      const response = await api(path, { method, body: JSON.stringify(body) });
+      const response = await apiJson(path, method, body);
       const result = await response.json();
       if (!response.ok) throw new Error(typeof result.detail === "string" ? result.detail : t.failed);
       setEditing(result);
