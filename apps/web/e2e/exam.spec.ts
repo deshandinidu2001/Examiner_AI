@@ -674,9 +674,118 @@ test("retired shortcuts return to subjects and Sinhala grade choices fit",async(
   await expect(page).toHaveURL("/");
   await page.getByRole("button",{name:"Science",exact:true}).click();
   await page.getByRole("button",{name:"සිංහල",exact:true}).click();
-  await expect(page.locator(".choice")).toHaveCount(5);
+  await expect(page.locator(".choice")).toHaveCount(6);
   await preview(page,15);
   await page.locator(".choice").nth(2).click();
   await expect(page.getByText("11 ශ්‍රේණිය")).toBeVisible();
   expect(await page.evaluate(()=>document.documentElement.scrollWidth)).toBeLessThanOrEqual(360);
+});
+
+
+test("learn lessons saves and reopens a note on a narrow phone", async ({ page }) => {
+  await fixtureApi(page);
+  await page.setViewportSize({ width: 320, height: 740 });
+  const card = {
+    id: 71, document_id: 11, grade: 10, chapter: "1", position: 1, language: "si",
+    title: "පාසල් වත්තේ වැසි ජලය එකතු කිරීම", description: "වැසි ජලය රැස් කිරීම", sample: true,
+  };
+  const source = { pdf_page: 2, printed_page: "7", label: "ජලය" };
+  const lesson = { ...card, mcqs: 0, written: 0, content: {
+    sections: [{ title: "ජලය රැස් කිරීම", paragraphs: ["ජලය ටැංකියකට එකතු කරන්න."] }],
+    examples: [], references: [source], key_theory: ["වැසි ජලය රැස් කළ හැක."],
+    notes: { short: ["ජලය රැස් කරන්න."], medium: ["ජලය පිරිසිදු ටැංකියක රැස් කරන්න."] },
+  } };
+  let saved = false;
+  let attempts = 0;
+  await page.route(/\/api\/lessons(?:[/?]|$)/, async route => {
+    const pathname = new URL(route.request().url()).pathname;
+    if (pathname === "/api/lessons") return route.fulfill({ json: [card] });
+    if (pathname.endsWith("/saved")) return route.fulfill({
+      json: saved ? [{ ...card, variant: "medium" }] : [],
+    });
+    if (pathname.endsWith("/notes/medium")) {
+      if (++attempts === 1) return route.fulfill({ status: 503, json: {} });
+      ({ saved } = route.request().postDataJSON());
+      return route.fulfill({ json: { saved } });
+    }
+    if (pathname.endsWith("/progress")) {
+      return route.fulfill({ json: { reading: "in_progress", checks: [] } });
+    }
+    return route.fulfill({ json: lesson });
+  });
+  await page.goto("/subjects/science");
+  await page.getByRole("button", { name: "Learn Lessons" }).click();
+  await page.getByRole("button", { name: "Grade 11" }).click();
+  await expect(page.getByText("No reviewed lessons are available for this grade yet.")).toBeVisible();
+  await page.getByRole("button", { name: "Grade 10" }).click();
+  await page.getByRole("button", { name: new RegExp(card.title) }).click();
+  await expect(page.getByRole("heading", { name: card.title })).toBeVisible();
+  await expect(page.getByText("No reviewed questions yet.")).toBeVisible();
+  await page.getByRole("button", { name: "Medium", exact: true }).click();
+  await page.getByRole("button", { name: "Save note", exact: true }).click();
+  await expect(page.getByText("Couldn’t update saved notes.", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Save note", exact: true }).click();
+  await expect(page.getByRole("button", { name: "Remove bookmark" })).toBeVisible();
+  await page.getByRole("banner").getByRole("button", { name: "Learn Lessons" }).click();
+  await page.getByRole("button", { name: "Saved notes" }).click();
+  await page.getByRole("button", { name: new RegExp(card.title + ".*Medium") }).click();
+  await expect(page).toHaveURL(/\/lessons\/71\/medium$/);
+  await page.reload();
+  await expect(page.getByText("ජලය පිරිසිදු ටැංකියක රැස් කරන්න.")).toBeVisible();
+  await page.getByRole("button", { name: /ජලය .*Page 7/ }).click();
+  await expect(page.getByRole("dialog").locator("canvas")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button", { name: "සිංහල", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "ප්‍රධාන න්‍යාය" })).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+});
+
+test("study planner persists task completion and opens revision views", async ({ page }) => {
+  await fixtureApi(page);
+  const preferences = {
+    exam_date: "2026-12-31", subject_ids: [2], weekdays: [0, 1, 2, 3, 4],
+    daily_minutes: 45, timezone: "Asia/Colombo",
+  };
+  let hasPlan = false;
+  let completed: string | null = null;
+  const plan = { preferences, today: "2026-12-21", days_remaining: 10, study_days: 8, study_minutes: 360 };
+  const schedule = () => ({ ...plan, lessons_completed: 1, lessons_available: 2, tasks: [
+    { key: "lesson-71", kind: "lesson", title: "Water and resources", reason: "unassessed",
+      minutes: 15, scheduled_for: plan.today, completed_at: completed, href: "/subjects/science/lessons/71" },
+  ] });
+  await page.route(/\/api\/study-plan(?:\/|$)/, async route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith("/study-plan")) {
+      if (route.request().method() === "PUT") {
+        expect(route.request().postDataJSON()).toMatchObject(preferences);
+        hasPlan = true;
+      }
+      return route.fulfill({ json: hasPlan ? plan : null });
+    }
+    if (path.endsWith("/schedule")) return route.fulfill({ json: schedule() });
+    if (path.includes("/tasks/")) {
+      completed = plan.today + "T10:00:00Z";
+      return route.fulfill({ json: schedule() });
+    }
+    if (path.endsWith("/daily")) return route.fulfill({ json: [] });
+    return route.fulfill({ json: { week_of: plan.today, lessons: ["Water and resources"],
+      mcqs: 1, written: 1, latest_session: null } });
+  });
+  await page.goto("/");
+  await page.getByRole("button", { name: "My Study Plan" }).click();
+  await page.getByLabel("Exam date").fill(preferences.exam_date);
+  await page.getByRole("checkbox", { name: "Science", exact: true }).check();
+  await page.getByRole("button", { name: "Save plan" }).click();
+  await expect(page.getByText("Water and resources", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Mark done", exact: true }).click();
+  await expect(page.getByText("Done", { exact: true })).toBeVisible();
+  await page.reload();
+  await expect(page.getByText("Done", { exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Exam countdown" }).click();
+  await expect(page.getByText("10 days remaining", { exact: false })).toBeVisible();
+  await page.getByRole("link", { name: "Daily revision" }).click();
+  await expect(page.getByText("No questions are due today.")).toBeVisible();
+  await page.getByRole("link", { name: "My Study Plan" }).click();
+  await page.getByRole("link", { name: "Weekly revision" }).click();
+  await expect(page.getByText("1 MCQs · 1 written")).toBeVisible();
 });

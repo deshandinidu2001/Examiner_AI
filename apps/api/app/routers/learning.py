@@ -189,8 +189,10 @@ def read_figure(
             clip = page.rect
             if region := figure.region:
                 clip = fitz.Rect(
-                    clip.x0 + clip.width * region.left, clip.y0 + clip.height * region.top,
-                    clip.x0 + clip.width * region.right, clip.y0 + clip.height * region.bottom,
+                    clip.x0 + clip.width * region.left / 1000,
+                    clip.y0 + clip.height * region.top / 1000,
+                    clip.x0 + clip.width * region.right / 1000,
+                    clip.y0 + clip.height * region.bottom / 1000,
                 )
             if clip.width < 1 or clip.height < 1:
                 raise HTTPException(404, "The figure bounds are unavailable.")

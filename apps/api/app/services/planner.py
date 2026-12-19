@@ -67,10 +67,14 @@ def allocate(
 
 
 def learner_lessons(db: Session, subjects: set[int]) -> list[tuple[Lesson, str]]:
-    return list(db.execute(published_lessons().where(Document.subject_id.in_(subjects))
-                           .join(Subject, Subject.id == Document.subject_id).add_columns(
-                               Subject.slug
-                           ).order_by(Subject.slug)))
+    query = (
+        published_lessons()
+        .where(Document.subject_id.in_(subjects))
+        .join_from(Document, Subject, Subject.id == Document.subject_id)
+        .add_columns(Subject.slug)
+        .order_by(Subject.slug)
+    )
+    return list(db.execute(query))
 
 
 def lesson_tasks(
@@ -106,7 +110,7 @@ def timed_tasks(db: Session, owner: int, plan: PlanCalendar) -> list[Task]:
     ).exists()
     query = (
         select(Paper, Subject.slug)
-        .join(Subject)
+        .join_from(Paper, Subject, Subject.id == Paper.subject_id)
         .where(Paper.subject_id.in_(plan.preferences.subject_ids), Paper.type == "mcq",
                has_questions, ~submitted)
         .order_by(Subject.slug, Paper.year.desc(), Paper.id)

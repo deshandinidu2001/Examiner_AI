@@ -34,7 +34,7 @@ Step 0 used file names, sizes, and extensions. Classification below follows name
 
 ## Architecture
 
-- The [Learn Lessons and My Study Plan plan](docs/learning-workflows.md) documents the proposed student routes, ownership, scheduling and Science pilot coverage. Implementation starts from the existing chapter index, exam marking services and textbook viewer.
+- Learn Lessons and My Study Plan reuse the chapter index, exam marking services and textbook viewer. The planner retains completed tasks when rebalancing and schedules daily revision from missed MCQs. The [workflow guide](docs/learning-workflows.md) covers the student routes, publishing and pilot readiness.
 
 - Science 2025 Part II opens an authenticated Word question pane with figures and tables beside the numbered answer booklet. The original-paper viewer opens on the selected question's page. Unfilled template labels are skipped in essay review and existing free-form drafts stay editable.
 
@@ -62,7 +62,7 @@ Step 0 used file names, sizes, and extensions. Classification below follows name
 
 - Study Desk uses scoped chat IDs and a responsive reference pane. Markdown rendering excludes embedded links and images.
 
-- Five illustrated activities share one choice component and retain the subject path.
+- Six illustrated activities share one choice component and retain the subject path.
 
 - Subject cards use a local watercolor atlas and a fallback sketch. Resume is offered inside matching Paper Practice.
 
@@ -70,7 +70,7 @@ Step 0 used file names, sizes, and extensions. Classification below follows name
 
 - `AppHeader` shows the brand on Subjects and one contextual back action elsewhere. Subject activities return to the selected subject. The account disclosure contains the signed-in email, authorized Admin access and sign-out. The language picker remains available at all widths.
 
-- The web shell reads paths through `app/lib/navigation.ts`. The subject index lives at `/subjects/{slug}` with `study`, `papers`, `mcqs`, `progress` and `library` destinations. The running exam uses `/practice` with server-backed session restoration.
+- The web shell reads paths through `app/lib/navigation.ts`. The subject index lives at `/subjects/{slug}` with `study`, `papers`, `mcqs`, `progress`, `library`, and `lessons` destinations. The running exam uses `/practice` with server-backed session restoration.
 - Subjects opens after sign-in at the root. The bilingual catalogue reads `/subjects`. The authenticated `GET /exam/resume` checks ownership and deadlines before offering a session through the existing exam viewer.
 
 - Matched Part II sessions store a single validated Tiptap answer document separately from the parsed question bank. The session owns the booklet, paper references and review. [Part II guide](docs/answer-booklets.md)
@@ -265,7 +265,7 @@ This sequence supersedes the pending navigation plan. Commits 42 and 43 provide 
 | 10 | Daily revision driven by submitted mistakes | done | 71 |
 | 11 | Weekly mixed review and priority updates | done | 72 |
 | 12 | Admin publication and reviewed Science pilot | done | 73 |
-| 13 | Full lesson and revision journey verification | planned | 74 |
+| 13 | Full lesson and revision journey verification | done | 74 |
 
 ## Decisions
 
@@ -425,3 +425,4 @@ This sequence supersedes the pending navigation plan. Commits 42 and 43 provide 
 | 71 | feat(revision): schedule daily reviews from mistakes | 2026-12-18 | Schedule keyed mistakes and skipped answers with account-scoped retakes and configurable spacing. |
 | 72 | feat(revision): add weekly mixed review and plan updates | 2026-12-18 | Mix reviewed questions from studied lessons and feed revision results into the next schedule. |
 | 73 | feat(admin): add reviewed lesson publishing and the science pilot | 2026-12-18 | Add draft review, version-checked textbook pages and figures, and free-sample controls. Document the Science review gap. |
+| 74 | test(learning): verify the complete lesson and revision journey | 2026-12-19 | Verify editorial and student access, lesson practice, spaced revision, rescheduling, mobile notes and source views. |

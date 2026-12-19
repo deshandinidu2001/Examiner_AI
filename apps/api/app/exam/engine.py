@@ -263,6 +263,7 @@ class RunningExam:
         options = self.options()
         attempt = Attempt(
             session_id=self.record.id,
+            created_at=now,
             possible_marks=sum(q.marks for _, q in self.rows),
             earned_marks=Decimal(),
         )

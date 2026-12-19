@@ -84,7 +84,7 @@ def revision_queue(db: Session, owner: int, plan: PlanCalendar):
     return db.execute(
         select(RevisionItem, Question, Subject.slug)
         .join(Question, Question.id == RevisionItem.question_id)
-        .join(Subject)
+        .join_from(Question, Subject, Subject.id == Question.subject_id)
         .where(
             RevisionItem.user_id == owner, Question.subject_id.in_(plan.preferences.subject_ids),
             eligibility("mcq"),

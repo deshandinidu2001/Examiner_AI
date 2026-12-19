@@ -1,6 +1,6 @@
 # Learn Lessons and My Study Plan
 
-This plan extends the signed-in Examiner AI workspace for Grade 10 and Grade 11 O/L students. A student opens a textbook-linked lesson, saves a revision note, tries a quick check, and sees the result inform later revision. The routes and data contracts below are proposed. The first commit records the design.
+This plan extends the signed-in Examiner AI workspace for Grade 10 and Grade 11 O/L students. A student opens a textbook-linked lesson, saves a revision note, tries a quick check, and sees the result inform later revision. The tables below record the integration points and delivery sequence.
 
 ## Existing routes and services
 
@@ -74,8 +74,22 @@ Follow the [repository checks](../AGENTS.md#commands) on every commit. Use synth
 
 ## Publishing the Science pilot
 
-Open **Admin → Lessons**, choose Science, and select a Grade 10 or Grade 11 indexed textbook chapter. Enter a title, summary, lesson language and display order. The content field starts with a lesson schema. Write reviewed explanations in each section's paragraphs, worked examples in \`examples\`, core definitions or equations in \`key_theory\`, and note variants in \`notes\`. Use one-based \`pdf_page\` numbers. Optional printed page labels are displayed separately. Add a \`figure\` page reference to a section or example to display its source diagram. Optional \`region\` coordinates use fractions between 0 and 1 for \`left\`, \`top\`, \`right\` and \`bottom\`, measured from the top-left of the PDF page.
+Open **Admin → Lessons**, choose Science, and select a Grade 10 or Grade 11 indexed textbook chapter. Enter a title, summary, lesson language and display order. The content field starts with a lesson schema. Write reviewed explanations in each section's paragraphs, worked examples in `examples`, core definitions or equations in `key_theory`, and note variants in `notes`. Use one-based `pdf_page` numbers. Optional printed page labels are displayed separately. Add a `figure` page reference to a section or example to display its source diagram. Optional `region` coordinates use integers between 0 and 1000 for `left`, `top`, `right` and `bottom`, measured from the top-left of the PDF page.
 
 Link reviewed question-bank IDs in teaching order. Check the original wording, figures, answer keys and written rubric against the official material, then save the draft and confirm publication. Update a published lesson by unpublishing it, editing and reviewing it, and publishing it again. A replaced textbook requires renewed source review. Mark an approved lesson **Feature as a free sample** to badge it in the catalogue. The signed-in product currently has no payment system.
 
 No private Science lessons have been marked reviewed or published by this change. The pilot inventory above records the actual question coverage. Use the local source files to prepare three to five lessons as review allows.
+
+
+## Use Learn Lessons and My Study Plan
+
+1. Sign in and open **Subjects → Learn Lessons** inside a subject. Select Grade 10 or 11, then open a lesson from its chapter group. Use the textbook button under a figure to open the original page.
+2. Save an available variant under **Short notes**. Reopen it through **Saved notes** from that subject’s lesson catalogue. **Mark reading complete** records reading progress.
+3. Select **Start or resume quick check** when reviewed questions are available. MCQs receive marking-key scores. Written answers have rubric-guided self-review after submission.
+4. Open **My Study Plan** from the signed-in header. Set the exam date, subjects, weekdays, daily minutes and time zone. **Today** and **This Week** show scheduled tasks. **Exam countdown** shows reading coverage and scheduled timed papers. **Reschedule** fits unfinished work into the remaining days, with a list of work that could not fit.
+5. Open **Daily revision** when a missed MCQ is due. A correct retry increases its interval, and another miss brings it forward. **Weekly revision** mixes questions from recently studied lessons, including a written question when available. Results compare the same MCQ with your previous recorded marks when a prior result exists.
+
+Apply the local schema with the normal Alembic upgrade. The reproducible checks for this workflow are:
+
+- `.\.venv\Scripts\python.exe -m pytest --run-postgres apps/api/tests/test_learning.py apps/api/tests/test_planner.py`
+- `npm.cmd --prefix apps/web run test:e2e -- -g "learn lessons|study planner"`

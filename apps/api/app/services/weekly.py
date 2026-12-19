@@ -46,7 +46,7 @@ def weekly_content(db: Session, owner: int, plan: PlanCalendar):
             ExamSession.user_id == owner, ExamSession.activity == "lesson",
             Attempt.created_at >= previous_from,
         ).group_by(ExamSession.lesson_id)
-    ))
+    ).all())
     recent = {
         lesson.id: (lesson, max(started, practised.get(lesson.id, started)))
         for lesson, started in lessons

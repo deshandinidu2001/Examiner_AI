@@ -22,7 +22,7 @@ def published_lessons(subject_id: int | None = None):
     )
     query = (
         select(Lesson)
-        .join(Document)
+        .join_from(Lesson, Document, Document.id == Lesson.document_id)
         .where(
             Lesson.published.is_(True),
             Document.type == "textbook",
