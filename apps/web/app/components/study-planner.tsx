@@ -299,10 +299,10 @@ function DailyRevision({ language, subjects, openExam }: PlannerProps) {
       <ul className="plan-tasks">{items.map(item => {
         const subject = subjects.find(record => record.slug === item.subject);
         return <li key={item.id}>
-          <div><strong>{t.question} {item.title}</strong><small>
+          <div><strong>{item.note_path ? item.title : t.question + ' ' + item.title}</strong><small>
             {language === "si" ? subject?.name_si : subject?.name_en} · {item.due_on}
           </small></div>
-          {item.note_path && <Link className="secondary" href={item.note_path}>{t.readNote}</Link>}
+          {item.note_path && <Link className="secondary" href={item.note_path + "#lesson-notes"}>{t.readNote}</Link>}
         </li>;
       })}</ul>
       <button className="primary" disabled={starting || empty} onClick={() => void start()}>{t.startReview}</button>

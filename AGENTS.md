@@ -428,7 +428,7 @@ This sequence supersedes the pending navigation plan. Commits 42 and 43 provide 
 | 73 | feat(admin): add reviewed lesson publishing and the science pilot | 2026-12-18 | Add draft review, version-checked textbook pages and figures, and free-sample controls. Document the Science review gap. |
 | 74 | test(learning): verify the complete lesson and revision journey | 2026-12-19 | Verify editorial and student access, lesson practice, spaced revision, rescheduling, mobile notes and source views. |
 | 75 | fix(learning): save study plans and publish the Science starters | 2026-12-19 | Send JSON for learning writes, show actionable save errors, and publish source-checked local lessons across two grades. |
- 
+
 ### Curriculum expansion
 
-- Planned in step 76. Cover the six indexed textbooks, provide chapter reading and checks, and balance practice with reading.
+- Step 76. Six checksum-matched books support 99 chapter guides with original revision aids and checks. Install with `.\.venv\Scripts\python.exe -m app.ingest.publish_guides --apply`. See docs/learning-workflows.md for limits and checks. Planner pairs reading with checks and links weekly mistakes to notes.

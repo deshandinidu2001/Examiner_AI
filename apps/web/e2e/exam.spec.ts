@@ -690,7 +690,7 @@ test("learn lessons saves and reopens a note on a narrow phone", async ({ page }
     title: "පාසල් වත්තේ වැසි ජලය එකතු කිරීම", description: "වැසි ජලය රැස් කිරීම", sample: true,
   };
   const source = { pdf_page: 2, printed_page: "7", label: "ජලය" };
-  const lesson = { ...card, mcqs: 0, written: 0, content: {
+  const lesson = { ...card, mcqs: 0, written: 0, content: { reading_pages: [2, 3],
     sections: [{ title: "ජලය රැස් කිරීම", paragraphs: ["ජලය ටැංකියකට එකතු කරන්න."] }],
     examples: [], references: [source], key_theory: ["වැසි ජලය රැස් කළ හැක."],
     notes: { short: ["ජලය රැස් කරන්න."], medium: ["ජලය පිරිසිදු ටැංකියක රැස් කරන්න."] },
@@ -699,6 +699,9 @@ test("learn lessons saves and reopens a note on a narrow phone", async ({ page }
   let attempts = 0;
   await page.route(/\/api\/lessons(?:[/?]|$)/, async route => {
     const pathname = new URL(route.request().url()).pathname;
+    if (pathname.includes("/figure/reading/")) return route.fulfill({
+      contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="450"/>',
+    });
     if (pathname === "/api/lessons") return route.fulfill({ json: [card] });
     if (pathname.endsWith("/saved")) return route.fulfill({
       json: saved ? [{ ...card, variant: "medium" }] : [],
@@ -724,6 +727,10 @@ test("learn lessons saves and reopens a note on a narrow phone", async ({ page }
   await page.getByRole("button", { name: "Grade 10" }).click();
   await page.getByRole("button", { name: new RegExp(card.title) }).click();
   await expect(page.getByRole("heading", { name: card.title })).toBeVisible();
+  await expect(page.getByRole("img", { name: /PDF 2/ })).toBeVisible();
+  await page.getByRole("button", { name: "Next page" }).click();
+  await expect(page.getByRole("img", { name: /PDF 3/ })).toBeVisible();
+  await expect(page.getByRole("button", { name: "Next page" })).toBeDisabled();
   await expect(page.getByText("No reviewed questions yet.")).toBeVisible();
   await page.getByRole("button", { name: "Medium", exact: true }).click();
   await page.getByRole("button", { name: "Save note", exact: true }).click();

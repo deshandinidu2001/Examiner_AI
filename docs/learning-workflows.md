@@ -100,3 +100,11 @@ Apply the local schema with the normal Alembic upgrade. The reproducible checks 
 
 - `.\.venv\Scripts\python.exe -m pytest --run-postgres apps/api/tests/test_learning.py apps/api/tests/test_planner.py`
 - `npm.cmd --prefix apps/web run test:e2e -- -g "learn lessons|study planner"`
+
+## Chapter guides
+
+After extraction and indexing, run `.\.venv\Scripts\python.exe -m app.ingest.publish_guides` from the root for a transaction that rolls back. Add `--apply` to install locally. Only the six matching editions are covered. The installer checks file hashes and page coverage, corrects chunk chapter labels without replacing chunk IDs or embeddings, and skips matching lesson titles in the same edition, including unpublished drafts. Use Admin for subsequent editorial changes. Other editions need their own page review.
+
+The six original guide files use one line per chapter. Fields are first PDF page, Sinhala topic, English focus, cloze sentence with the answer first inside brackets and three slash-separated distractors, application and exam tip. The next chapter start ends each reading range. Pages include original exercises and any trailing book matter. The guide is a revision aid. Read the in-app Sinhala textbook pages for the full treatment. Check the original explanations and marking points with a subject teacher before commercial release.
+
+The bank starts with one English recall MCQ and one two-mark application prompt per chapter. The four existing Sinhala Science lessons remain separate. The normal five and two caps apply as reviewed banks grow. The planner links to reading blocks of up to five pages, estimating two minutes per page with a five-minute minimum. Checks follow their reading task and weekly misses link back to available notes.

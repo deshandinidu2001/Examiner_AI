@@ -18,7 +18,7 @@ type LessonProgress = {
 type SavedNote = Lesson & { variant: Variant };
 type LessonDetail = Lesson & {
   mcqs: number; written: number;
-  content: { sections: Section[]; examples: Section[]; references: Page[]; key_theory: string[]; notes: Partial<Record<Variant, string[]>> };
+  content: { reading_pages?: number[]; sections: Section[]; examples: Section[]; references: Page[]; key_theory: string[]; notes: Partial<Record<Variant, string[]>> };
 };
 
 const copy = {
@@ -70,6 +70,7 @@ export function LessonDesk({ subject, language, lessonId, noteVariant, go, onSou
   const [noteError, setNoteError] = useState(false);
   const [saving, setSaving] = useState(false);
   const [chosenVariant, chooseVariant] = useState<Variant>();
+  const [search, setSearch] = useState("");
   const [grade, setGrade] = useState<10 | 11>(10);
   const [catalogue, setCatalogue] = useState<Lesson[]>();
   const [lesson, setLesson] = useState<LessonDetail>();
@@ -105,6 +106,11 @@ export function LessonDesk({ subject, language, lessonId, noteVariant, go, onSou
   }, [subject.id, reload]);
 
   const activeLesson = lesson?.id;
+  useEffect(() => {
+    if (!activeLesson) return;
+    if (noteVariant || window.location.hash === "#lesson-notes") document.getElementById("lesson-notes")?.scrollIntoView();
+    else if (window.location.hash === "#quick-check") document.getElementById("quick-check")?.scrollIntoView();
+  }, [activeLesson, noteVariant]);
   useEffect(() => {
     if (!activeLesson) return;
     const controller = new AbortController();
@@ -191,7 +197,11 @@ export function LessonDesk({ subject, language, lessonId, noteVariant, go, onSou
     </section>);
   }
 
-  const filtered = catalogue?.filter(item => item.grade === grade) ?? [];
+  const inGrade = catalogue?.filter(item => item.grade === grade) ?? [];
+  const filtered = inGrade.filter(item =>
+    [item.title, item.description, item.chapter].some(value =>
+      value.normalize().toLowerCase().includes(search.trim().normalize().toLowerCase())));
+  const pages = lesson?.content.reading_pages ?? [];
   const chapters = [...new Set(filtered.map(item => item.chapter))];
 
   return <section className="learning-page">
@@ -212,9 +222,15 @@ export function LessonDesk({ subject, language, lessonId, noteVariant, go, onSou
     {catalogue && <>
       <div className="segments" aria-label={t.grade}>
         {([10, 11] as const).map(item =>
-          <button key={item} aria-pressed={grade === item} onClick={() => setGrade(item)}>{t.grade} {item}</button>)}
+          <button key={item} aria-pressed={grade === item} onClick={() => { setGrade(item); setSearch(""); }}>{t.grade} {item}</button>)}
       </div>
-      {!filtered.length && <div className="learning-empty catalogue-message">
+      {inGrade.length > 0 && <div className="chapter-filter">
+        <input type="search" value={search} onChange={event => setSearch(event.target.value)}
+          aria-label={language === "si" ? "පාඩම් සොයන්න" : "Find a lesson"}
+          placeholder={language === "si" ? "පාඩම් සොයන්න…" : "Find a lesson…"} />
+        <span role="status">{filtered.length} / {inGrade.length}</span>
+      </div>}
+      {!inGrade.length && <div className="learning-empty catalogue-message">
         <p role="status">{t.empty}</p>
         <button className="secondary" onClick={() => go(subjectPath(subject.slug, "library"))}>{t.library}</button>
       </div>}
@@ -231,15 +247,20 @@ export function LessonDesk({ subject, language, lessonId, noteVariant, go, onSou
       <header className="learning-heading">
         <p>{t.grade} {lesson.grade} · {t.chapter} {lesson.chapter} · {t[lesson.language]}</p>
         <h1 className="page-title">{lesson.title}</h1>
-        <p>{lesson.description}</p>
+        {!pages.length && <p>{lesson.description}</p>}
       </header>
       <div className="lesson-spread">
         <article lang={lesson.language === "mixed" ? undefined : lesson.language}>
+          {pages.length > 0 && <ChapterReader key={lesson.id} pages={pages} language={language}
+            id={lesson.id} title={lesson.title} open={pdf_page => onSource({
+              document_id: lesson.document_id, book: lesson.title, pdf_page,
+              chapter: lesson.chapter, kind: "textbook",
+            })} />}
           {sections(lesson.content.sections, "sections")}
           {!!lesson.content.key_theory?.length && <section className="lesson-section">
             <h2>{t.theory}</h2><ul>{lesson.content.key_theory.map((point, i) => <li key={i}>{point}</li>)}</ul>
           </section>}
-          {variant && <section className="lesson-section lesson-examples">
+          {variant && <section id="lesson-notes" className="lesson-section lesson-examples">
             <h2>{t.notes}</h2>
             <div className="segments">{variants.map(item => <button key={item} aria-pressed={variant === item}
               onClick={() => chooseVariant(item)}>{t[item]}</button>)}</div>
@@ -253,6 +274,7 @@ export function LessonDesk({ subject, language, lessonId, noteVariant, go, onSou
           </section>}
         </article>
         <aside className="lesson-margin">
+          {variant && <a className="secondary" href="#lesson-notes" onClick={event => { event.preventDefault(); document.getElementById("lesson-notes")?.scrollIntoView(); }}>{t.notes}</a>}
           <button className="primary" onClick={() => go(subjectPath(subject.slug, "study") + "/" + lesson.id)}>
             <MessagesSquare size={18} aria-hidden="true" /> {t.ask}
           </button>
@@ -300,5 +322,31 @@ function LessonFigure({ path, label, unavailable }: { path: string; label: strin
   if (failed) return <p>{unavailable}</p>;
   // A private, short-lived browser object URL cannot be optimized by Next.
   // eslint-disable-next-line @next/next/no-img-element
-  return url ? <img src={url} alt={label} className="lesson-figure" /> : null;
+  return url ? <img src={url} alt={label} className="lesson-figure" /> : <progress aria-label={label} />;
+}
+
+function ChapterReader({ pages, language, title, id, open }: {
+  pages: number[]; language: Language; title: string; id: number; open: (page: number) => void;
+}) {
+  const [index, setIndex] = useState(() => {
+    const page = typeof window === "undefined" ? 0 : Number(window.location.hash.match(/^#page-(\d+)$/)?.[1]);
+    return Math.max(0, pages.indexOf(page));
+  });
+  const si = language === "si";
+  const page = pages[index];
+  return <section className="chapter-reader">
+    <h2>{si ? "පාඩම කියවන්න" : "Read the chapter"}</h2>
+    <div className="chapter-controls">
+      <button className="secondary" disabled={!index} onClick={() => setIndex(index - 1)}
+        aria-label={si ? "පෙර පිටුව" : "Previous page"}>←</button>
+      <select value={index} aria-label={copy[language].page} onChange={event => setIndex(Number(event.target.value))}>
+        {pages.map((number, i) => <option key={i} value={i}>{copy[language].page} {i + 1} / {pages.length}</option>)}
+      </select>
+      <button className="secondary" disabled={index === pages.length - 1} onClick={() => setIndex(index + 1)}
+        aria-label={si ? "ඊළඟ පිටුව" : "Next page"}>→</button>
+      <button className="secondary" onClick={() => open(page)}><BookOpen size={16}/> PDF · {page}</button>
+    </div>
+    <LessonFigure key={index} path={"/lessons/" + id + "/figure/reading/" + index}
+      label={title + " · PDF " + page} unavailable={copy[language].diagramError} />
+  </section>;
 }

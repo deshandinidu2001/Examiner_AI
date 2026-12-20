@@ -1007,3 +1007,14 @@ button:disabled { opacity: .65; cursor: default; }
 .weekly-content ul { margin-block: 10px; }
 
 .lesson-figure { display: block; width: auto; max-width: 100%; max-height: 70vh; object-fit: contain; margin-block-end: 8px; }
+
+.chapter-filter, .chapter-controls { display: flex; align-items: center; gap: 10px; margin-block: 16px; }
+.chapter-filter input { max-width: 28rem; flex: 1; min-width: 0; }
+.chapter-filter span { color: var(--muted); white-space: nowrap; }
+.chapter-controls { flex-wrap: wrap; }
+.chapter-controls select { width: auto; }
+.chapter-controls button { min-width: 42px; }
+.chapter-reader { margin-bottom: 24px; }
+.chapter-reader .lesson-figure { width: 100%; max-height: none; border: 1px solid var(--border); border-radius: 12px; }
+.lesson-margin a.secondary { text-align: center; }
+#lesson-notes { scroll-margin-top: 85px; }

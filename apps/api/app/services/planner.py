@@ -13,6 +13,7 @@ from app.models import (
     Document,
     ExamSession,
     Lesson,
+    LessonQuestion,
     LessonReading,
     Paper,
     Question,
@@ -21,7 +22,7 @@ from app.models import (
     Subject,
 )
 from app.schemas.planner import PlanCalendar, PlannedTask, PlanPreferences, PlanSchedule, calendar
-from app.services.learning import published_lessons, quick_check_questions
+from app.services.learning import published_lessons
 from app.services.revision import revision_queue, sync_revision
 from app.services.weekly import weekly_content
 
@@ -36,6 +37,7 @@ class Task:
     minutes: int
     priority: int
     earliest: date | None = None
+    after: str | None = None
 
 
 def study_dates(first: date, exam: date, weekdays: Iterable[int]):
@@ -57,6 +59,12 @@ def allocate(
         target = None
         if task.minutes <= plan.preferences.daily_minutes:
             first = max(plan.today, task.earliest or plan.today)
+            if task.after and task.after in assigned:
+                preceding = assigned[task.after]
+                if preceding is None:
+                    assigned[task.key] = None
+                    continue
+                first = max(first, preceding)
             for day in study_dates(first, plan.preferences.exam_date, plan.preferences.weekdays):
                 if remaining[day] >= task.minutes:
                     remaining[day] -= task.minutes
@@ -77,6 +85,23 @@ def learner_lessons(db: Session, subjects: set[int]) -> list[tuple[Lesson, str]]
     return list(db.execute(query))
 
 
+def reading_blocks(lesson: Lesson, href: str) -> list[Task]:
+    pages = lesson.content.get("reading_pages", [])
+    key = f"lesson-{lesson.id}"
+    if not pages:
+        return [Task(key, "lesson", lesson.title, href, "unassessed", 15, 30)]
+    blocks: list[Task] = []
+    for offset in range(0, len(pages), 5):
+        part = pages[offset:offset + 5]
+        blocks.append(Task(
+            key if not offset else f"{key}-p{part[0]}", "lesson",
+            f"{lesson.title} · PDF {part[0]}–{part[-1]}", f"{href}#page-{part[0]}",
+            "unassessed", max(5, len(part) * 2), 30,
+            after=blocks[-1].key if blocks else None,
+        ))
+    return blocks
+
+
 def lesson_tasks(
     db: Session, owner: int, lessons: list[tuple[Lesson, str]], completed: set[int],
 ) -> list[Task]:
@@ -85,18 +110,30 @@ def lesson_tasks(
             ExamSession.user_id == owner, ExamSession.activity == "lesson",
         )
     ))
+    pending = [lesson.id for lesson, _ in lessons if lesson.id not in checked]
+    counts: dict[int, list[int]] = defaultdict(lambda: [0, 0])
+    if pending:
+        rows = db.execute(
+            select(LessonQuestion.lesson_id, Question.type)
+            .join_from(LessonQuestion, Question)
+            .join_from(LessonQuestion, Lesson)
+            .join_from(Lesson, Document)
+            .where(LessonQuestion.lesson_id.in_(pending),
+                   Question.subject_id == Document.subject_id, eligibility("full"))
+        )
+        for key, kind in rows:
+            counts[key][0 if kind == "mcq" else 1] += 1
     tasks = []
     for lesson, slug in lessons:
         href = f"/subjects/{slug}/lessons/{lesson.id}"
-        if lesson.id not in completed:
-            tasks.append(Task(
-                f"lesson-{lesson.id}", "lesson", lesson.title, href, "unassessed", 15, 30,
-            ))
-        items = quick_check_questions(db, lesson) if lesson.id not in checked else []
-        if items:
-            minutes = sum(2 if item.type == "mcq" else 5 for item in items)
+        blocks = [] if lesson.id in completed else reading_blocks(lesson, href)
+        tasks.extend(blocks)
+        if lesson.id in counts:
+            mcqs, written = counts[lesson.id]
+            minutes = min(5, mcqs) * 2 + min(2, written) * 5
             tasks.append(Task(f"check-{lesson.id}", "check", lesson.title,
-                              href + "#quick-check", "practice", minutes, 40))
+                              href + "#quick-check", "practice", minutes,
+                              25 if not blocks else 30, after=blocks[-1].key if blocks else None))
     return tasks
 
 
@@ -193,10 +230,12 @@ def regenerate(db: Session, owner: int, now: datetime) -> PlanSchedule:
         record.kind, record.title, record.href = task.kind, task.title, task.href
         record.reason, record.minutes = task.reason, task.minutes
         record.scheduled_for = assigned[task.key]
+    positions = {task.key: i for i, task in enumerate(tasks)}
     return PlanSchedule(
         **plan.model_dump(),
         tasks=[PlannedTask.model_validate(record) for record in sorted(
-            records.values(), key=lambda item: (item.scheduled_for or date.max, item.key)
+            records.values(),
+            key=lambda item: (item.scheduled_for or date.max, positions.get(item.key, -1))
         )],
         lessons_completed=sum(lesson.id in completed for lesson, _ in lessons),
         lessons_available=len(lessons),

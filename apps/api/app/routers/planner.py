@@ -73,10 +73,11 @@ def daily_revision(engine: Store, user: Actor, now: Clock) -> list[DueQuestion]:
     with Session(engine) as db, db.begin():
         plan = calendar(PlanPreferences.model_validate(saved_plan(db, user.id)), now)
         sync_revision(db, user.id, plan.preferences)
-        lessons = {lesson.id for lesson in db.scalars(published_lessons())}
+        lessons = {lesson.id: lesson.title for lesson in db.scalars(published_lessons())}
         return [
             DueQuestion(
-                id=question.id, title=str(question.number), subject=slug,
+                id=question.id, title=lessons.get(item.lesson_id, str(question.number)),
+                subject=slug,
                 note_path=f"/subjects/{slug}/lessons/{item.lesson_id}"
                 if item.lesson_id in lessons else None,
                 due_on=item.due_on, streak=item.streak,

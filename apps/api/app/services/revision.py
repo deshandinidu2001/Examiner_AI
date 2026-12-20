@@ -12,6 +12,7 @@ from app.models import (
     Attempt,
     ExamSession,
     Grade,
+    LessonQuestion,
     Question,
     RevisionItem,
     SessionAnswer,
@@ -44,8 +45,13 @@ def sync_revision(db: Session, owner: int, plan: PlanPreferences) -> None:
     records = {item.question_id: item for item in db.scalars(
         select(RevisionItem).where(RevisionItem.user_id == owner)
     )}
+    linked = (
+        select(LessonQuestion.lesson_id)
+        .where(LessonQuestion.question_id == Question.id)
+        .order_by(LessonQuestion.lesson_id).limit(1).correlate(Question).scalar_subquery()
+    )
     rows = db.execute(
-        select(Question.id, ExamSession.lesson_id, Attempt.id, Attempt.created_at,
+        select(Question.id, ExamSession.lesson_id, linked, Attempt.id, Attempt.created_at,
                Grade.awarded_marks, Grade.possible_marks)
         .select_from(Grade)
         .join(Attempt, Grade.attempt_id == Attempt.id)
@@ -64,7 +70,7 @@ def sync_revision(db: Session, owner: int, plan: PlanPreferences) -> None:
         )
         .order_by(Attempt.id, Question.id)
     )
-    for question_id, lesson_id, attempt_id, time, earned, possible in rows:
+    for question_id, lesson_id, linked_id, attempt_id, time, earned, possible in rows:
         record = records.get(question_id)
         if record is None:
             if earned >= possible:
@@ -74,7 +80,7 @@ def sync_revision(db: Session, owner: int, plan: PlanPreferences) -> None:
             db.add(record)
         record.streak = min(record.streak + 1, 2) if earned >= possible else 0
         record.last_attempt_id = attempt_id
-        record.lesson_id = lesson_id or record.lesson_id
+        record.lesson_id = lesson_id or record.lesson_id or linked_id
         record.due_on = next_review(time.astimezone(zone).date(), record.streak,
                                     plan.weekdays, intervals)
     db.flush()

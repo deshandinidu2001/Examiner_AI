@@ -37,3 +37,17 @@ test("the proxy forwards the lecture topic subject filter and bearer token", asy
   }), { params: Promise.resolve({ slug: ["exam", "lecture-topics"] }) });
   assert.equal(response.status, 200);
 });
+
+test("lesson reader forwards the authenticated page request", async context => {
+  context.mock.method(globalThis, "fetch", async (url: URL, init: RequestInit) => {
+    assert.equal(url.pathname, "/lessons/71/figure/reading/1");
+    assert.equal(new Headers(init.headers).get("authorization"), "Bearer fixture");
+    return new Response("page", { headers: { "Content-Type": "image/png" } });
+  });
+  const slug = ["lessons", "71", "figure", "reading", "1"];
+  const response = await GET(new NextRequest("http://localhost:8400/api/" + slug.join("/"), {
+    headers: { Authorization: "Bearer fixture" },
+  }), { params: Promise.resolve({ slug }) });
+  assert.equal(response.status, 200);
+  assert.equal(await response.text(), "page");
+});

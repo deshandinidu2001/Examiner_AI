@@ -38,13 +38,15 @@ def checks(db: Session, book: Document, guide: Guide, source: int) -> list[Quest
         number=2,
         type="structured",
         marks=2,
-        text=f"{guide.focus} — Explain the idea behind this statement and illustrate it "
-        f"with an example. {guide.concept}",
-        model_answer=guide.caution + " " + guide.example,
+        text=f"{guide.focus} — Explain one key principle from this topic in your own words. "
+        "Show how it applies using a specific example.",
+        model_answer=guide.concept + " " + guide.example,
     )
     db.add_all([mcq, written])
     db.flush()
     choices = guide.choices
+    if len(choices) != 4 or len(set(choices)) != 4:
+        raise ValueError(guide.focus)
     correct = choices[0]
     Random(guide.focus).shuffle(choices)
     for position, choice in enumerate(choices, 1):
@@ -59,7 +61,7 @@ def checks(db: Session, book: Document, guide: Guide, source: int) -> list[Quest
         )
     for n, point in enumerate(
         [
-            "Explains the relationship in their own words. " + guide.caution,
+            "Explains a relevant principle, such as this one. " + guide.concept,
             "Applies the idea correctly, for example " + guide.example,
         ],
         1,
