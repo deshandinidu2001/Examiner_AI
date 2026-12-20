@@ -29,6 +29,7 @@ from app.schemas.learning import (
     LessonDetail,
     LessonProgress,
     NoteVariant,
+    PageReference,
     ReadingChange,
     SavedNote,
     SaveNote,
@@ -177,6 +178,8 @@ def read_figure(
         content = LessonContent.model_validate(lesson.content)
         sections = {"sections": content.sections, "examples": content.examples}.get(group, [])
         figure = sections[index].figure if 0 <= index < len(sections) else None
+        if group == "reading" and 0 <= index < len(content.reading_pages):
+            figure = PageReference(pdf_page=content.reading_pages[index], label=lesson.title)
         checksum = lesson.source_sha256
     if not figure:
         raise HTTPException(404, "Figure not found.")

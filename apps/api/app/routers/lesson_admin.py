@@ -37,6 +37,7 @@ def source_for(db: Session, draft: LessonDraft) -> Document:
                and item.chapter == draft.chapter for item in contents):
         raise HTTPException(422, "Choose a chapter from the selected grade and textbook.")
     wanted = {reference.pdf_page for reference in draft.content.references}
+    wanted.update(draft.content.reading_pages)
     wanted.update(
         section.figure.pdf_page for section in draft.content.sections + draft.content.examples
         if section.figure is not None

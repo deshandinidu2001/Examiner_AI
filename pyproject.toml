@@ -47,6 +47,9 @@ dev = [
 where = ["apps/api"]
 namespaces = false
 
+[tool.setuptools.package-data]
+"app.ingest" = ["guides/*.txt"]
+
 [tool.pytest.ini_options]
 testpaths = ["apps/api/tests"]
 pythonpath = ["."]

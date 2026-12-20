@@ -38,6 +38,7 @@ NoteVariant = Literal["short", "medium", "detailed"]
 
 
 class LessonContent(BaseModel):
+    reading_pages: list[PositiveInt] = Field(default_factory=list, max_length=80)
     sections: list[LessonSection] = Field(min_length=1, max_length=20)
     key_theory: list[Paragraph] = Field(default_factory=list, max_length=12)
     notes: dict[NoteVariant, Annotated[list[Paragraph], Field(min_length=1, max_length=12)]] = (

@@ -25,6 +25,7 @@ from sqlalchemy.exc import SQLAlchemyError
 from app.db.config import DatabaseSettings
 from app.ingest.bge_m3 import BgeM3, EmbeddingError, TextEmbedder
 from app.ingest.classify import Language
+from app.ingest.curriculum import EDITIONS, chapter_map
 from app.ingest.textbook_chunks import TextbookPage, TextChunk, make_chunks
 from app.models import Document, DocumentPage, TextbookChunk
 from app.models.content import EMBEDDING_DIMENSIONS
@@ -112,6 +113,9 @@ def sync_chunks(
                 {**asdict(chunk), **metadata}
                 for chunk in chunks[offset : offset + UPSERT_BATCH_SIZE]
             ]
+            if book.sha256 in EDITIONS:
+                for row in rows:
+                    row["chapter"] = chapter_map(book.sha256)[row["pdf_page"]]
             statement = insert(table).values(rows)
             fields = {
                 key: statement.excluded[key]
