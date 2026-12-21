@@ -482,3 +482,8 @@ Planned steps 01–24 cover navigation, extraction, lessons, study tools, practi
 - Studio 22 · feat(insights): redesign learning analytics and illustrated resource library
 
 - Studio 23 · feat(planner): deliver adaptive study calendar daily revision and exam countdown
+
+### Core O/L subjects
+
+- Mathematics, Sinhala Language and Literature, and English Language join History, Science and Buddhism through the local catalogue importer.
+- The reviewed local source set covers 2021–2025 and Grade 10–11. Library PDF availability is separate from OCR and marking readiness. See [core subject sources](docs/ol-core-subjects.md).

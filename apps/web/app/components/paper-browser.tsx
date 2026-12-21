@@ -30,6 +30,7 @@ export function PaperBrowser({subject,language,mode,year,papers,go,onStart,disab
       <div className="year-grid">{available.map(p=><button key={p.id} className="year-card" onClick={()=>go(root+"/"+mode+"/"+p.year)}>
         <strong>{p.year}</strong>{meta(p)}
       </button>)}</div>}
+    {(!mode || (papers && !available.length)) && <button className="secondary" onClick={() => go("/subjects/" + subject.slug + "/library")}>{si ? "පුස්තකාලය බලන්න" : "Browse PDFs in Library"}</button>}
     {year && papers && !selected && <p role="alert">{si?"පත්‍රය නොමැත":"Paper unavailable"}</p>}
     {mode && selected && <dialog ref={dialog} className="confirm" onCancel={event=>{event.preventDefault();if(!disabled)go(root+"/"+mode)}}>
       <p>{si?subject.name_si:subject.name_en}</p>

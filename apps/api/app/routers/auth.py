@@ -187,7 +187,11 @@ def library_rows() -> Select[tuple[int, int, str | None, str, int | None, str | 
         select(Document.id, Document.subject_id, Document.type, Document.path,
                Document.year, Document.language, Subject.slug)
         .join_from(Document, Subject)
-        .where(Document.type.in_(("textbook", "paper")), Document.status == "extracted")
+        .where(
+            Document.type.in_(("textbook", "paper")),
+            Document.status != "needs_review",
+            (Document.status == "extracted") | Document.library_ready,
+        )
     )
 
 

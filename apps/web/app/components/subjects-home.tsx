@@ -98,7 +98,7 @@ export function ResumePractice({ accountId, language, subjects, resume }: Pick<H
   </>;
 }
 
-const covers = new Map(Object.entries({ buddhism:0, history:1, science:2, mathematics:3, geography:4 }));
+const covers = new Map(Object.entries({ buddhism:0, "buddhism-education":0, history:1, science:2, mathematics:3, geography:4, sinhala:5, english:6 }));
 
 export function SubjectsHome({ language, subjects, catalogue, retry, openSubject }:
   Omit<HomeProps, "accountId" | "resume" | "title">) {

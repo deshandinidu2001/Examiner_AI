@@ -56,6 +56,7 @@ class Document(Base):
     language: Mapped[str | None] = mapped_column(String(5))
     path: Mapped[str] = mapped_column(Text, unique=True)
     sha256: Mapped[str] = mapped_column(String(64))
+    library_ready: Mapped[bool] = mapped_column(Boolean, server_default=false())
     status: Mapped[str] = mapped_column(String(12), server_default="pending")
 
 

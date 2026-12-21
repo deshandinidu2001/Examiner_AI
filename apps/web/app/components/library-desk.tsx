@@ -85,7 +85,7 @@ export function LibraryDesk({ language, subjects, initialSubject, onOpen }: {
       </div>
       {kind==="paper" && <select className="secondary" aria-label={si?"වර්ෂය":"Year"} value={year} onChange={e=>setYear(e.target.value)}>
         <option value="">{si?"සියලු වර්ෂ":"All years"}</option>
-        {[...new Set(documents?.filter(d=>d.kind==="paper"&&d.subject_id===Number(subject)).map(d=>d.year))].filter(Boolean).map(y=><option key={y}>{y}</option>)}
+        {[...new Set(documents?.filter(d=>d.kind==="paper"&&(!subject||d.subject_id===Number(subject))).map(d=>d.year))].filter((y): y is number => y !== null).sort((a,b)=>b-a).map(y=><option key={y}>{y}</option>)}
       </select>}
       {kind!=="scheme" && <select className="secondary" value={medium} onChange={e=>setMedium(e.target.value)} aria-label={si?"භාෂාව":"Language"}>
         <option value="">{si?"සියලු භාෂා":"All languages"}</option>
