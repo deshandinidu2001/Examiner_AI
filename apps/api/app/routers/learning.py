@@ -17,6 +17,7 @@ from app.models import (
     ExamSession,
     Grade,
     LessonReading,
+    McqOption,
     SavedLessonNote,
     Subject,
 )
@@ -282,3 +283,35 @@ def store_studio(
             ).returning(StudioState.data)
         )
         return MaterialState.model_validate(merged)
+
+
+@router.get("/{lesson_id:int}/drill")
+def drill(lesson_id: int, engine: Store, user: Actor) -> list[dict]:
+    with Session(engine) as db:
+        lesson = published_lesson(db, lesson_id)
+        items = [
+            q
+            for q in quick_check_questions(db, lesson)
+            if q.type == "mcq" and q.source == "generated"
+        ]
+        options = list(
+            db.scalars(
+                select(McqOption)
+                .where(McqOption.question_id.in_([q.id for q in items]))
+                .order_by(McqOption.position)
+            )
+        )
+        return [
+            dict(
+                id=q.id,
+                stem=q.text,
+                page=q.source_pdf_page,
+                why=q.model_answer,
+                options=[
+                    dict(id=o.id, text=o.text, correct=o.is_correct)
+                    for o in options
+                    if o.question_id == q.id
+                ],
+            )
+            for q in items
+        ]

@@ -1110,3 +1110,5 @@ button:disabled { opacity: .65; cursor: default; }
 
 .recall{width:100%;min-height:245px;padding:30px;border-radius:20px;background:var(--butter);font-size:1.2rem;line-height:1.85}
 @media(prefers-reduced-motion:no-preference){.recall{animation:turn-card .25s ease-out}@keyframes turn-card{from{transform:perspective(800px) rotateY(65deg)}}}
+
+.drill-option{display:block;width:100%;text-align:start;margin-block:10px}.studio-modal .drill-option:disabled{opacity:1}

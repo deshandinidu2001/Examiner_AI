@@ -33,7 +33,7 @@ export function Studio({lesson,si,start}:{lesson:LessonDetail;si:boolean;start:(
  }
  const pinned=state.saved.includes(names[tool]);
  function open(i:number){
-  if(i===3){start();return}
+  
   if(i===4){document.getElementById("lesson-notes")?.scrollIntoView();return}
   setTool(i);dialog.current?.showModal();
  }
@@ -51,6 +51,7 @@ export function Studio({lesson,si,start}:{lesson:LessonDetail;si:boolean;start:(
  <div className="studio-tools"><h2>{labels[tool]}</h2>
  <button className="secondary" aria-pressed={pinned} aria-label={si?"සුරකින්න":"Save material"} onClick={()=>save({saved:pinned?state.saved.filter(s=>s!==names[tool]):[...state.saved,names[tool]]})}><Bookmark size={18} fill={pinned?"currentColor":"none"}/></button>
  <button className="secondary" aria-label={si?"වසන්න":"Close"} onClick={()=>dialog.current?.close()}><X size={18}/></button></div>
+ {tool===3&&<Drill path={"/lessons/"+lesson.id+"/drill"} start={start} si={si}/>}
  {tool===2&&<Cards lesson={lesson} cards={state.cards} save={cards=>save({cards})}/>}
  {tool===1&&slides.length>0&&<Deck slides={slides} initial={state.slide} store={slide=>save({slide})}/>}
  {tool===0&&<AudioLesson lesson={lesson} si={si} initial={state.audio} store={audio=>save({audio})}/>}
@@ -181,5 +182,26 @@ function Cards({lesson,cards,save}:{lesson:LessonDetail;cards:State["cards"];sav
  update({interval,due:Date.now()+(interval?interval*86400000:600000)});
  clock(Date.now());move(filter==="Due"?current:current+1);
  }}>{label}</button>)}</div>}</>:<p>0 cards</p>}
+ </section>
+}
+
+
+type Question={id:number;stem:string;why:string;page:number;options:{id:number;text:string;correct:boolean}[]};
+function Drill({path,start,si}:{path:string;start:()=>void;si:boolean}){
+ const [items,load]=useState<Question[]>();
+ const [index,advance]=useState(0);
+ const [answers,record]=useState<Record<number,number>>({});
+ useEffect(()=>{api(path).then(r=>r.ok?r.json():[]).then(load).catch(()=>load([]))},[path]);
+ const item=items?.[index];
+ const missed=items?.filter(q=>!q.options.some(o=>o.id===answers[q.id]&&o.correct))??[];
+ return <section>
+ <button className="primary" onClick={start}>{si?"කාලය සහිත පුහුණුව":"Timed check · save score"}</button>
+ {item?<><p>{si?"පුහුණුව":"Self-test"} · {index+1} / {items?.length}</p><h3>{item.stem}</h3>
+ {item.options.map(o=><button key={o.id} className="secondary drill-option" disabled={!!answers[item.id]}
+ onClick={()=>record({...answers,[item.id]:o.id})}>{answers[item.id]?(o.correct?"✓ ":o.id===answers[item.id]?"✗ ":""):""}{o.text}</button>)}
+ {answers[item.id]&&<div role="status"><p>{item.why} · PDF {item.page}</p>
+ <button className="primary" onClick={()=>advance(index+1)}>{si?"ඊළඟ":"Next"} →</button></div>}</>
+ :items?.length?<><h3>{items.length-missed.length} / {items.length}</h3>
+ {missed.length>0&&<button className="secondary" onClick={()=>{load(missed);advance(0);record({})}}>Retry mistakes</button>}</>:null}
  </section>
 }
