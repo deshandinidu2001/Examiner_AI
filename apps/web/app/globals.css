@@ -30,7 +30,7 @@
   --title-size: clamp(2.25rem, 4.2vw, 3.5rem);
   --gutter: clamp(18px, 3vw, 52px);
   --reading-width: 1120px;
-  --header-height: 76px;
+  --header-height: 64px;
   --space-sm: 8px;
   --space-md: 16px;
   --space-lg: 24px;
@@ -159,18 +159,16 @@ button:disabled { opacity: .65; cursor: default; }
 .auth-switch button { color: var(--accent-ink); font-weight: 690; text-underline-offset: 3px; }
 .auth-switch button:hover { text-decoration: underline; }
 
-.app-header {
+.page-actions {
   display: flex;
   align-items: center;
   gap: var(--space-md);
-  height: var(--header-height);
+  padding-block: 10px;
   padding-inline: var(--gutter);
-  background: var(--surface);
-  border-bottom: 1px solid var(--border);
   position: relative;
   z-index: 5;
 }
-.app-header .language-picker { margin-left: auto; flex: none; }
+.page-actions .language-picker { margin-left: 0; flex: none; }
 .back-link, .account-trigger, .account-actions button {
   display: flex;
   align-items: center;
@@ -234,13 +232,13 @@ button:disabled { opacity: .65; cursor: default; }
 }
 @media (max-width: 680px) {
   :root { --header-height: 64px; }
-  .app-header { gap: var(--space-sm); }
+  .page-actions { gap: var(--space-sm); }
   .account-trigger > svg { display: none; }
   .wordmark svg { width: 30px; }
   .wordmark h1 { font-size: 1.16rem; }
 }
 @media (max-width: 380px) {
-  .app-header { padding-inline: 10px; gap: 4px; }
+  .page-actions { padding-inline: 10px; gap: 4px; }
   .wordmark svg { width: 24px; }
   .wordmark h1 { font-size: 1rem; }
   .back-link { font-size: .875rem; gap: 4px; }
@@ -986,7 +984,7 @@ button:disabled { opacity: .65; cursor: default; }
 .planner-options label:has(:checked) { background: var(--accent-wash); }
 .plan-preview { display: flex; align-items: center; gap: 8px; color: var(--accent-ink); }
 @media (max-width: 480px) {
-  .app-header { flex-wrap: wrap; }
+  .page-actions { flex-wrap: wrap; }
   .plan-entry { font-size: .78rem; padding: 5px 8px; }
 }
 
@@ -1026,3 +1024,9 @@ button:disabled { opacity: .65; cursor: default; }
 .lesson-section:lang(si),.lesson-section [lang=si] {line-height:1.95;letter-spacing:normal}
 :is(.primary,.secondary):focus-visible,summary:focus-visible {outline:3px solid var(--accent);outline-offset:3px}
 ::selection {background:#ded9ff;color:#201a47}
+
+@media(max-width:650px){
+.page-actions .plan-entry{order:4;margin-left:auto}
+.page-actions .language-picker{margin-left:auto}
+.page-actions{height:auto;flex-wrap:wrap}
+}

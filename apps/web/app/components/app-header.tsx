@@ -101,7 +101,7 @@ type HeaderProps = AccountProps & LanguageProps & {
 };
 
 export function AppHeader({ back, onChange, onPlan, ...props }: HeaderProps) {
-  return <header className="app-header">
+  return <header className="page-actions">
     {back ? <button type="button" className="back-link" onClick={back.action}>
       <ArrowLeft size={20} aria-hidden="true" /><span>{back.label}</span>
     </button> : <Brand />}

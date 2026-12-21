@@ -440,3 +440,5 @@ Planned steps 01–24 cover navigation, extraction, lessons, study tools, practi
 - Studio 01 · docs: define interactive learning architecture and redesign requirements
 
 - Studio 02 · feat(ui): introduce modern illustrated educational design system
+
+- Studio 03 · refactor(navigation): replace global header with contextual page controls
