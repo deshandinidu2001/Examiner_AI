@@ -1,7 +1,6 @@
 """Rebuild verified chapters locally. Optional provider drafts stay in data."""
 
 from argparse import ArgumentParser
-from concurrent.futures import ThreadPoolExecutor
 from hashlib import sha256
 from pathlib import Path
 
@@ -12,6 +11,7 @@ from sqlalchemy.orm import Session
 from app.db.config import DatabaseSettings
 from app.ingest.blocks import image_region, paragraphs
 from app.ingest.studio_ai import generate
+from app.llm.gemini import GeminiError
 from app.models import Document, DocumentPage, Lesson, Subject
 from app.routers.auth import textbook_file
 from app.schemas.learning import LessonContent
@@ -60,7 +60,7 @@ def prepare(db, row):
     ).model_dump()
 
 
-def build(engine, key, ai):
+def build(engine, key, ai, regenerate=False):
     with Session(engine) as db:
         row = db.scalar(published_lessons().where(Lesson.id == key).with_for_update(of=Lesson))
         if not row:
@@ -77,10 +77,12 @@ def build(engine, key, ai):
                 )
             }
         db.commit()
-    if ai and not path.exists():
+    if ai and (regenerate or not path.exists()):
         result = generate(
             {k: v[: max(550, 13500 // len(source))] for k, v in source.items()}, title
         )
+        if not result.questions:
+            raise ValueError("No validated items")
         path.parent.mkdir(exist_ok=True, parents=True)
         path.with_suffix(".tmp").write_text(result.model_dump_json(), encoding="utf8")
         path.with_suffix(".tmp").replace(path)
@@ -91,13 +93,34 @@ def main():
     parser = ArgumentParser()
     parser.add_argument("--ai", action="store_true")
     parser.add_argument("--limit", type=int)
+    parser.add_argument("--lesson", type=int, action="append")
+    parser.add_argument("--regenerate", action="store_true")
     args = parser.parse_args()
+    if args.regenerate and not (args.lesson and args.ai):
+        parser.error("Regeneration requires --lesson and --ai")
     engine = create_engine(DatabaseSettings().url())
     with Session(engine) as db:
-        ids = list(db.scalars(published_lessons().with_only_columns(Lesson.id)))[: args.limit]
+        query = published_lessons()
+        if args.lesson:
+            query = query.where(Lesson.id.in_(args.lesson))
+        ids = [
+            row.id
+            for row in db.scalars(query)
+            if not args.ai or args.regenerate or not draft_path(row).exists()
+        ][: args.limit]
     print(len(ids), "lessons")
-    with ThreadPoolExecutor(1) as pool:
-        list(pool.map(lambda key: build(engine, key, args.ai), ids))
+    failures = []
+    for key in ids:
+        try:
+            build(engine, key, args.ai, args.regenerate)
+        except (GeminiError, ValueError) as exc:
+            failures.append(key)
+            print(key, type(exc).__name__, flush=True)
+            if "429" in str(exc):
+                print("Rate limited. Resume after the provider quota resets.")
+                break
+    if failures:
+        raise SystemExit(f"Check lesson IDs {failures}")
 
 
 if __name__ == "__main__":

@@ -690,7 +690,7 @@ test("learn lessons saves and reopens a note on a narrow phone", async ({ page }
     title: "පාසල් වත්තේ වැසි ජලය එකතු කිරීම", description: "වැසි ජලය රැස් කිරීම", sample: true,
   };
   const source = { pdf_page: 2, printed_page: "7", label: "ජලය" };
-  const lesson = { ...card, mcqs: 0, written: 0, content: { blocks: [2,3].map(page=>({page,title:"ජලය "+page,paragraphs:["Water "+page]})),
+  const lesson = { ...card, mcqs: 1, written: 0, content: { blocks: [2,3].map(page=>({page,title:"ජලය "+page,paragraphs:["Water "+page]})),
     sections: [{ title: "ජලය රැස් කිරීම", paragraphs: ["ජලය ටැංකියකට එකතු කරන්න."] }],
     examples: [], references: [source], key_theory: ["වැසි ජලය රැස් කළ හැක."],
     notes: { short: ["ජලය රැස් කරන්න."], medium: ["ජලය පිරිසිදු ටැංකියක රැස් කරන්න."] },
@@ -702,6 +702,10 @@ test("learn lessons saves and reopens a note on a narrow phone", async ({ page }
     if (pathname.includes("/figure/reading/")) return route.fulfill({
       contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="320" height="450"/>',
     });
+    if (pathname.endsWith("/drill")) return route.fulfill({json:[{
+      id:1,stem:"Which tank?",why:"Use a clean tank.",page:2,options:["Clean","Dirty","Leaking","Broken"].map((text,i)=>({id:i+1,text,correct:i===0}))
+    }]});
+    if (pathname.endsWith("/studio")) return route.fulfill({json:{saved:[],cards:{},audio:0,slide:0,memo:""}});
     if (pathname === "/api/lessons") return route.fulfill({ json: [card] });
     if (pathname.endsWith("/saved")) return route.fulfill({
       json: saved ? [{ ...card, variant: "medium" }] : [],
@@ -728,10 +732,30 @@ test("learn lessons saves and reopens a note on a narrow phone", async ({ page }
   await page.getByRole("button", { name: new RegExp(card.title) }).click();
   await expect(page.getByRole("heading", { name: card.title })).toBeVisible();
   await expect(page.getByText("Water 2")).toBeVisible();
+  await preview(page, 24);
+  for(const name of ["Slide Deck","Flashcards","Audio Overview","Quiz"]){
+    await page.getByRole("button",{name,exact:true}).click();
+    const dialog=page.getByRole("dialog");
+    await expect(dialog).toBeVisible();
+    if(name==="Quiz"){
+      await dialog.getByRole("button",{name:"Dirty"}).click();
+      await expect(dialog.getByText(/Use a clean tank/)).toBeVisible();
+    }
+    if(name==="Slide Deck") await expect(dialog.getByText("1 / 3",{exact:false}).first()).toBeVisible();
+    if(name==="Audio Overview") await expect(dialog.getByRole("slider")).toBeVisible();
+    if(name==="Flashcards") await expect(dialog.getByRole("button",{name:"Shuffle"})).toBeVisible();
+    await page.keyboard.press("Escape");
+  }
+  await page.getByRole("button",{name:"Mind Map"}).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await page.getByRole("button",{name:"Short Note",exact:true}).click();
+  await expect(page.getByRole("dialog").getByRole("searchbox")).toBeVisible();
+  await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "Next section" }).click();
   await expect(page.getByText("Water 3")).toBeVisible();
   await expect(page.getByRole("button", { name: "Next section" })).toBeDisabled();
-  await expect(page.getByText("No reviewed questions yet.")).toBeVisible();
+  await expect(page.getByRole("button", {name:"Start or resume quick check"})).toBeVisible();
   await page.getByRole("button", { name: "Medium", exact: true }).click();
   await page.getByRole("button", { name: "Save note", exact: true }).click();
   await expect(page.getByText("Couldn’t update saved notes.", { exact: true })).toBeVisible();

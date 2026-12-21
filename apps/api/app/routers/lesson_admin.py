@@ -1,5 +1,5 @@
 from fastapi import APIRouter, HTTPException
-from sqlalchemy import delete, select
+from sqlalchemy import delete, func, select
 from sqlalchemy.orm import Session
 
 from app.exam.chapters import chapters
@@ -25,6 +25,8 @@ def editorial(db: Session, lesson: Lesson) -> EditorialLesson:
         description=lesson.description, language=lesson.language,
         content=lesson.content, sample=lesson.sample, published=lesson.published,
         question_ids=links(db, lesson),
+        mcq_count=db.scalar(select(func.count(Question.id)).join(LessonQuestion).where(
+            LessonQuestion.lesson_id==lesson.id,Question.type=="mcq",eligibility("full"))),
     )
 
 
@@ -38,6 +40,8 @@ def source_for(db: Session, draft: LessonDraft) -> Document:
         raise HTTPException(422, "Choose a chapter from the selected grade and textbook.")
     wanted = {reference.pdf_page for reference in draft.content.references}
     wanted.update(draft.content.reading_pages)
+    wanted.update(block.page for block in draft.content.blocks)
+    wanted.update(block.figure.pdf_page for block in draft.content.blocks if block.figure)
     wanted.update(
         section.figure.pdf_page for section in draft.content.sections + draft.content.examples
         if section.figure is not None

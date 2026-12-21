@@ -1,4 +1,5 @@
 import { ConceptLab } from "./concept-lab";
+import { LessonFigure } from "./lesson-figure";
 import { Studio } from "./studio";
 import { Sketch } from "./choice";
 import { ArrowUpRight, BookOpen, GraduationCap, MessagesSquare } from "lucide-react";
@@ -315,27 +316,6 @@ export function LessonDesk({ subject, language, lessonId, noteVariant, go, onSou
 }
 
 
-function LessonFigure({ path, label, unavailable }: { path: string; label: string; unavailable: string }) {
-  const [url, setUrl] = useState<string>();
-  const [failed, setFailed] = useState(false);
-  useEffect(() => {
-    const controller = new AbortController();
-    let objectUrl: string | undefined;
-    api(path, { signal: controller.signal }).then(async response => {
-      if (!response.ok) throw new Error();
-      const blob = await response.blob();
-      if (controller.signal.aborted) return;
-      objectUrl = URL.createObjectURL(blob);
-      setUrl(objectUrl);
-    }).catch(() => { if (!controller.signal.aborted) setFailed(true); });
-    return () => { controller.abort(); if (objectUrl) URL.revokeObjectURL(objectUrl); };
-  }, [path]);
-  if (failed) return <p>{unavailable}</p>;
-  // A private, short-lived browser object URL cannot be optimized by Next.
-  // eslint-disable-next-line @next/next/no-img-element
-  return url ? <img src={url} alt={label} className="lesson-figure" /> : <progress aria-label={label} />;
-}
-
 function ChapterReader({blocks, id, language, open}: {
   blocks: Block[]; id:number; language:Language; title:string; open:(page:number)=>void;
 }) {
@@ -345,6 +325,7 @@ function ChapterReader({blocks, id, language, open}: {
     return Math.max(0,blocks.findIndex(block=>block.page===Number(match?.[1] ?? sessionStorage.getItem("chapter-"+id))));
   });
   const current=blocks[index];
+  useEffect(()=>{sessionStorage.setItem("chapter-"+id,String(current.page))},[current.page,id]);
   useEffect(()=>{
     function select(event:Event){
       const i=(event as CustomEvent<number>).detail;

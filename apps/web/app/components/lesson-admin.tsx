@@ -5,7 +5,7 @@ type Chapter = { id: number; document_id: number; chapter: string; name: string;
 type Lesson = {
   id: number; title: string; description: string; language: "si" | "en" | "mixed";
   document_id: number; grade: number; chapter: string; position: number;
-  question_ids: number[]; content: object; published: boolean; sample: boolean;
+  mcq_count:number; question_ids: number[]; content: object; published: boolean; sample: boolean;
 };
 const template = {
   sections: [{ title: "", paragraphs: [""] }], examples: [],
@@ -107,6 +107,11 @@ export function LessonAdmin({ language, subjects }: { language: Language; subjec
     </select></label>
     {!!chapters && !chapters.length && <p role="status">{t.empty}</p>}
     {error && <p role="alert" className="error">{error}</p>}
+    {!!lessons.length && <details className="study-audit">
+      <summary>{language==="si"?"ප්‍රශ්න දහයකට අඩු පාඩම්":"Lessons below 10 MCQs"} · {lessons.filter(l=>l.mcq_count<10).length}</summary>
+      {lessons.filter(l=>l.mcq_count<10).map(l=><button className="secondary" key={l.id} onClick={()=>setEditing(l)}>
+        {l.grade} · {l.title} · {l.mcq_count}/10</button>)}
+    </details>}
     {!!lessons.length && <div className="segments">
       <button onClick={() => { setEditing(undefined); setError(""); }}>{t.newLesson}</button>
       {lessons.map(item => <button key={item.id} aria-pressed={editing?.id === item.id}

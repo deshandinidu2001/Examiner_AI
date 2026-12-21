@@ -63,6 +63,13 @@ def install(db, row):
         if (
             q.page not in chunks
             or not q.stem.strip()
+            or not q.why.strip()
+            or any(not choice.strip() for choice in q.options)
+            or q.page
+            not in (
+                {b["page"] for b in row.content.get("blocks", [])}
+                or {row.content["references"][0]["pdf_page"]}
+            )
             or not 0 <= q.answer < 4
             or len(q.options) != 4
             or len(set(v.casefold().strip() for v in q.options)) != 4
@@ -109,9 +116,13 @@ def install(db, row):
 def main():
     parser = ArgumentParser()
     parser.add_argument("--apply", action="store_true")
+    parser.add_argument("--lesson", type=int, action="append")
     opts = parser.parse_args()
     with Session(create_engine(DatabaseSettings().url())) as db:
-        for row in db.scalars(published_lessons().with_for_update(of=Lesson)):
+        query = published_lessons()
+        if opts.lesson:
+            query = query.where(Lesson.id.in_(opts.lesson))
+        for row in db.scalars(query.with_for_update(of=Lesson)):
             install(db, row)
         db.flush()
         if opts.apply:

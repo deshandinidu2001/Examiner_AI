@@ -120,6 +120,7 @@ class LessonDraft(BaseModel):
 
 
 class EditorialLesson(LessonDraft):
+    mcq_count: int = 0
     id: int
     published: bool
 

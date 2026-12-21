@@ -22,7 +22,8 @@ export function LessonInsights({subject,si,library=false}:{subject?:Subject;si:b
  return <section className="study-summary">
  <Sketch art={library?4:3}/>
  {library?<details><summary>{si?"සුරැකි දෑ":"Saved in Studio"} · {saved.length}</summary>
- {saved.map(row=><Link key={row.id} href={base+"/"+row.id}>{row.title} · {row.saved.join(" · ")} ↗</Link>)}
+ {saved.map(row=><div key={row.id}><strong>{row.title}</strong>{row.saved.map(name=>
+ <Link key={name} href={base+"/"+row.id+"#studio-"+encodeURIComponent(name)}>{name} ↗</Link>)}</div>)}
  <Link href={base}>{si?"පාඩම්":"Learn Lessons"} →</Link></details>:
  <div><Link href={base}>{si?"කියවූ පාඩම්":"Lessons read"} · {done}/{rows.length} ↗</Link>
  <progress aria-label={si?"කියවූ පාඩම්":"Lessons read"} max={rows.length} value={done}/>

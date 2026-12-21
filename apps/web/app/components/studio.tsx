@@ -1,6 +1,7 @@
 import {useEffect,useRef,useState} from "react";
 import {Headphones,Presentation,Layers,ClipboardCheck,NotebookPen,Network,X,Bookmark} from "lucide-react";
 import {api,apiJson} from "../lib/api";
+import {LessonFigure} from "./lesson-figure";
 import type {LessonDetail} from "./lesson-desk";
 
 type Review={interval:number;due:number;favourite:boolean};
@@ -9,7 +10,7 @@ const tools=[Headphones,Presentation,Layers,ClipboardCheck,NotebookPen,Network];
 const names=["Audio Overview","Slide Deck","Flashcards","Quiz","Short Note","Mind Map"];
 export function Studio({lesson,si,start}:{lesson:LessonDetail;si:boolean;start:()=>void}){
  const labels=si?["ශ්‍රව්‍ය පාඩම","විනිවිදක","මතක පත්","ප්‍රශ්න","කෙටි සටහන","සංකල්ප සිතියම"]:names;
- const [tool,setTool]=useState(-1);
+ const [tool,setTool]=useState(()=>typeof window==="undefined"?-1:names.findIndex(n=>window.location.hash==="#studio-"+encodeURIComponent(n)));
  const dialog=useRef<HTMLDialogElement>(null);
  const [state,setState]=useState<State>({saved:[],memo:"",slide:0,audio:0,cards:{}});
  const [failed,setFailed]=useState(false);
@@ -19,7 +20,10 @@ export function Studio({lesson,si,start}:{lesson:LessonDetail;si:boolean;start:(
   api(path,{signal:request.signal}).then(async response=>{
    if(!response.ok)throw Error();
    const value=await response.json();
-   if(!request.signal.aborted && value.cards)setState(value);
+   if(!request.signal.aborted && value.cards){
+    setState(value);
+    if(names.some(n=>window.location.hash==="#studio-"+encodeURIComponent(n)))dialog.current?.showModal();
+   }
   }).catch(()=>{if(!request.signal.aborted)setFailed(true)});
   return ()=>request.abort();
  },[path]);
@@ -40,19 +44,19 @@ export function Studio({lesson,si,start}:{lesson:LessonDetail;si:boolean;start:(
  const blocks=lesson.content.blocks ?? [];
  const sections=lesson.content.sections.concat(lesson.content.examples);
  const slides=sections.map(s=>({title:s.title,text:s.paragraphs.join(" ")})).concat(
-   blocks.map(b=>({title:b.title,text:b.paragraphs.join(" ")}))).filter(s=>s.text);
+   blocks.map((b,i)=>({title:b.title,text:b.paragraphs.join(" "),image:b.figure?"/lessons/"+lesson.id+"/figure/blocks/"+i:undefined}))).filter(s=>s.text||"image" in s&&s.image);
  return <>
  <details className="studio-panel" open><summary>{si?"අධ්‍යයන මෙවලම්":"Studio"}</summary>
  <div className="studio-grid">{tools.map((Icon,i)=><button key={i} disabled={i===3&&!lesson.mcqs&&!lesson.written}
  onClick={()=>open(i)}><Icon size={21}/>{labels[i]}{state.saved.includes(names[i])&&" ★"}</button>)}</div>
  {failed&&<small role="alert">{si?"සුරැකීම පරීක්ෂා කරන්න":"Check your connection to sync changes."}</small>}
  </details>
- <dialog className="studio-modal" ref={dialog} onClose={()=>setTool(-1)}>
+ <dialog className="studio-modal" ref={dialog} onClose={()=>{setTool(-1);if(window.location.hash.startsWith("#studio-"))window.history.replaceState(window.history.state,"",window.location.pathname)}}>
  <div className="studio-tools"><h2>{labels[tool]}</h2>
  <button className="secondary" aria-pressed={pinned} aria-label={si?"සුරකින්න":"Save material"} onClick={()=>save({saved:pinned?state.saved.filter(s=>s!==names[tool]):[...state.saved,names[tool]]})}><Bookmark size={18} fill={pinned?"currentColor":"none"}/></button>
  <button className="secondary" aria-label={si?"වසන්න":"Close"} onClick={()=>dialog.current?.close()}><X size={18}/></button></div>
  {tool===5&&<MapView lesson={lesson} close={()=>dialog.current?.close()} start={start}/>}
- {tool===4&&<Notes lesson={lesson} text={state.memo} update={memo=>save({memo})} si={si}/>}
+ {tool===4&&<Notes key={state.memo} lesson={lesson} text={state.memo} update={memo=>save({memo})} si={si}/>}
  {tool===3&&<Drill path={"/lessons/"+lesson.id+"/drill"} start={start} si={si}/>}
  {tool===2&&<Cards lesson={lesson} cards={state.cards} save={cards=>save({cards})}/>}
  {tool===1&&slides.length>0&&<Deck slides={slides} initial={state.slide} store={slide=>save({slide})}/>}
@@ -75,7 +79,7 @@ function AudioLesson({lesson,si,initial,store}:{lesson:LessonDetail;si:boolean;i
  lesson.content.blocks.map(b=>b.paragraphs.join(" ")).slice(0,mode==="short"?1:mode==="medium"?5:undefined)
  : lesson.content.notes[mode as "short"|"medium"|"detailed"] ?? lesson.content.sections.flatMap(s=>s.paragraphs))
  .flatMap(p=>p.split(/(?<=[.?!])\s+/u)).filter(Boolean);
- const position=Math.min(index,parts.length-1);
+ const position=Math.max(0,Math.min(index,parts.length-1));
  const token=useRef(0);
  useEffect(()=>{
   const synth=window.speechSynthesis;
@@ -112,7 +116,7 @@ function AudioLesson({lesson,si,initial,store}:{lesson:LessonDetail;si:boolean;i
  <select aria-label="Speed" value={speed} onChange={e=>{stop();rate(+e.target.value)}}>{[.75,1,1.25,1.5,2].map(v=><option key={v} value={v}>{v}×</option>)}</select>
  </div>
  <input type="range" aria-label="Sentence" min={0} max={Math.max(parts.length-1,0)} value={Math.max(position,0)} onChange={e=>{stop();jump(+e.target.value);store(+e.target.value)}}/>
- {voices.some(v=>v.lang.startsWith(lang))?<button className="primary" onClick={()=>{
+ {parts.length>0&&voices.some(v=>v.lang.startsWith(lang))?<button className="primary" onClick={()=>{
  if(status==="playing"){speechSynthesis.pause();setStatus("paused")}
  else if(status==="paused"){speechSynthesis.resume();setStatus("playing")}
  else play(position);
@@ -124,7 +128,7 @@ function AudioLesson({lesson,si,initial,store}:{lesson:LessonDetail;si:boolean;i
 }
 
 
-function Deck({slides,initial,store}:{slides:{title:string;text:string}[];initial:number;store:(i:number)=>void}){
+function Deck({slides,initial,store}:{slides:{title:string;text:string;image?:string}[];initial:number;store:(i:number)=>void}){
  const [at,setAt]=useState(Math.min(initial,slides.length-1));
  const panel=useRef<HTMLElement>(null);
  function step(i:number){if(i>=0&&i<slides.length){setAt(i);store(i)}}
@@ -143,6 +147,7 @@ function Deck({slides,initial,store}:{slides:{title:string;text:string}[];initia
  <button className="secondary" onClick={()=>window.print()}>PDF</button>
  </div>
  {slides.map((s,i)=><div className="lesson-slide" key={i} hidden={i!==at}><h3>{s.title}</h3>
+ {i===at&&s.image&&<LessonFigure path={s.image} label={s.title} unavailable="Open textbook" />}
  <p>{s.text.split(/(?<=[.!?])\s+/u).slice(0,2).join(" ")}</p>
  <details><summary>Notes</summary>{s.text}</details></div>)}
  <div className="studio-tools">{slides.map((s,i)=><button className="secondary" key={i} title={s.title} aria-pressed={i===at} onClick={()=>step(i)}>{i+1}</button>)}</div>
@@ -238,11 +243,11 @@ function MapView({lesson,close,start}:{lesson:LessonDetail;close:()=>void;start:
  <button className="secondary" onClick={()=>scale(1)}>Fit</button>
  <button className="secondary" onClick={()=>scale(Math.min(2,zoom+.2))}>+</button>
  <button className="secondary" onClick={()=>window.print()}>PDF</button>
- <button className="secondary" onClick={start}>Quiz</button></div>
+ {(lesson.mcqs>0||lesson.written>0)&&<button className="secondary" onClick={start}>Quiz</button>}</div>
  <div className="map-window"><div className="map-tree" style={{fontSize:zoom+"rem"}}>
  <strong>{lesson.description}</strong>
  <div>{branches.map((b,i)=>[b.title,...b.paragraphs].join(" ").toLowerCase().includes(query.toLowerCase())&&
  <details key={i}><summary>{b.title}</summary><p>{b.paragraphs[0]}</p>
- {"page" in b&&<button className="secondary" onClick={()=>{close();window.dispatchEvent(new CustomEvent("lesson-jump",{detail:i}))}}>↗ {b.page}</button>}</details>)}</div>
+ {"page" in b&&typeof b.page==="number"&&<button className="secondary" onClick={()=>{close();window.dispatchEvent(new CustomEvent("lesson-jump",{detail:i}))}}>↗ {b.page}</button>}</details>)}</div>
  </div></div></section>
 }
