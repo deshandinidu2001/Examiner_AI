@@ -6,6 +6,7 @@ import type { TextbookReference } from "../lib/exam";
 import { subjectPath } from "../lib/navigation";
 
 type Page = { pdf_page: number; printed_page?: string; label: string };
+export type Block = {page:number; title:string; paragraphs:string[]; figure?: Page};
 type Section = { title: string; paragraphs: string[]; figure?: Page };
 export type Lesson = {
   id: number; document_id: number; grade: 10 | 11; title: string;
@@ -19,7 +20,7 @@ type LessonProgress = {
 type SavedNote = Lesson & { variant: Variant };
 type LessonDetail = Lesson & {
   mcqs: number; written: number;
-  content: { reading_pages?: number[]; sections: Section[]; examples: Section[]; references: Page[]; key_theory: string[]; notes: Partial<Record<Variant, string[]>> };
+  content: { blocks?: Block[]; reading_pages?: number[]; sections: Section[]; examples: Section[]; references: Page[]; key_theory: string[]; notes: Partial<Record<Variant, string[]>> };
 };
 
 const copy = {
@@ -202,10 +203,10 @@ export function LessonDesk({ subject, language, lessonId, noteVariant, go, onSou
   const filtered = inGrade.filter(item =>
     [item.title, item.description, item.chapter].some(value =>
       value.normalize().toLowerCase().includes(search.trim().normalize().toLowerCase())));
-  const pages = lesson?.content.reading_pages ?? [];
+  const blocks = lesson?.content.blocks ?? [];
   const chapters = [...new Set(filtered.map(item => item.chapter))];
 
-  return <section className="learning-page">
+  return <section className={lesson ? "learning-page open-book" : "learning-page"}>
     {!lesson && <header className="learning-heading"><h1 className="page-title">{t.title}</h1></header>}
     {status === "loading" && <p role="status">{t.loading}</p>}
     {status === "missing" && <p role="status">{t.missing}</p>}
@@ -248,11 +249,11 @@ export function LessonDesk({ subject, language, lessonId, noteVariant, go, onSou
       <header className="learning-heading">
         <p>{t.grade} {lesson.grade} · {t.chapter} {lesson.chapter} · {t[lesson.language]}</p>
         <h1 className="page-title">{lesson.title}</h1>
-        {!pages.length && <p>{lesson.description}</p>}
+        {!blocks.length && <p>{lesson.description}</p>}
       </header>
       <div className="lesson-spread">
         <article lang={lesson.language === "mixed" ? undefined : lesson.language}>
-          {pages.length > 0 && <ChapterReader key={lesson.id} pages={pages} language={language}
+          {blocks.length > 0 && <ChapterReader key={lesson.id} blocks={blocks} language={language}
             id={lesson.id} title={lesson.title} open={pdf_page => onSource({
               document_id: lesson.document_id, book: lesson.title, pdf_page,
               chapter: lesson.chapter, kind: "textbook",
@@ -326,28 +327,36 @@ function LessonFigure({ path, label, unavailable }: { path: string; label: strin
   return url ? <img src={url} alt={label} className="lesson-figure" /> : <progress aria-label={label} />;
 }
 
-function ChapterReader({ pages, language, title, id, open }: {
-  pages: number[]; language: Language; title: string; id: number; open: (page: number) => void;
+function ChapterReader({blocks, id, language, open}: {
+  blocks: Block[]; id:number; language:Language; title:string; open:(page:number)=>void;
 }) {
-  const [index, setIndex] = useState(() => {
-    const page = typeof window === "undefined" ? 0 : Number(window.location.hash.match(/^#page-(\d+)$/)?.[1]);
-    return Math.max(0, pages.indexOf(page));
+  const [index,setIndex]=useState(() => {
+    const fragment=window.location.hash;
+    const match=fragment.match(/^#(?:page|section)-(\d+)$/);
+    return Math.max(0,blocks.findIndex(block=>block.page===Number(match?.[1] ?? sessionStorage.getItem("chapter-"+id))));
   });
-  const si = language === "si";
-  const page = pages[index];
-  return <section className="chapter-reader">
-    <h2>{si ? "පාඩම කියවන්න" : "Read the chapter"}</h2>
+  const current=blocks[index];
+  function jump(i:number){
+    setIndex(i);
+    sessionStorage.setItem("chapter-"+id,String(blocks[i].page));
+    document.getElementById("reader")?.scrollIntoView();
+  }
+  const si=language==="si";
+  return <section id="reader" className="chapter-reader">
     <div className="chapter-controls">
-      <button className="secondary" disabled={!index} onClick={() => setIndex(index - 1)}
-        aria-label={si ? "පෙර පිටුව" : "Previous page"}>←</button>
-      <select value={index} aria-label={copy[language].page} onChange={event => setIndex(Number(event.target.value))}>
-        {pages.map((number, i) => <option key={i} value={i}>{copy[language].page} {i + 1} / {pages.length}</option>)}
+      <button className="secondary" aria-label={si?"පෙර":"Previous section"} disabled={!index} onClick={()=>jump(index-1)}>←</button>
+      <select aria-label={si?"කොටස":"Section"} value={index} onChange={e=>jump(Number(e.target.value))}>
+        {blocks.map((b,i)=><option key={i} value={i}>{i+1} · {b.title}</option>)}
       </select>
-      <button className="secondary" disabled={index === pages.length - 1} onClick={() => setIndex(index + 1)}
-        aria-label={si ? "ඊළඟ පිටුව" : "Next page"}>→</button>
-      <button className="secondary" onClick={() => open(page)}><BookOpen size={16}/> PDF · {page}</button>
+      <button className="secondary" aria-label={si?"ඊළඟ":"Next section"} disabled={index===blocks.length-1} onClick={()=>jump(index+1)}>→</button>
+      <button className="secondary" onClick={()=>open(current.page)}>PDF · {current.page}</button>
     </div>
-    <LessonFigure key={index} path={"/lessons/" + id + "/figure/reading/" + index}
-      label={title + " · PDF " + page} unavailable={copy[language].diagramError} />
+    <progress max={blocks.length} value={index+1} aria-label={si?"ප්‍රගතිය":"Reading position"}/>
+    <div className="lesson-section" lang="si">
+      <h2>{current.title}</h2>
+      {current.figure && <LessonFigure key={index} path={"/lessons/"+id+"/figure/blocks/"+index} label={current.title} unavailable={copy[language].diagramError}/>}
+      {current.paragraphs.filter(p=>p!==current.title).map((p,i)=><p key={i}>{p}</p>)}
+    </div>
+    {index+1<blocks.length && <button className="primary" onClick={()=>jump(index+1)}>{si?"ඊළඟ කොටස":"Continue"} →</button>}
   </section>;
 }

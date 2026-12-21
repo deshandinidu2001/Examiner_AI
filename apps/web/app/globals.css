@@ -1066,3 +1066,12 @@ button:disabled { opacity: .65; cursor: default; }
 .chapter-shelves .lesson-shelf:nth-child(3n+2) h2{background:var(--apricot)}
 .chapter-shelves .lesson-row{flex-wrap:wrap}
 .chapter-shelves .lesson-row span:first-child{flex-basis:100%}
+
+.open-book{width:min(100%,1560px);padding-block:18px}
+.open-book .lesson-spread{grid-template-columns:minmax(0,2.2fr) minmax(315px,1fr)}
+.open-book article{min-width:0;padding:clamp(14px,3vw,42px);background:white;border:1px solid var(--border);border-radius:24px}
+.chapter-reader progress{width:100%;accent-color:var(--accent);height:7px}
+.chapter-reader h2{font-size:1.4rem;margin-block:24px 14px}
+.chapter-reader p{font-size:1.1rem;line-height:2}
+.chapter-controls select{min-width:0;flex:1}
+@media(max-width:850px){.open-book .lesson-spread{grid-template-columns:minmax(0,1fr)}}

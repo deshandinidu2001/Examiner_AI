@@ -48,9 +48,10 @@ SubjectId = Annotated[int, Query(gt=0)]
 @router.get("")
 def catalogue(subject_id: SubjectId, engine: Store, user: Actor) -> list[LessonCard]:
     with Session(engine) as db:
-        return [LessonCard.model_validate(lesson) for lesson in db.scalars(
-            published_lessons(subject_id)
-        )]
+        return [
+            LessonCard.model_validate(lesson)
+            for lesson in db.scalars(published_lessons(subject_id))
+        ]
 
 
 @router.get("/{lesson_id:int}")
@@ -67,9 +68,12 @@ def detail(lesson_id: int, subject_id: SubjectId, engine: Store, user: Actor) ->
 @router.get("/saved")
 def saved_notes(subject_id: SubjectId, engine: Store, user: Actor) -> list[SavedNote]:
     with Session(engine) as db:
-        query = published_lessons(subject_id).join(SavedLessonNote).where(
-            SavedLessonNote.user_id == user.id
-        ).add_columns(SavedLessonNote.variant)
+        query = (
+            published_lessons(subject_id)
+            .join(SavedLessonNote)
+            .where(SavedLessonNote.user_id == user.id)
+            .add_columns(SavedLessonNote.variant)
+        )
         return [
             SavedNote(**LessonCard.model_validate(lesson).model_dump(), variant=variant)
             for lesson, variant in db.execute(query)
@@ -79,7 +83,11 @@ def saved_notes(subject_id: SubjectId, engine: Store, user: Actor) -> list[Saved
 
 @router.put("/{lesson_id:int}/notes/{variant}")
 def save_note(
-    lesson_id: int, variant: NoteVariant, change: SaveNote, engine: Store, user: Actor,
+    lesson_id: int,
+    variant: NoteVariant,
+    change: SaveNote,
+    engine: Store,
+    user: Actor,
 ) -> SaveNote:
     with Session(engine) as db, db.begin():
         lesson = published_lesson(db, lesson_id)
@@ -95,8 +103,12 @@ def save_note(
 
 @router.post("/{lesson_id:int}/quick-check", status_code=201)
 def quick_check(
-    lesson_id: int, engine: Store, user: Actor, now: Clock,
-    background: BackgroundTasks, queue: Schedule,
+    lesson_id: int,
+    engine: Store,
+    user: Actor,
+    now: Clock,
+    background: BackgroundTasks,
+    queue: Schedule,
 ) -> ExamView:
     with Session(engine) as db, db.begin():
         lesson = published_lesson(db, lesson_id)
@@ -116,24 +128,37 @@ def lesson_progress(lesson_id: int, engine: Store, user: Actor) -> LessonProgres
         published_lesson(db, lesson_id)
         reading = db.get(LessonReading, (user.id, lesson_id))
         query = (
-            select(ExamSession.id, Attempt.created_at,
-                   func.coalesce(func.sum(Grade.awarded_marks), 0),
-                   func.coalesce(func.sum(Grade.possible_marks), 0))
+            select(
+                ExamSession.id,
+                Attempt.created_at,
+                func.coalesce(func.sum(Grade.awarded_marks), 0),
+                func.coalesce(func.sum(Grade.possible_marks), 0),
+            )
             .join(Attempt, Attempt.session_id == ExamSession.id)
             .outerjoin(Grade, Grade.attempt_id == Attempt.id)
             .where(
-                ExamSession.user_id == user.id, ExamSession.lesson_id == lesson_id,
+                ExamSession.user_id == user.id,
+                ExamSession.lesson_id == lesson_id,
                 ExamSession.activity == "lesson",
             )
             .group_by(ExamSession.id, Attempt.created_at)
-            .order_by(Attempt.created_at.desc(), ExamSession.id.desc()).limit(20)
+            .order_by(Attempt.created_at.desc(), ExamSession.id.desc())
+            .limit(20)
         )
         return LessonProgress(
-            reading="completed" if reading and reading.completed_at else
-            "in_progress" if reading else "new",
+            reading="completed"
+            if reading and reading.completed_at
+            else "in_progress"
+            if reading
+            else "new",
             checks=[
-                CheckRecord(session_id=key, submitted_at=date, score=score, total=total,
-                            needs_review=score < total)
+                CheckRecord(
+                    session_id=key,
+                    submitted_at=date,
+                    score=score,
+                    total=total,
+                    needs_review=score < total,
+                )
                 for key, date, score, total in db.execute(query)
             ],
         )
@@ -141,12 +166,18 @@ def lesson_progress(lesson_id: int, engine: Store, user: Actor) -> LessonProgres
 
 @router.put("/{lesson_id:int}/progress")
 def update_reading(
-    lesson_id: int, change: ReadingChange, engine: Store, user: Actor, now: Clock,
+    lesson_id: int,
+    change: ReadingChange,
+    engine: Store,
+    user: Actor,
+    now: Clock,
 ) -> ReadingChange:
     with Session(engine) as db, db.begin():
         published_lesson(db, lesson_id)
         statement = insert(LessonReading).values(
-            user_id=user.id, lesson_id=lesson_id, started_at=now,
+            user_id=user.id,
+            lesson_id=lesson_id,
+            started_at=now,
             completed_at=now if change.complete else None,
         )
         if change.complete:
@@ -168,7 +199,11 @@ def textbook_digest(path: Path, modified_at: int, size: int) -> str:
 
 @router.get("/{lesson_id:int}/figure/{group}/{index:int}")
 def read_figure(
-    lesson_id: int, group: str, index: int, engine: Store, user: Actor,
+    lesson_id: int,
+    group: str,
+    index: int,
+    engine: Store,
+    user: Actor,
 ) -> Response:
     with Session(engine) as db:
         lesson = published_lesson(db, lesson_id)
@@ -177,6 +212,8 @@ def read_figure(
         path = textbook_file(Path.cwd().resolve(), subject.slug, book.path)
         content = LessonContent.model_validate(lesson.content)
         sections = {"sections": content.sections, "examples": content.examples}.get(group, [])
+        if group == "blocks":
+            sections = content.blocks
         figure = sections[index].figure if 0 <= index < len(sections) else None
         if group == "reading" and 0 <= index < len(content.reading_pages):
             figure = PageReference(pdf_page=content.reading_pages[index], label=lesson.title)
