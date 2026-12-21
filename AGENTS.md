@@ -480,3 +480,5 @@ Planned steps 01–24 cover navigation, extraction, lessons, study tools, practi
 - Studio 21 · feat(tutor): connect contextual study assistance and practice workflows
 
 - Studio 22 · feat(insights): redesign learning analytics and illustrated resource library
+
+- Studio 23 · feat(planner): deliver adaptive study calendar daily revision and exam countdown

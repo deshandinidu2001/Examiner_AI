@@ -111,6 +111,7 @@ function Planner({ language, subjects }: PlannerProps) {
   const [settings, setSettings] = useState(initial);
   const [plan, setPlan] = useState<Calendar>();
   const [schedule, setSchedule] = useState<Schedule>();
+  const [day, selectDay]=useState("");
   const [view, setView] = useState<View>("today");
   const [scheduleError, setScheduleError] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
@@ -207,7 +208,7 @@ function Planner({ language, subjects }: PlannerProps) {
       <div className="plan-tools">
         <div className="segments" aria-label={t.title}>
           {(["today", "week", "countdown"] as const).map(tab =>
-            <button key={tab} aria-pressed={tab === view} onClick={() => setView(tab)}>{t[tab]}</button>)}
+            <button key={tab} aria-pressed={tab === view} onClick={() => {selectDay("");setView(tab)}}>{t[tab]}</button>)}
         </div>
         <button className="secondary" disabled={refreshing} onClick={() => void updateSchedule()}>{t.reschedule}</button>
       </div>
@@ -217,7 +218,21 @@ function Planner({ language, subjects }: PlannerProps) {
         </div>
         <h2>{t.timed}</h2>
       </>}
-      {taskList(destination, true)}
+      {view==="week"&&<div className="study-week">
+        {Array.from({length:7},(_,i)=>{
+          const date=new Date(schedule.today+"T00:00:00Z");
+          date.setUTCDate(date.getUTCDate()+i-(date.getUTCDay()+6)%7);
+          const key=date.toISOString().slice(0,10);
+          const list=tasks.filter(item=>item.scheduled_for===key);
+          return <button key={key} disabled={!list.length} aria-pressed={day===key}
+            aria-current={key===schedule.today?"date":undefined} onClick={()=>selectDay(day===key?"":key)}>
+            {t.days[i]}<strong>{date.getUTCDate()}</strong>
+            <small>{list.reduce((n,item)=>n+item.minutes,0)} {t.duration}</small>
+          </button>
+        })}
+      </div>}
+      {view==="countdown"&&schedule.lessons_available>0&&<progress className="study-coverage" aria-label={t.coverage} value={schedule.lessons_completed} max={schedule.lessons_available}/>}
+      {taskList(view==="week"&&day?tasks.filter(item=>item.scheduled_for===day):destination, true)}
       <div className="plan-tools">
         <Link className="secondary" href="/study-plan/daily">{t.daily}</Link>
         <Link className="secondary" href="/study-plan/weekly">{t.weekly}</Link>

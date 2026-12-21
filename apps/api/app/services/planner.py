@@ -100,7 +100,7 @@ def reading_blocks(lesson: Lesson, href: str) -> list[Task]:
                 key if not offset else f"{key}-p{part[0]}",
                 "lesson",
                 f"{lesson.title} · PDF {part[0]}–{part[-1]}",
-                f"{href}#page-{part[0]}",
+                f"{href}#section-{part[0]}",
                 "unassessed",
                 max(5, len(part) * 2),
                 30,

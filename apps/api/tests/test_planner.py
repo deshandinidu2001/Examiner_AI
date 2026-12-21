@@ -6,7 +6,10 @@ from app.services.planner import Task, allocate
 
 def test_local_day_capacity_priority_and_missed_days():
     preferences = PlanPreferences(
-        exam_date=date(2026, 12, 23), subject_ids={1}, weekdays={0, 1}, daily_minutes=40,
+        exam_date=date(2026, 12, 23),
+        subject_ids={1},
+        weekdays={0, 1},
+        daily_minutes=40,
     )
     # Tuesday locally in Colombo, though still Monday UTC.
     now = datetime(2026, 12, 21, 20, tzinfo=UTC)
@@ -20,9 +23,12 @@ def test_local_day_capacity_priority_and_missed_days():
     ]
     assert allocate(tasks, plan, {day: 10}) == {"weak": day, "paper": None, "read": None}
     assert allocate(tasks, plan, {day: 10}) == allocate(tasks, plan, {day: 10})
-    assert all(value is None for value in allocate(
-        tasks, calendar(preferences, datetime(2026, 12, 23, tzinfo=UTC)), {}
-    ).values())
+    assert all(
+        value is None
+        for value in allocate(
+            tasks, calendar(preferences, datetime(2026, 12, 23, tzinfo=UTC)), {}
+        ).values()
+    )
 
 
 def test_review_spacing_respects_nonstudy_days():
@@ -48,7 +54,10 @@ def test_weekly_review_interleaves_lessons_and_deduplicates():
 
 def test_quick_check_never_fills_a_gap_before_reading():
     preferences = PlanPreferences(
-        exam_date=date(2026, 12, 23), subject_ids={1}, weekdays={0, 1}, daily_minutes=30,
+        exam_date=date(2026, 12, 23),
+        subject_ids={1},
+        weekdays={0, 1},
+        daily_minutes=30,
     )
     plan = calendar(preferences, datetime(2026, 12, 21, tzinfo=UTC))
     tasks = [
@@ -67,7 +76,9 @@ def test_chapter_blocks_link_to_the_right_pages():
     lesson = Lesson(id=11, title="ජලය", content={"reading_pages": list(range(13, 25))})
     blocks = reading_blocks(lesson, "/lesson")
     assert [task.href for task in blocks] == [
-        "/lesson#page-13", "/lesson#page-18", "/lesson#page-23"
+        "/lesson#section-13",
+        "/lesson#section-18",
+        "/lesson#section-23",
     ]
     assert [task.minutes for task in blocks] == [10, 10, 5]
     assert [task.after for task in blocks] == [None, blocks[0].key, blocks[1].key]
