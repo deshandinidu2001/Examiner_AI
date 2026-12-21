@@ -1125,3 +1125,5 @@ button:disabled { opacity: .65; cursor: default; }
 @media print{.studio-modal .map-window{max-height:none;overflow:visible}.studio-modal .map-tree details{display:block}}
 
 .suggestions strong{flex-basis:100%;line-height:1.7;overflow-wrap:anywhere}.chat-intro .suggestions{flex-wrap:wrap}
+
+.study-summary{display:flex;align-items:center;gap:1rem;background:#eef2e9;border-radius:20px;padding:1rem;margin:1rem 0}.study-summary>*:first-child{width:84px;height:74px;flex:none}.study-summary>:last-child{flex:1;min-width:0}.study-summary a,.study-summary progress{display:block;margin:.5rem 0;max-width:100%;accent-color:#376757}.study-summary summary{cursor:pointer;font-weight:650}.library .study-summary{background:#fbefd9}@media(prefers-reduced-motion:no-preference){.study-summary progress{animation:studyfill .45s ease-out;transform-origin:left}@keyframes studyfill{from{transform:scaleX(.1)}}}

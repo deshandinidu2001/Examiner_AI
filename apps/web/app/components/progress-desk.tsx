@@ -1,4 +1,5 @@
 "use client";
+import {LessonInsights} from "./lesson-insights";
 import {useEffect,useState} from "react";
 import {Bar,BarChart,Line,LineChart,ResponsiveContainer,Tooltip,XAxis,YAxis} from "recharts";
 import type {Language,Subject} from "../lib/api";
@@ -90,6 +91,7 @@ export function ProgressDesk({language,subject,go,review}:{language:Language;sub
   return <section className="report-page">
     <p>{si?subject.name_si:subject.name_en}</p>
     <h2 className="page-title">{si?"ප්‍රගතිය":"Progress"}</h2>
+    <LessonInsights si={si} subject={subject}/>
     <div className="segments">{tabs.map((t,i)=><button key={t} aria-pressed={i===tab} onClick={()=>show(i)}>{t}</button>)}</div>
     <div className="report-tools">
       <select aria-label={si?"වර්ෂය":"Year"} value={year} onChange={e=>pick(e.target.value)}>

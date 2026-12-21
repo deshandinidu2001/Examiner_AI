@@ -315,3 +315,56 @@ def drill(lesson_id: int, engine: Store, user: Actor) -> list[dict]:
             )
             for q in items
         ]
+
+
+class Insight(BaseModel):
+    id: int
+    title: str
+    completed: bool
+    saved: list[str]
+    checks: int
+
+
+@router.get("/insights")
+def insights(subject_id: SubjectId, engine: Store, user: Actor) -> list[Insight]:
+    with Session(engine) as db:
+        lessons = list(db.scalars(published_lessons(subject_id)))
+        ids = [lss.id for lss in lessons]
+        finished = set(
+            db.scalars(
+                select(LessonReading.lesson_id).where(
+                    LessonReading.user_id == user.id,
+                    LessonReading.completed_at.is_not(None),
+                    LessonReading.lesson_id.in_(ids),
+                )
+            )
+        )
+        states = dict(
+            db.execute(
+                select(StudioState.lesson_id, StudioState.data).where(
+                    StudioState.user_id == user.id, StudioState.lesson_id.in_(ids)
+                )
+            ).all()
+        )
+        checks = dict(
+            db.execute(
+                select(ExamSession.lesson_id, func.count(Attempt.id))
+                .join(Attempt, Attempt.session_id == ExamSession.id)
+                .where(
+                    ExamSession.user_id == user.id,
+                    ExamSession.activity == "lesson",
+                    ExamSession.lesson_id.in_(ids),
+                )
+                .group_by(ExamSession.lesson_id)
+            ).all()
+        )
+        return [
+            Insight(
+                id=row.id,
+                title=row.title,
+                completed=row.id in finished,
+                saved=states.get(row.id, {}).get("saved", []),
+                checks=checks.get(row.id, 0),
+            )
+            for row in lessons
+        ]

@@ -1,4 +1,5 @@
 "use client";
+import {LessonInsights} from "./lesson-insights";
 
 import { Sketch } from "./choice";
 import { useEffect, useState } from "react";
@@ -75,6 +76,7 @@ export function LibraryDesk({ language, subjects, initialSubject, onOpen }: {
 
   return <section className="library">
     <h2 className="page-title">{t.title}</h2>
+    <LessonInsights si={si} key={subject} library subject={subjects.find(s=>s.id===Number(subject))}/>
     <div className="library-filters">
       <div className="segments" role="group" aria-label={t.filters}>
         <button type="button" aria-pressed={kind === "textbook"} onClick={() => setKind("textbook")}>{t.textbook}</button>
