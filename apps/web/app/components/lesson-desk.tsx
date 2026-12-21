@@ -1,3 +1,4 @@
+import { ConceptLab } from "./concept-lab";
 import { Sketch } from "./choice";
 import { ArrowUpRight, BookOpen, GraduationCap, MessagesSquare } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -259,6 +260,8 @@ export function LessonDesk({ subject, language, lessonId, noteVariant, go, onSou
               chapter: lesson.chapter, kind: "textbook",
             })} />}
           {sections(lesson.content.sections, "sections")}
+          <ConceptLab slug={subject.slug} grade={lesson.grade} chapter={lesson.chapter}
+            points={lesson.content.notes.detailed ?? lesson.content.key_theory} si={language==="si"}/>
           {!!lesson.content.key_theory?.length && <section className="lesson-section">
             <h2>{t.theory}</h2><ul>{lesson.content.key_theory.map((point, i) => <li key={i}>{point}</li>)}</ul>
           </section>}

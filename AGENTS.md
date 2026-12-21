@@ -458,3 +458,5 @@ Planned steps 01–24 cover navigation, extraction, lessons, study tools, practi
 - Studio 10 · feat(learning): build illustrated grade and chapter browsing experience
 
 - Studio 11 · feat(learning): replace textbook page reader with interactive lesson content
+
+- Studio 12 · feat(learning): implement interactive science history and buddhism visualizations

@@ -1075,3 +1075,10 @@ button:disabled { opacity: .65; cursor: default; }
 .chapter-reader p{font-size:1.1rem;line-height:2}
 .chapter-controls select{min-width:0;flex:1}
 @media(max-width:850px){.open-book .lesson-spread{grid-template-columns:minmax(0,1fr)}}
+
+.concept-lab{border-radius:18px;background:var(--sage);padding:20px;margin-block:24px}
+.concept-lab svg{width:100%;max-height:240px}
+.concept-lab .segments{display:flex;flex-wrap:wrap;margin:12px auto}
+.concept-lab label{display:grid;grid-template-columns:6rem 1fr;align-items:center}
+.concept-lab output{font-weight:650}
+@media(prefers-reduced-motion:no-preference){.concept-lab p{animation:sketch-arrive .25s ease-out}}

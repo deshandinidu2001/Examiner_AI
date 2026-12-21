@@ -96,7 +96,7 @@ def main():
     with Session(engine) as db:
         ids = list(db.scalars(published_lessons().with_only_columns(Lesson.id)))[: args.limit]
     print(len(ids), "lessons")
-    with ThreadPoolExecutor(3) as pool:
+    with ThreadPoolExecutor(3 if args.ai else 1) as pool:
         list(pool.map(lambda key: build(engine, key, args.ai), ids))
 
 
