@@ -51,6 +51,7 @@ export function Studio({lesson,si,start}:{lesson:LessonDetail;si:boolean;start:(
  <div className="studio-tools"><h2>{labels[tool]}</h2>
  <button className="secondary" aria-pressed={pinned} aria-label={si?"සුරකින්න":"Save material"} onClick={()=>save({saved:pinned?state.saved.filter(s=>s!==names[tool]):[...state.saved,names[tool]]})}><Bookmark size={18} fill={pinned?"currentColor":"none"}/></button>
  <button className="secondary" aria-label={si?"වසන්න":"Close"} onClick={()=>dialog.current?.close()}><X size={18}/></button></div>
+ {tool===2&&<Cards lesson={lesson} cards={state.cards} save={cards=>save({cards})}/>}
  {tool===1&&slides.length>0&&<Deck slides={slides} initial={state.slide} store={slide=>save({slide})}/>}
  {tool===0&&<AudioLesson lesson={lesson} si={si} initial={state.audio} store={audio=>save({audio})}/>}
  {tool>=0&&<h3>{lesson.title}</h3>}
@@ -142,5 +143,43 @@ function Deck({slides,initial,store}:{slides:{title:string;text:string}[];initia
  <p>{s.text.split(/(?<=[.!?])\s+/u).slice(0,2).join(" ")}</p>
  <details><summary>Notes</summary>{s.text}</details></div>)}
  <div className="studio-tools">{slides.map((s,i)=><button className="secondary" key={i} title={s.title} aria-pressed={i===at} onClick={()=>step(i)}>{i+1}</button>)}</div>
+ </section>
+}
+
+
+function Cards({lesson,cards,save}:{lesson:LessonDetail;cards:State["cards"];save:(cards:State["cards"])=>void}){
+ const [at,setAt]=useState(0);
+ const [back,flip]=useState(false);
+ const [filter,choose]=useState("All");
+ const [now,clock]=useState(()=>Date.now());
+ const [order,shuffle]=useState<number[]>([]);
+ const lines=[...lesson.content.key_theory,...lesson.content.sections.flatMap(s=>s.paragraphs),
+ ...(lesson.content.blocks??[]).flatMap(b=>b.paragraphs)];
+ const bank=Array.from(new Set(lines)).filter(p=>p.length>30).map(p=>{
+ const words=p.split(/\s+/);
+ const term=words.filter(w=>w.length>=5).sort((a,b)=>b.length-a.length)[0];
+ return {id:p.slice(0,120),front:term?p.replaceAll(term,"_____"):lesson.title,back:p};
+ }).slice(0,32);
+ const stack=(order.length?order.map(i=>bank[i]):bank).filter(c=>filter==="All"||
+  (filter==="Saved"?cards[c.id]?.favourite:(cards[c.id]?.due??0)<=now));
+ const current=at%Math.max(1,stack.length);
+ const item=stack[current];
+ const record=cards[item?.id]??{interval:0,due:0,favourite:false};
+ function update(change:Partial<Review>){save({...cards,[item.id]:{...record,...change}})}
+ function move(i:number){flip(false);setAt(i)}
+ return <section>
+ <div className="studio-tools">{["All","Due","Saved"].map(f=><button key={f} className="secondary" aria-pressed={filter===f} onClick={()=>{choose(f);move(0)}}>{f}</button>)}
+ <button className="secondary" onClick={()=>{shuffle(bank.map((_,i)=>i).sort(()=>Math.random()-.5));move(0)}}>Shuffle</button></div>
+ {item?<><button className="recall" onClick={()=>flip(!back)} key={String(back)+item.id}>{back?item.back:item.front}</button>
+ <div className="studio-tools"><button className="secondary" onClick={()=>move(current+stack.length-1)}>←</button>
+ {current+1}/{stack.length}<button className="secondary" onClick={()=>move(current+1)}>→</button>
+ <button className="secondary" aria-pressed={record.favourite} onClick={()=>update({favourite:!record.favourite})}>★</button>
+ </div>
+ {back&&<div className="studio-tools">{["Again","Hard","Good","Easy"].map((label,i)=>
+ <button key={i} className="secondary" onClick={()=>{
+ const interval=Math.min(365,[0,1,Math.max(3,record.interval*2),Math.max(7,record.interval*3)][i]);
+ update({interval,due:Date.now()+(interval?interval*86400000:600000)});
+ clock(Date.now());move(filter==="Due"?current:current+1);
+ }}>{label}</button>)}</div>}</>:<p>0 cards</p>}
  </section>
 }

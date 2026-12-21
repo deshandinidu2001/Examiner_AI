@@ -1107,3 +1107,6 @@ button:disabled { opacity: .65; cursor: default; }
 .lesson-slide:nth-child(2n){background:var(--sky-blue)}
 .studio-tools button[aria-pressed=true]{background:var(--accent);color:white}
 @media print{body:has(.studio-modal[open]) *{visibility:hidden}.studio-modal[open],.studio-modal[open] *{visibility:visible}.studio-modal[open]{position:absolute;inset:0;overflow:visible;max-height:none;width:100%;margin:0}.studio-modal .studio-tools,.studio-modal details{display:none}.lesson-slide[hidden],.lesson-slide{display:block;break-after:page}}
+
+.recall{width:100%;min-height:245px;padding:30px;border-radius:20px;background:var(--butter);font-size:1.2rem;line-height:1.85}
+@media(prefers-reduced-motion:no-preference){.recall{animation:turn-card .25s ease-out}@keyframes turn-card{from{transform:perspective(800px) rotateY(65deg)}}}
