@@ -432,3 +432,9 @@ This sequence supersedes the pending navigation plan. Commits 42 and 43 provide 
 ### Curriculum expansion
 
 - Step 76. Six checksum-matched books support 99 chapter guides with original revision aids and checks. Install with `.\.venv\Scripts\python.exe -m app.ingest.publish_guides --apply`. See docs/learning-workflows.md for limits and checks. Planner pairs reading with checks and links weekly mistakes to notes.
+
+## Studio redesign sequence
+
+Planned steps 01–24 cover navigation, extraction, lessons, study tools, practice and verification.
+
+- Studio 01 · docs: define interactive learning architecture and redesign requirements
