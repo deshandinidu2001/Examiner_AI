@@ -34,7 +34,7 @@ export function Studio({lesson,si,start}:{lesson:LessonDetail;si:boolean;start:(
  const pinned=state.saved.includes(names[tool]);
  function open(i:number){
   
-  if(i===4){document.getElementById("lesson-notes")?.scrollIntoView();return}
+  
   setTool(i);dialog.current?.showModal();
  }
  const blocks=lesson.content.blocks ?? [];
@@ -51,6 +51,7 @@ export function Studio({lesson,si,start}:{lesson:LessonDetail;si:boolean;start:(
  <div className="studio-tools"><h2>{labels[tool]}</h2>
  <button className="secondary" aria-pressed={pinned} aria-label={si?"සුරකින්න":"Save material"} onClick={()=>save({saved:pinned?state.saved.filter(s=>s!==names[tool]):[...state.saved,names[tool]]})}><Bookmark size={18} fill={pinned?"currentColor":"none"}/></button>
  <button className="secondary" aria-label={si?"වසන්න":"Close"} onClick={()=>dialog.current?.close()}><X size={18}/></button></div>
+ {tool===4&&<Notes lesson={lesson} text={state.memo} update={memo=>save({memo})} si={si}/>}
  {tool===3&&<Drill path={"/lessons/"+lesson.id+"/drill"} start={start} si={si}/>}
  {tool===2&&<Cards lesson={lesson} cards={state.cards} save={cards=>save({cards})}/>}
  {tool===1&&slides.length>0&&<Deck slides={slides} initial={state.slide} store={slide=>save({slide})}/>}
@@ -203,5 +204,25 @@ function Drill({path,start,si}:{path:string;start:()=>void;si:boolean}){
  <button className="primary" onClick={()=>advance(index+1)}>{si?"ඊළඟ":"Next"} →</button></div>}</>
  :items?.length?<><h3>{items.length-missed.length} / {items.length}</h3>
  {missed.length>0&&<button className="secondary" onClick={()=>{load(missed);advance(0);record({})}}>Retry mistakes</button>}</>:null}
+ </section>
+}
+
+
+function Notes({lesson,text,update,si}:{lesson:LessonDetail;text:string;update:(s:string)=>void;si:boolean}){
+ const [draft,setDraft]=useState(text);
+ const [level,choose]=useState<"short"|"medium"|"detailed">("short");
+ const [query,find]=useState("");
+ const entries=lesson.content.notes[level]??[];
+ const sections=lesson.content.blocks??[];
+ const detail=level==="short"?[]:sections.flatMap(b=>b.paragraphs.slice(0,level==="medium"?1:3));
+ const lines=[...entries,...detail].filter(s=>s.toLowerCase().includes(query.toLowerCase()));
+ return <section>
+ <div className="studio-tools">{(["short","medium","detailed"] as const).map((v,i)=>
+ <button key={v} className="secondary" aria-pressed={level===v} onClick={()=>choose(v)}>{si?["කෙටි","මධ්‍යම","විස්තරාත්මක"][i]:v}</button>)}
+ <button className="secondary" onClick={()=>window.print()}>PDF</button></div>
+ <input type="search" placeholder={si?"සොයන්න":"Search notes"} onChange={e=>find(e.target.value)}/>
+ {lines.map((s,i)=><p key={i}>{s}</p>)}
+ <label>{si?"මගේ සටහන්":"My annotations"}<textarea maxLength={8000} value={draft} onChange={e=>setDraft(e.target.value)}/></label>
+ <button className="primary" onClick={()=>update(draft)}>{si?"සුරකින්න":"Save annotations"}</button>
  </section>
 }

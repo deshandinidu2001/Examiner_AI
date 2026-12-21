@@ -472,3 +472,5 @@ Planned steps 01–24 cover navigation, extraction, lessons, study tools, practi
 - Studio 17 · feat(quiz): generate and validate minimum ten mcqs per published lesson
 
 - Studio 18 · feat(quiz): build interactive lesson quizzes feedback and mistake revision
+
+- Studio 19 · feat(studio): add multilingual revision notes annotations and pdf export
