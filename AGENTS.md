@@ -450,3 +450,5 @@ Planned steps 01–24 cover navigation, extraction, lessons, study tools, practi
 - Studio 06 · feat(learning): add versioned lesson sections and interactive content models
 
 - Studio 07 · feat(ingest): extract structured textbook content figures tables and formulas
+
+- Studio 08 · feat(ai): generate and verify source-grounded educational lessons
