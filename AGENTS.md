@@ -468,3 +468,5 @@ Planned steps 01–24 cover navigation, extraction, lessons, study tools, practi
 - Studio 15 · feat(studio): generate illustrated educational slide presentations
 
 - Studio 16 · feat(studio): add adaptive flashcards and spaced repetition
+
+- Studio 17 · feat(quiz): generate and validate minimum ten mcqs per published lesson
