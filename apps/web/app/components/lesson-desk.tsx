@@ -341,6 +341,14 @@ function ChapterReader({blocks, id, language, open}: {
     return Math.max(0,blocks.findIndex(block=>block.page===Number(match?.[1] ?? sessionStorage.getItem("chapter-"+id))));
   });
   const current=blocks[index];
+  useEffect(()=>{
+    function select(event:Event){
+      const i=(event as CustomEvent<number>).detail;
+      if(blocks[i]){setIndex(i);document.getElementById("reader")?.scrollIntoView()}
+    }
+    window.addEventListener("lesson-jump",select);
+    return ()=>window.removeEventListener("lesson-jump",select);
+  },[blocks]);
   function jump(i:number){
     setIndex(i);
     sessionStorage.setItem("chapter-"+id,String(blocks[i].page));

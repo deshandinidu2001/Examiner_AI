@@ -1112,3 +1112,14 @@ button:disabled { opacity: .65; cursor: default; }
 @media(prefers-reduced-motion:no-preference){.recall{animation:turn-card .25s ease-out}@keyframes turn-card{from{transform:perspective(800px) rotateY(65deg)}}}
 
 .drill-option{display:block;width:100%;text-align:start;margin-block:10px}.studio-modal .drill-option:disabled{opacity:1}
+
+.map-window{overflow:auto;max-height:55vh}
+.map-tree{display:flex;align-items:center;min-width:26em;padding:16px}
+.map-tree strong,.map-tree details{padding:12px;border-radius:15px;background:var(--accent-wash)}
+.map-tree strong{width:10em}
+.map-tree>div{flex:1;border-left:2px solid #aea5db;padding-left:20px}
+.map-tree details{margin:10px 0;position:relative;background:var(--sky-blue)}
+.map-tree details:nth-child(even){background:var(--sage)}
+.map-tree details:before{content:"";position:absolute;left:-20px;top:24px;border-top:2px solid #aea5db;width:20px}
+.map-tree summary{cursor:pointer}
+@media print{.studio-modal .map-window{max-height:none;overflow:visible}.studio-modal .map-tree details{display:block}}

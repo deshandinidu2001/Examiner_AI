@@ -51,6 +51,7 @@ export function Studio({lesson,si,start}:{lesson:LessonDetail;si:boolean;start:(
  <div className="studio-tools"><h2>{labels[tool]}</h2>
  <button className="secondary" aria-pressed={pinned} aria-label={si?"සුරකින්න":"Save material"} onClick={()=>save({saved:pinned?state.saved.filter(s=>s!==names[tool]):[...state.saved,names[tool]]})}><Bookmark size={18} fill={pinned?"currentColor":"none"}/></button>
  <button className="secondary" aria-label={si?"වසන්න":"Close"} onClick={()=>dialog.current?.close()}><X size={18}/></button></div>
+ {tool===5&&<MapView lesson={lesson} close={()=>dialog.current?.close()} start={start}/>}
  {tool===4&&<Notes lesson={lesson} text={state.memo} update={memo=>save({memo})} si={si}/>}
  {tool===3&&<Drill path={"/lessons/"+lesson.id+"/drill"} start={start} si={si}/>}
  {tool===2&&<Cards lesson={lesson} cards={state.cards} save={cards=>save({cards})}/>}
@@ -225,4 +226,23 @@ function Notes({lesson,text,update,si}:{lesson:LessonDetail;text:string;update:(
  <label>{si?"මගේ සටහන්":"My annotations"}<textarea maxLength={8000} value={draft} onChange={e=>setDraft(e.target.value)}/></label>
  <button className="primary" onClick={()=>update(draft)}>{si?"සුරකින්න":"Save annotations"}</button>
  </section>
+}
+
+
+function MapView({lesson,close,start}:{lesson:LessonDetail;close:()=>void;start:()=>void}){
+ const [query,search]=useState("");
+ const [zoom,scale]=useState(1);
+ const branches=lesson.content.blocks?.length?lesson.content.blocks:lesson.content.sections;
+ return <section><div className="studio-tools"><input type="search" placeholder="Find a concept" onChange={e=>search(e.target.value)}/>
+ <button className="secondary" onClick={()=>scale(Math.max(.6,zoom-.2))}>−</button>
+ <button className="secondary" onClick={()=>scale(1)}>Fit</button>
+ <button className="secondary" onClick={()=>scale(Math.min(2,zoom+.2))}>+</button>
+ <button className="secondary" onClick={()=>window.print()}>PDF</button>
+ <button className="secondary" onClick={start}>Quiz</button></div>
+ <div className="map-window"><div className="map-tree" style={{fontSize:zoom+"rem"}}>
+ <strong>{lesson.description}</strong>
+ <div>{branches.map((b,i)=>[b.title,...b.paragraphs].join(" ").toLowerCase().includes(query.toLowerCase())&&
+ <details key={i}><summary>{b.title}</summary><p>{b.paragraphs[0]}</p>
+ {"page" in b&&<button className="secondary" onClick={()=>{close();window.dispatchEvent(new CustomEvent("lesson-jump",{detail:i}))}}>↗ {b.page}</button>}</details>)}</div>
+ </div></div></section>
 }
