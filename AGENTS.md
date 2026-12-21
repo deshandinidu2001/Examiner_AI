@@ -452,3 +452,5 @@ Planned steps 01–24 cover navigation, extraction, lessons, study tools, practi
 - Studio 07 · feat(ingest): extract structured textbook content figures tables and formulas
 
 - Studio 08 · feat(ai): generate and verify source-grounded educational lessons
+
+- Studio 09 · feat(curriculum): process grade ten and eleven lessons across all subjects
