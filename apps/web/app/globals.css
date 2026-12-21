@@ -1098,4 +1098,6 @@ button:disabled { opacity: .65; cursor: default; }
 .studio-tools{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-block:12px}
 .studio-tools h2{margin-right:auto}
 .studio-modal h3{font:1.65rem/1.65 var(--display);margin-block:12px}
-@media(max-width:850px){.open-book .lesson-margin{grid-row:1;position:static}.open-book .lesson-margin>:not(.studio-panel){display:none}.open-book .lesson-margin:focus-within>:not(.studio-panel){display:flex}.studio-grid{grid-template-columns:repeat(3,1fr)}.studio-grid button{padding:8px;font-size:.8rem}}
+@media(max-width:850px){.open-book .lesson-margin{grid-row:1;position:static}.open-book .lesson-margin{display:flex;flex-wrap:wrap}.studio-panel{width:100%}.studio-grid{grid-template-columns:repeat(3,1fr)}.studio-grid button{padding:8px;font-size:.8rem}}
+
+.studio-tools select{width:auto;max-width:100%}.studio-modal section{line-height:1.85;overflow-wrap:anywhere}
