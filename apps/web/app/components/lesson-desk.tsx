@@ -1,4 +1,5 @@
 import { ConceptLab } from "./concept-lab";
+import { Studio } from "./studio";
 import { Sketch } from "./choice";
 import { ArrowUpRight, BookOpen, GraduationCap, MessagesSquare } from "lucide-react";
 import { useEffect, useState } from "react";
@@ -19,7 +20,7 @@ type LessonProgress = {
   checks: { session_id: number; score: number; total: number; needs_review: boolean; submitted_at: string }[];
 };
 type SavedNote = Lesson & { variant: Variant };
-type LessonDetail = Lesson & {
+export type LessonDetail = Lesson & {
   mcqs: number; written: number;
   content: { blocks?: Block[]; reading_pages?: number[]; sections: Section[]; examples: Section[]; references: Page[]; key_theory: string[]; notes: Partial<Record<Variant, string[]>> };
 };
@@ -279,6 +280,7 @@ export function LessonDesk({ subject, language, lessonId, noteVariant, go, onSou
           </section>}
         </article>
         <aside className="lesson-margin">
+          <Studio lesson={lesson} si={language==="si"} start={startCheck} />
           {variant && <a className="secondary" href="#lesson-notes" onClick={event => { event.preventDefault(); document.getElementById("lesson-notes")?.scrollIntoView(); }}>{t.notes}</a>}
           <button className="primary" onClick={() => go(subjectPath(subject.slug, "study") + "/" + lesson.id)}>
             <MessagesSquare size={18} aria-hidden="true" /> {t.ask}

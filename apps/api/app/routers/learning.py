@@ -6,6 +6,7 @@ from typing import Annotated
 import fitz
 from fastapi import APIRouter, BackgroundTasks, HTTPException, Query
 from fastapi.responses import Response
+from pydantic import BaseModel, Field
 from sqlalchemy import delete, func, select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
@@ -19,6 +20,7 @@ from app.models import (
     SavedLessonNote,
     Subject,
 )
+from app.models.learning import StudioState
 from app.routers.auth import textbook_file
 from app.routers.exam import Actor, Clock, Schedule, Store
 from app.schemas.exam import ExamView
@@ -241,3 +243,42 @@ def read_figure(
     except (OSError, ValueError, IndexError, RuntimeError):
         raise HTTPException(404, "Figure source unavailable.") from None
     return Response(png, media_type="image/png", headers={"Cache-Control": "private, no-store"})
+
+
+class Review(BaseModel):
+    due: int = Field(ge=0, le=10**14)
+    interval: int = Field(ge=0, le=365)
+    favourite: bool = False
+
+
+class MaterialState(BaseModel):
+    memo: str = Field(default="", max_length=8000)
+    saved: list[str] = Field(default_factory=list, max_length=6)
+    cards: dict[str, Review] = Field(default_factory=dict, max_length=300)
+    slide: int = Field(default=0, ge=0, le=500)
+    audio: int = Field(default=0, ge=0, le=500)
+
+
+@router.get("/{lesson_id:int}/studio")
+def studio(lesson_id: int, engine: Store, user: Actor) -> MaterialState:
+    with Session(engine) as db:
+        published_lesson(db, lesson_id)
+        state = db.get(StudioState, (user.id, lesson_id))
+        return MaterialState.model_validate(state.data if state else {})
+
+
+@router.put("/{lesson_id:int}/studio")
+def store_studio(
+    lesson_id: int, engine: Store, user: Actor, change: MaterialState
+) -> MaterialState:
+    with Session(engine) as db, db.begin():
+        published_lesson(db, lesson_id)
+        data = change.model_dump(exclude_unset=True)
+        stmt = insert(StudioState).values(user_id=user.id, lesson_id=lesson_id, data=data)
+        merged = db.scalar(
+            stmt.on_conflict_do_update(
+                index_elements=["user_id", "lesson_id"],
+                set_={"data": StudioState.data.op("||")(stmt.excluded.data)},
+            ).returning(StudioState.data)
+        )
+        return MaterialState.model_validate(merged)
