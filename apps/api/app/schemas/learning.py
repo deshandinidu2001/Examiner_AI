@@ -12,11 +12,13 @@ def nfc(text: str) -> str:
 
 
 Label = Annotated[
-    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=180),
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=180),
     AfterValidator(nfc),
 ]
 Paragraph = Annotated[
-    str, StringConstraints(strip_whitespace=True, min_length=1, max_length=4000),
+    str,
+    StringConstraints(strip_whitespace=True, min_length=1, max_length=4000),
     AfterValidator(nfc),
 ]
 
@@ -37,7 +39,16 @@ class LessonSection(BaseModel):
 NoteVariant = Literal["short", "medium", "detailed"]
 
 
+class StudyBlock(BaseModel):
+    page: PositiveInt
+    paragraphs: list[Paragraph]
+    title: Label
+    figure: PageReference | None = None
+
+
 class LessonContent(BaseModel):
+    version: PositiveInt = 1
+    blocks: list[StudyBlock] = Field(default_factory=list, max_length=120)
     reading_pages: list[PositiveInt] = Field(default_factory=list, max_length=80)
     sections: list[LessonSection] = Field(min_length=1, max_length=20)
     key_theory: list[Paragraph] = Field(default_factory=list, max_length=12)

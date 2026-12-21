@@ -446,3 +446,5 @@ Planned steps 01–24 cover navigation, extraction, lessons, study tools, practi
 - Studio 04 · feat(ui): add reusable educational sketches and motion components
 
 - Studio 05 · feat(ui): redesign authentication subjects and activity selection
+
+- Studio 06 · feat(learning): add versioned lesson sections and interactive content models
