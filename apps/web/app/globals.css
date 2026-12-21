@@ -1030,3 +1030,18 @@ button:disabled { opacity: .65; cursor: default; }
 .page-actions .language-picker{margin-left:auto}
 .page-actions{height:auto;flex-wrap:wrap}
 }
+
+.workspace-main {isolation:isolate;position:relative}
+.workspace-main:not(.workspace-practice)::before,.workspace-main:not(.workspace-practice)::after {
+ content:"";position:fixed;z-index:-1;width:clamp(100px,17vw,290px);aspect-ratio:1;
+ background:url(/notebook.webp) 33.333% 66.667% / 400% 400%;opacity:.055;
+ pointer-events:none;bottom:2%;left:-3%;transform:rotate(-14deg)
+}
+.workspace-main:not(.workspace-practice)::after {inset:12% -4% auto auto;background-position:100% 66.667%;transform:rotate(12deg)}
+.workspace-progress::before {background-position:33.333% 66.667%!important}
+.workspace-library::before {background-position:66.667% 66.667%!important}
+.workspace-study-plan::before {background-position:100% 33.333%!important}
+@media(prefers-reduced-motion:no-preference){
+ @keyframes sketch-arrive {from{opacity:0;translate:0 12px}}
+ .workspace-main::before,.workspace-main::after,.learning-heading,.lesson-shelf {animation:sketch-arrive .45s ease-out}
+}

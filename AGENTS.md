@@ -442,3 +442,5 @@ Planned steps 01–24 cover navigation, extraction, lessons, study tools, practi
 - Studio 02 · feat(ui): introduce modern illustrated educational design system
 
 - Studio 03 · refactor(navigation): replace global header with contextual page controls
+
+- Studio 04 · feat(ui): add reusable educational sketches and motion components
