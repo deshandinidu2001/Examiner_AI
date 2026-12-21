@@ -464,3 +464,5 @@ Planned steps 01–24 cover navigation, extraction, lessons, study tools, practi
 - Studio 13 · feat(studio): introduce responsive lesson studio and material generation services
 
 - Studio 14 · feat(studio): add multilingual audio lessons and playback controls
+
+- Studio 15 · feat(studio): generate illustrated educational slide presentations

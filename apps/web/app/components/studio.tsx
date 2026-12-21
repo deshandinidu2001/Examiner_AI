@@ -51,6 +51,7 @@ export function Studio({lesson,si,start}:{lesson:LessonDetail;si:boolean;start:(
  <div className="studio-tools"><h2>{labels[tool]}</h2>
  <button className="secondary" aria-pressed={pinned} aria-label={si?"සුරකින්න":"Save material"} onClick={()=>save({saved:pinned?state.saved.filter(s=>s!==names[tool]):[...state.saved,names[tool]]})}><Bookmark size={18} fill={pinned?"currentColor":"none"}/></button>
  <button className="secondary" aria-label={si?"වසන්න":"Close"} onClick={()=>dialog.current?.close()}><X size={18}/></button></div>
+ {tool===1&&slides.length>0&&<Deck slides={slides} initial={state.slide} store={slide=>save({slide})}/>}
  {tool===0&&<AudioLesson lesson={lesson} si={si} initial={state.audio} store={audio=>save({audio})}/>}
  {tool>=0&&<h3>{lesson.title}</h3>}
  {tool>=0&&slides.length===0&&<p>{lesson.description}</p>}
@@ -115,5 +116,31 @@ function AudioLesson({lesson,si,initial,store}:{lesson:LessonDetail;si:boolean;i
  {status==="error"&&<p role="alert">Playback failed</p>}
  <p>{position+1} / {parts.length}</p><p lang={lang}>{parts[position]}</p>
  <details><summary>Transcript</summary>{parts.map((p,i)=><p key={i}>{p}</p>)}</details>
+ </section>
+}
+
+
+function Deck({slides,initial,store}:{slides:{title:string;text:string}[];initial:number;store:(i:number)=>void}){
+ const [at,setAt]=useState(Math.min(initial,slides.length-1));
+ const panel=useRef<HTMLElement>(null);
+ function step(i:number){if(i>=0&&i<slides.length){setAt(i);store(i)}}
+ const start=useRef(0);
+ return <section ref={panel} tabIndex={0} onKeyDown={e=>{
+ if(e.key==="ArrowRight")step(at+1);
+ if(e.key==="ArrowLeft")step(at-1);
+ }} onTouchStart={e=>{start.current=e.touches[0].clientX}} onTouchEnd={e=>{
+ const dx=start.current-e.changedTouches[0].clientX;if(Math.abs(dx)>60)step(at+Math.sign(dx));
+ }}>
+ <div className="studio-tools">
+ <button className="secondary" onClick={()=>step(at-1)} disabled={!at}>←</button>
+ {at+1} / {slides.length}
+ <button className="secondary" onClick={()=>step(at+1)} disabled={at===slides.length-1}>→</button>
+ <button className="secondary" onClick={()=>document.fullscreenElement?document.exitFullscreen():panel.current?.requestFullscreen()}>⛶</button>
+ <button className="secondary" onClick={()=>window.print()}>PDF</button>
+ </div>
+ {slides.map((s,i)=><div className="lesson-slide" key={i} hidden={i!==at}><h3>{s.title}</h3>
+ <p>{s.text.split(/(?<=[.!?])\s+/u).slice(0,2).join(" ")}</p>
+ <details><summary>Notes</summary>{s.text}</details></div>)}
+ <div className="studio-tools">{slides.map((s,i)=><button className="secondary" key={i} title={s.title} aria-pressed={i===at} onClick={()=>step(i)}>{i+1}</button>)}</div>
  </section>
 }

@@ -1101,3 +1101,9 @@ button:disabled { opacity: .65; cursor: default; }
 @media(max-width:850px){.open-book .lesson-margin{grid-row:1;position:static}.open-book .lesson-margin{display:flex;flex-wrap:wrap}.studio-panel{width:100%}.studio-grid{grid-template-columns:repeat(3,1fr)}.studio-grid button{padding:8px;font-size:.8rem}}
 
 .studio-tools select{width:auto;max-width:100%}.studio-modal section{line-height:1.85;overflow-wrap:anywhere}
+
+.studio-modal section:fullscreen{background:var(--paper);padding:5vw;overflow:auto}
+.lesson-slide{padding:clamp(16px,4vw,56px);background:var(--butter);border-radius:20px;min-height:260px;font-size:1.18rem}
+.lesson-slide:nth-child(2n){background:var(--sky-blue)}
+.studio-tools button[aria-pressed=true]{background:var(--accent);color:white}
+@media print{body:has(.studio-modal[open]) *{visibility:hidden}.studio-modal[open],.studio-modal[open] *{visibility:visible}.studio-modal[open]{position:absolute;inset:0;overflow:visible;max-height:none;width:100%;margin:0}.studio-modal .studio-tools,.studio-modal details{display:none}.lesson-slide[hidden],.lesson-slide{display:block;break-after:page}}
