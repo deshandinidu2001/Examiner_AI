@@ -444,3 +444,5 @@ Planned steps 01–24 cover navigation, extraction, lessons, study tools, practi
 - Studio 03 · refactor(navigation): replace global header with contextual page controls
 
 - Studio 04 · feat(ui): add reusable educational sketches and motion components
+
+- Studio 05 · feat(ui): redesign authentication subjects and activity selection

@@ -1045,3 +1045,11 @@ button:disabled { opacity: .65; cursor: default; }
  @keyframes sketch-arrive {from{opacity:0;translate:0 12px}}
  .workspace-main::before,.workspace-main::after,.learning-heading,.lesson-shelf {animation:sketch-arrive .45s ease-out}
 }
+
+.auth-panel {background:radial-gradient(ellipse at top left,var(--accent-wash),transparent 58%),var(--paper)}
+.auth-form input[name] {border-radius:14px;box-shadow:var(--sheet-shadow)}
+.choice-page .choice {border-radius:24px;box-shadow:0 4px 0 #2725470a;transition:box-shadow .18s}
+.choice-page .choice:hover {box-shadow:0 8px 26px #24193613}
+.features .choice:nth-child(6) {background:var(--rose)}
+.features .page-title {display:inline-block;position:relative}
+.features .page-title:after {content:"";position:absolute;inset:auto 4% -6px;border-bottom:3px solid #d4b267;border-radius:60%;transform:rotate(-2deg)}
