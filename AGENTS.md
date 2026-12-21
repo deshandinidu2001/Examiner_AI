@@ -438,3 +438,5 @@ This sequence supersedes the pending navigation plan. Commits 42 and 43 provide 
 Planned steps 01–24 cover navigation, extraction, lessons, study tools, practice and verification.
 
 - Studio 01 · docs: define interactive learning architecture and redesign requirements
+
+- Studio 02 · feat(ui): introduce modern illustrated educational design system

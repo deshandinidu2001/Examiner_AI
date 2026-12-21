@@ -3,7 +3,10 @@
 @import "@fontsource-variable/work-sans";
 
 :root {
-  --ink: #202438;
+  --ink: #20243a;
+  --rose: #f8e7ee;
+  --sheet-shadow: 0 6px 24px #37274709;
+  --sheet-radius: 20px;
   --muted: #5a6072;
   --paper: #faf9f6;
   --surface: #fff;
@@ -1018,3 +1021,8 @@ button:disabled { opacity: .65; cursor: default; }
 .chapter-reader .lesson-figure { width: 100%; max-height: none; border: 1px solid var(--border); border-radius: 12px; }
 .lesson-margin a.secondary { text-align: center; }
 #lesson-notes { scroll-margin-top: 85px; }
+
+.learning-page .page-title { font-size:clamp(2rem,4vw,3.1rem);line-height:1.35;letter-spacing:-.035em }
+.lesson-section:lang(si),.lesson-section [lang=si] {line-height:1.95;letter-spacing:normal}
+:is(.primary,.secondary):focus-visible,summary:focus-visible {outline:3px solid var(--accent);outline-offset:3px}
+::selection {background:#ded9ff;color:#201a47}
