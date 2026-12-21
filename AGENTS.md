@@ -448,3 +448,5 @@ Planned steps 01–24 cover navigation, extraction, lessons, study tools, practi
 - Studio 05 · feat(ui): redesign authentication subjects and activity selection
 
 - Studio 06 · feat(learning): add versioned lesson sections and interactive content models
+
+- Studio 07 · feat(ingest): extract structured textbook content figures tables and formulas
