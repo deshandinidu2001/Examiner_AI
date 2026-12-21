@@ -1053,3 +1053,16 @@ button:disabled { opacity: .65; cursor: default; }
 .features .choice:nth-child(6) {background:var(--rose)}
 .features .page-title {display:inline-block;position:relative}
 .features .page-title:after {content:"";position:absolute;inset:auto 4% -6px;border-bottom:3px solid #d4b267;border-radius:60%;transform:rotate(-2deg)}
+
+.grade-books,.chapter-shelves{display:grid;gap:16px;grid-template-columns:repeat(auto-fit,minmax(min(100%,260px),1fr))}
+.grade-books button {display:flex;align-items:center;gap:14px;background:var(--sky-blue);border-radius:18px;padding:10px 22px}
+.grade-books button:nth-child(2){background:var(--butter)}
+.grade-books button[aria-pressed=true]{box-shadow:inset 0 0 0 2px var(--accent)}
+.grade-books .sketch,.chapter-shelves .sketch{width:74px;margin:0}
+.grade-books strong{font:1.45rem var(--display)}
+.grade-books small{margin-left:auto}
+.chapter-shelves .lesson-shelf{margin:0;box-shadow:var(--sheet-shadow)}
+.chapter-shelves .lesson-shelf:nth-child(3n) h2{background:var(--sage)}
+.chapter-shelves .lesson-shelf:nth-child(3n+2) h2{background:var(--apricot)}
+.chapter-shelves .lesson-row{flex-wrap:wrap}
+.chapter-shelves .lesson-row span:first-child{flex-basis:100%}

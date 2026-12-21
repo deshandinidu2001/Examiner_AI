@@ -454,3 +454,5 @@ Planned steps 01–24 cover navigation, extraction, lessons, study tools, practi
 - Studio 08 · feat(ai): generate and verify source-grounded educational lessons
 
 - Studio 09 · feat(curriculum): process grade ten and eleven lessons across all subjects
+
+- Studio 10 · feat(learning): build illustrated grade and chapter browsing experience

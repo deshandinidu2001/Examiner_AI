@@ -1,3 +1,4 @@
+import { Sketch } from "./choice";
 import { ArrowUpRight, BookOpen, GraduationCap, MessagesSquare } from "lucide-react";
 import { useEffect, useState } from "react";
 import { api, apiJson, type Language, type Subject } from "../lib/api";
@@ -71,7 +72,7 @@ export function LessonDesk({ subject, language, lessonId, noteVariant, go, onSou
   const [saving, setSaving] = useState(false);
   const [chosenVariant, chooseVariant] = useState<Variant>();
   const [search, setSearch] = useState("");
-  const [grade, setGrade] = useState<10 | 11>(10);
+  const [grade, setGrade] = useState<10 | 11>(() => typeof window !== "undefined" && sessionStorage.getItem(base) === "11" ? 11 : 10);
   const [catalogue, setCatalogue] = useState<Lesson[]>();
   const [lesson, setLesson] = useState<LessonDetail>();
   const [status, setStatus] = useState<"loading" | "ready" | "failed" | "missing">("loading");
@@ -220,9 +221,9 @@ export function LessonDesk({ subject, language, lessonId, noteVariant, go, onSou
       </button>) : <p className="learning-empty">{t.noNotes}</p>}
     </section>}
     {catalogue && <>
-      <div className="segments" aria-label={t.grade}>
+      <div className="grade-books" aria-label={t.grade}>
         {([10, 11] as const).map(item =>
-          <button key={item} aria-pressed={grade === item} onClick={() => { setGrade(item); setSearch(""); }}>{t.grade} {item}</button>)}
+          <button key={item} aria-pressed={grade === item} onClick={() => { setGrade(item); setSearch(""); sessionStorage.setItem(base, String(item)); }}><Sketch art={item === 10 ? 10 : 11}/><strong>{t.grade} {item}</strong><small>{catalogue.filter(row => row.grade === item).length}</small></button>)}
       </div>
       {inGrade.length > 0 && <div className="chapter-filter">
         <input type="search" value={search} onChange={event => setSearch(event.target.value)}
@@ -234,14 +235,14 @@ export function LessonDesk({ subject, language, lessonId, noteVariant, go, onSou
         <p role="status">{t.empty}</p>
         <button className="secondary" onClick={() => go(subjectPath(subject.slug, "library"))}>{t.library}</button>
       </div>}
-      {chapters.map(chapter => <section key={chapter} className="lesson-shelf">
-        <h2><GraduationCap size={21} aria-hidden="true" /> {t.chapter} {chapter}</h2>
+      <div className="chapter-shelves">{chapters.map(chapter => <section key={chapter} className="lesson-shelf">
+        <h2><Sketch art={(Number(chapter) || 0) % 16}/><GraduationCap size={21} aria-hidden="true" /> {t.chapter} {chapter}</h2>
         {filtered.filter(item => item.chapter === chapter).map(item =>
           <button className="lesson-row" onClick={() => go(base + "/" + item.id)} key={item.id}>
             <span><strong>{item.title}</strong><small>{item.description}</small></span>
             <span className="lesson-language">{item.sample ? t.sample + " · " : ""}{t[item.language]}</span><ArrowUpRight size={21} aria-hidden="true" />
           </button>)}
-      </section>)}
+      </section>)}</div>
     </>}
     {lesson && <>
       <header className="learning-heading">
