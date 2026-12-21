@@ -476,3 +476,5 @@ Planned steps 01–24 cover navigation, extraction, lessons, study tools, practi
 - Studio 19 · feat(studio): add multilingual revision notes annotations and pdf export
 
 - Studio 20 · feat(studio): implement interactive knowledge maps and concept exploration
+
+- Studio 21 · feat(tutor): connect contextual study assistance and practice workflows

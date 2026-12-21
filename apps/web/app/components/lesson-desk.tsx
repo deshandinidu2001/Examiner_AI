@@ -282,7 +282,11 @@ export function LessonDesk({ subject, language, lessonId, noteVariant, go, onSou
         <aside className="lesson-margin">
           <Studio lesson={lesson} si={language==="si"} start={startCheck} />
           {variant && <a className="secondary" href="#lesson-notes" onClick={event => { event.preventDefault(); document.getElementById("lesson-notes")?.scrollIntoView(); }}>{t.notes}</a>}
-          <button className="primary" onClick={() => go(subjectPath(subject.slug, "study") + "/" + lesson.id)}>
+          <button className="primary" onClick={() => {
+            const section=lesson.content.blocks?.find(b=>b.page===Number(sessionStorage.getItem("chapter-"+lesson.id))) ?? lesson.content.blocks?.[0];
+            sessionStorage.setItem("ask-section-"+lesson.id,[lesson.title,section?.title].filter(Boolean).join(" · ").slice(0,250));
+            go(subjectPath(subject.slug, "study") + "/" + lesson.id);
+          }}>
             <MessagesSquare size={18} aria-hidden="true" /> {t.ask}
           </button>
           {lesson.mcqs || lesson.written ? <div id="quick-check" className="lesson-check">

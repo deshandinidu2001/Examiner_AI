@@ -67,6 +67,7 @@ export function StudyDesk({
   onLibrary: () => void;
 }) {
   const [turns, setTurns] = useState<Turn[]>([]);
+  const [context] = useState(()=>lessonId && typeof window!=="undefined" ? sessionStorage.getItem("ask-section-"+lessonId) : null);
   const [question, setQuestion] = useState("");
   const [subject, setSubject] = useState(initialSubject ?? "");
   const [topics, setTopics] = useState<Topic[]>([]);
@@ -233,7 +234,11 @@ export function StudyDesk({
         {turns.length === 0 && <div className="chat-intro">
           <Sketch art={6} />
           <h3>{t.prompt}</h3>
-          <div className="suggestions">{topics.slice(0,3).map(item=><button key={item.id} onClick={()=>{
+          <div className="suggestions">{lessonId ? <>
+            {context && <strong>{context}</strong>}
+            {(si?["පැහැදිලි කරන්න","උදාහරණයක් දෙන්න","ප්‍රශ්නයක් අසන්න"]:["Explain this section","Give a worked example","Quiz me"]).map(label=>
+              <button key={label} onClick={()=>{setQuestion([label,context].filter(Boolean).join(" — "));editor.current?.focus()}}>{label}</button>)}
+          </> : topics.slice(0,3).map(item=><button key={item.id} onClick={()=>{
             setTopic(item.id); setQuestion(si ? item.name+" ගැන පැහැදිලි කරන්න" : "Explain "+item.name);
             editor.current?.focus();
           }}>{item.name}</button>)}</div>

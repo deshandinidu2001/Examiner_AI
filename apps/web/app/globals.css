@@ -1123,3 +1123,5 @@ button:disabled { opacity: .65; cursor: default; }
 .map-tree details:before{content:"";position:absolute;left:-20px;top:24px;border-top:2px solid #aea5db;width:20px}
 .map-tree summary{cursor:pointer}
 @media print{.studio-modal .map-window{max-height:none;overflow:visible}.studio-modal .map-tree details{display:block}}
+
+.suggestions strong{flex-basis:100%;line-height:1.7;overflow-wrap:anywhere}.chat-intro .suggestions{flex-wrap:wrap}
