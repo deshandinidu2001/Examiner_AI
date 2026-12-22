@@ -126,6 +126,7 @@ class ScriptReview(BaseModel):
 
 
 class Booklet(BaseModel):
+    section: Literal["part_ii", "written", "whole"] = "part_ii"
     subject: str
     count: int
     start_page: int

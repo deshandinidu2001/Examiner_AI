@@ -254,7 +254,9 @@ export function AnswerBooklet({
         <button className="secondary" type="button" disabled={busy || reading || leaving || !!pages.length}
           onClick={() => editor ? void finish(leave) : leave()}>{copy.leave}</button>
       </div>
-      <h2>{t.part} · {t.title}</h2>
+      <h2>{info.section === "whole" ? t.title : info.section === "written"
+        ? si ? "ලිඛිත කොටස් · " + t.title : "Written sections · " + t.title
+        : t.part + " · " + t.title}</h2>
       <p className="muted">{questions.length
         ? si ? "1–4 ප්‍රශ්න සියල්ලටත්, 5–9 අතරින් ප්‍රශ්න තුනකටත් පිළිතුරු සපයන්න."
           : "Answer questions 1–4 and any three of questions 5–9."
@@ -267,7 +269,7 @@ export function AnswerBooklet({
       </p>}
       <div className="booklet-questions" aria-label={copy.questionList}>
         {(questions.length ? questions.map(item => item.number)
-          : Array.from({ length: info.count }, (_, i) => i + 1)).map((n) =>
+          : Array.from({ length: info.section === "whole" || info.section === "written" ? 0 : info.count }, (_, i) => i + 1)).map((n) =>
           <button key={n} type="button" aria-label={t.question + " " + n} aria-pressed={question === n}
             onClick={() => selectQuestion(n)}>{n}</button>)}
         {!!questions.length && !hasSpaces && <button type="button" disabled={locked}
@@ -380,7 +382,9 @@ export function BookletResult({ info, language, session, selection, onSource, on
   }
   return <section className="booklet-result">
     <div className="booklet-upload">
-      <strong>{t.part}</strong>
+      <strong>{info.section === "whole" ? t.title : info.section === "written"
+        ? language === "si" ? "ලිඛිත කොටස්" : "Written sections"
+        : t.part}</strong>
       <button type="button" className="secondary" onClick={() => scheme(info.scheme_start)}>{t.scheme}</button>
     </div>
     <details><summary>{t.script}</summary><div className="booklet-content" ref={mount} /></details>

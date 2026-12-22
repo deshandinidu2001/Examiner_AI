@@ -4,6 +4,7 @@ export type ExamMode = "mcq" | "essay" | "full";
 export type TimerRule = "lock_and_advance" | "warn_only";
 export type Paper = {
   booklet?: boolean;
+  whole_booklet?: boolean;
   id: number;
   year: number;
   document_id: number;
@@ -44,6 +45,7 @@ export type QuizItem = {
   time_spent: number;
 };
 export type Booklet = {
+  section?: "part_ii" | "written" | "whole";
   subject: string;
   start_page: number;
   scheme_start: number;

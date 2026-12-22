@@ -561,7 +561,15 @@ def start_exam(session: Session, user_id: int, setup: Setup, now: datetime) -> R
     booklet = None
     if setup.booklet:
         paper = session.get(Paper, setup.paper_id)
-        if not paper or paper.type != ("essay" if setup.mode == "essay" else "mcq"):
+        whole_booklet = bool(
+            paper and paper.type == "essay"
+            and (paper.reviewed_booklet or {}).get("section") == "whole"
+        )
+        expected_type = "essay" if setup.mode == "essay" or whole_booklet else "mcq"
+        if (
+            not paper or setup.subject_id not in (None, paper.subject_id)
+            or paper.type != expected_type
+        ):
             raise HTTPException(422, "Choose the matching paper type.")
         writing = session.scalars(select(Paper).where(
             Paper.document_id == paper.document_id, Paper.type == "essay",
@@ -571,7 +579,7 @@ def start_exam(session: Session, user_id: int, setup: Setup, now: datetime) -> R
             raise HTTPException(422, "Part II is unavailable.")
         booklet = prepare_booklet(session, writing)
         questions, paper_minutes = [], writing.duration_minutes
-        if setup.mode == "full":
+        if setup.mode == "full" and not whole_booklet:
             mcq = setup.model_copy(update={"mode": "mcq"})
             questions, minutes = eligible_questions(session, mcq)
             paper_minutes += minutes

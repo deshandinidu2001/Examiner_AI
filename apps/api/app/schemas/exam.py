@@ -219,6 +219,7 @@ class ExamResult(BaseModel):
 
 class PaperOption(BaseModel):
     booklet: bool = False
+    whole_booklet: bool = False
     id: int
     document_id: int
     subject_id: int

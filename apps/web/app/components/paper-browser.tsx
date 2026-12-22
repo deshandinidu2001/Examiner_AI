@@ -13,20 +13,29 @@ export function PaperBrowser({subject,language,mode,year,papers,go,onStart,disab
   const root = "/subjects/"+subject.slug+"/papers";
   const dialog = useRef<HTMLDialogElement>(null);
   const options = papers?.filter(p=>p.subject_id===subject.id && p.available_questions>0) ?? [];
-  const available = options.filter(p=>p.type===(mode==="essay"?"essay":"mcq")).flatMap(p=>{
+  const paired = options.filter(p=>p.type===(mode==="essay"?"essay":"mcq")).flatMap(p=>{
     const pair = mode==="full" ? options.find(e=>e.type==="essay" && e.document_id===p.document_id && e.year===p.year) : undefined;
     if (mode==="full" && !pair) return [];
     return [{ ...p, booklet:!!(pair??p).booklet, minutes:p.duration_minutes+(pair?.duration_minutes??0),
       count:p.available_questions+(pair?.available_questions??0) }];
-  }).sort((a,b)=>b.year-a.year);
+  });
+  const whole = options.filter(p => p.whole_booklet);
+  const available = (mode === "full"
+    ? [...paired, ...whole.map(p => ({ ...p, minutes: p.duration_minutes, count: p.available_questions }))]
+    : paired).sort((a,b)=>b.year-a.year);
+  const writtenFormat = ["english", "mathematics"].includes(subject.slug);
+  const visibleModes = writtenFormat ? ["full"] as const : modes;
   const selected = available.find(p=>p.year===year);
   useEffect(()=>{ if(selected && !dialog.current?.open)dialog.current?.showModal(); },[selected]);
   const meta=(p:typeof available[number])=>si ? "ප්‍රශ්න "+p.count+" · විනාඩි "+p.minutes : p.count+" questions · "+p.minutes+" min";
   return <section className="choice-page">
     <h2 className="page-title">{mode? labels[modes.indexOf(mode)] : si?"ප්‍රශ්න පත්‍ර පුහුණුව":"Paper Practice"}</h2>
-    {!mode ? <div className="choices">{modes.map((key,i)=><Choice key={key} art={[8,11,15][i]} label={labels[i]} onClick={()=>go(root+"/"+key)}/>)}</div> :
+    {!mode ? <div className="choices">{visibleModes.map(key=><Choice key={key} art={[8,11,15][modes.indexOf(key)]} label={labels[modes.indexOf(key)]} onClick={()=>go(root+"/"+key)}/>)}</div> :
       !papers && !error ? <p role="status">{si?"පූරණය වෙමින්…":"Loading…"}</p> :
-      !available.length ? <p>{si?"ප්‍රශ්න පත්‍ර නොමැත":"No playable papers yet."}</p> :
+      !available.length ? <p>{writtenFormat && mode === "mcq"
+        ? <>{si ? "මෙම විෂයේ විභාගයට ලිඛිත පිළිතුරු අවශ්‍යයි." : "This subject uses written answers in its official papers."}{" "}
+          <button className="secondary" onClick={() => go(root + "/full")}>{labels[2]}</button></>
+        : si?"ප්‍රශ්න පත්‍ර නොමැත":"No playable papers yet."}</p> :
       <div className="year-grid">{available.map(p=><button key={p.id} className="year-card" onClick={()=>go(root+"/"+mode+"/"+p.year)}>
         <strong>{p.year}</strong>{meta(p)}
       </button>)}</div>}

@@ -17,7 +17,7 @@ from sqlalchemy import (
     UniqueConstraint,
     false,
 )
-from sqlalchemy.dialects.postgresql import TSVECTOR
+from sqlalchemy.dialects.postgresql import JSONB, TSVECTOR
 from sqlalchemy.orm import Mapped, mapped_column
 
 from app.db.base import Base
@@ -96,6 +96,7 @@ class Paper(Base):
     total_marks: Mapped[Decimal] = mapped_column(Numeric(7, 2))
     parse_status: Mapped[str | None] = mapped_column(String(7))
     expected_question_count: Mapped[int | None]
+    reviewed_booklet: Mapped[dict | None] = mapped_column(JSONB)
 
 
 class Question(Base):

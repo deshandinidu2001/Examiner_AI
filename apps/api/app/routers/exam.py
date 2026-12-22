@@ -67,6 +67,9 @@ def available_papers(engine: Store, user: Actor) -> list[PaperOption]:
             options.append(
                 PaperOption(
                     booklet=booklet,
+                    whole_booklet=(
+                        booklet and (paper.reviewed_booklet or {}).get("section") == "whole"
+                    ),
                     id=paper.id,
                     document_id=paper.document_id,
                     subject_id=paper.subject_id,
