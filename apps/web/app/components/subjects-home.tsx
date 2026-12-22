@@ -103,14 +103,14 @@ const covers = new Map(Object.entries({ buddhism:0, "buddhism-education":0, hist
 export function SubjectsHome({ language, subjects, catalogue, retry, openSubject }:
   Omit<HomeProps, "accountId" | "resume" | "title">) {
   const t = copy[language];
-  return <section className="choice-page" aria-labelledby="subjects-title">
+  return <section className="choice-page subjects-catalogue" aria-labelledby="subjects-title">
     <h2 className="page-title" id="subjects-title">{language === "si" ? "විෂයක් තෝරන්න" : "Choose a subject"}</h2>
     {catalogue === "loading" && <p role="status">{t.loading}</p>}
     {catalogue === "failed" && <div className="catalogue-message" role="alert">
       {t.failed}<button className="secondary" onClick={retry}>{t.retry}</button>
     </div>}
     {catalogue === "ready" && (subjects.length === 0 ? <p role="status">{t.empty}</p> :
-      <div className="choices">
+      <div className="choices subjects-grid">
         {subjects.map(subject => <Choice key={subject.id} art={covers.get(subject.slug) ?? 5}
           label={language === "si" ? subject.name_si : subject.name_en} onClick={() => openSubject(subject.slug)} />)}
       </div>)}

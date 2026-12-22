@@ -1146,3 +1146,50 @@ button:disabled { opacity: .65; cursor: default; }
   .transport-flow{animation:show-transport 1s linear 3}
   @keyframes show-transport{to{stroke-dashoffset:-33}}
 }
+
+/* The subject catalogue uses the available viewport without sizing other activity cards. */
+.subjects-catalogue {
+  max-width: 62rem;
+  margin-block: clamp(8px, 3dvh, 34px) 0;
+}
+.subjects-catalogue .page-title {
+  margin-block: 0 clamp(16px, 3dvh, 32px);
+  font-size: clamp(2rem, 5.8dvh, 3.7rem);
+  line-height: 1.2;
+}
+.subjects-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: clamp(10px, 2dvh, 22px);
+}
+.subjects-grid .choice {
+  min-width: 0;
+  grid-template-columns: minmax(0, 1fr);
+  grid-template-rows: 1fr auto;
+  align-content: center;
+  gap: clamp(4px, 1dvh, 10px);
+  padding: clamp(12px, 2dvh, 21px);
+}
+.subjects-grid .choice .sketch {
+  width: min(70%, clamp(76px, 21dvh, 188px));
+}
+.subjects-grid .choice > span:last-child {
+  min-height: 2.4em;
+  font-size: clamp(1.1rem, 2.2vw, 1.6rem);
+}
+.subjects-grid .choice > span:last-child:lang(si) {
+  font-size: clamp(.95rem, 2vw, 1.28rem);
+}
+.subjects-grid .choice:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 3px;
+}
+@media (max-width: 640px) {
+  .subjects-catalogue { margin-block-start: 6px; }
+  .subjects-catalogue .page-title { margin-bottom: 16px; }
+  .subjects-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .subjects-grid .choice { padding: 9px 10px; border-radius: 16px; }
+  .subjects-grid .choice .sketch { width: min(68%, clamp(54px, 11dvh, 91px)); }
+  .subjects-grid .choice > span:last-child { font-size: clamp(.91rem, 3.5vw, 1.2rem); }
+  .subjects-grid .choice > span:last-child svg { width: 15px; height: 15px; }
+}

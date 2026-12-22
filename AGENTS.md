@@ -490,3 +490,4 @@ Planned steps 01–24 cover navigation, extraction, lessons, study tools, practi
 - Core subject follow-up 1 of 5. Import all 40 answers from reviewed paper and marking-scheme pairs with checksum checks and original PDF page mapping.
 - Core subject follow-up 2 of 5. Add reviewed PDF layouts and timed written booklets, including standalone full papers for Mathematics and English.
 - Core subject follow-up 3 of 5. Publish source-linked chapter readers, retain chapter mappings during indexing, and route students to available topic practice.
+- Core subject follow-up 4 of 5. Fit the six subject choices in two rows on desktop and three compact rows on phones.
