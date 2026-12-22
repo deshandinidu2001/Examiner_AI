@@ -833,3 +833,43 @@ test("study planner persists task completion and opens revision views", async ({
   await page.getByRole("link", { name: "Weekly revision" }).click();
   await expect(page.getByText("1 MCQs · 1 written")).toBeVisible();
 });
+
+test("all core subjects fit on desktop and mobile and Mathematics opens a written full paper", async ({ page }) => {
+  await fixtureApi(page);
+  const subjects = [
+    [1, "buddhism-education", "Buddhism", "බුද්ධ ධර්මය"],
+    [2, "english", "English Language", "ඉංග්‍රීසි භාෂාව"],
+    [3, "history", "History", "ඉතිහාසය"],
+    [4, "mathematics", "Mathematics", "ගණිතය"],
+    [5, "science", "Science", "විද්‍යාව"],
+    [6, "sinhala", "Sinhala Language and Literature", "සිංහල භාෂාව හා සාහිත්‍යය"],
+  ].map(([id, slug, name_en, name_si]) => ({ id, slug, name_en, name_si }));
+  await page.route("**/api/subjects", route => route.fulfill({ json: subjects }));
+  await page.route("**/api/exam/papers", route => route.fulfill({ json: [{
+    id: 201, subject_id: 4, document_id: 203, type: "essay", year: 2025,
+    available_questions: 25, duration_minutes: 300, booklet: true, whole_booklet: true,
+  }] }));
+  await page.goto("/");
+  const cards = page.locator(".subjects-grid .choice");
+  await expect(cards).toHaveCount(6);
+  for (const viewport of [
+    { width: 1920, height: 940 }, { width: 1366, height: 700 }, { width: 390, height: 740 },
+  ]) {
+    await page.setViewportSize(viewport);
+    await expect.poll(async () => (await cards.last().boundingBox())?.y ?? Infinity)
+      .toBeLessThan(viewport.height);
+    const last = await cards.last().boundingBox();
+    expect(last!.y + last!.height).toBeLessThanOrEqual(viewport.height);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(viewport.width);
+  }
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect(page.locator(".subjects-sketch").first()).toHaveCSS("animation-name", "none");
+  await preview(page, 25);
+  await page.getByRole("button", { name: "Mathematics", exact: true }).click();
+  await page.getByRole("button", { name: "Paper Practice" }).click();
+  await expect(page.getByRole("button", { name: "MCQ Paper", exact: true })).toHaveCount(0);
+  await page.getByRole("button", { name: "Full Paper", exact: true }).click();
+  await page.getByRole("button", { name: /2025/ }).click();
+  await expect(page.getByRole("dialog")).toContainText("300 min");
+  await expect(page.getByRole("button", { name: "Start exam" })).toBeEnabled();
+});

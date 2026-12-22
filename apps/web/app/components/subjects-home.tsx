@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { api, type Language, type Subject } from "../lib/api";
 import type { ExamMode } from "../lib/exam";
 import { examCopy } from "./exam-copy";
-import { Choice } from "./choice";
+import { Choice, Sketch } from "./choice";
 
 const copy = {
   en: {
@@ -104,6 +104,10 @@ export function SubjectsHome({ language, subjects, catalogue, retry, openSubject
   Omit<HomeProps, "accountId" | "resume" | "title">) {
   const t = copy[language];
   return <section className="choice-page subjects-catalogue" aria-labelledby="subjects-title">
+    <div className="subjects-sketches" aria-hidden="true">
+      <span className="subjects-sketch subjects-sketch-math"><Sketch art={3} /></span>
+      <span className="subjects-sketch subjects-sketch-books"><Sketch art={5} /></span>
+    </div>
     <h2 className="page-title" id="subjects-title">{language === "si" ? "විෂයක් තෝරන්න" : "Choose a subject"}</h2>
     {catalogue === "loading" && <p role="status">{t.loading}</p>}
     {catalogue === "failed" && <div className="catalogue-message" role="alert">
