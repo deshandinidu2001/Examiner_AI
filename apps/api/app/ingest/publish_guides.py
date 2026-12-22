@@ -24,22 +24,35 @@ from app.models import (
 from app.routers.auth import textbook_file
 
 
-def checks(db: Session, book: Document, guide: Guide, source: int) -> list[Question]:
+def checks(
+    db: Session, book: Document, guide: Guide, source: int, *, language: str = "en"
+) -> list[Question]:
     common = dict(
         subject_id=book.subject_id,
-        language="en",
+        language=language,
         source="generated",
         reference_chunk_id=source,
         source_pdf_page=guide.start,
     )
-    mcq = Question(**common, number=1, type="mcq", marks=1, text=guide.sentence("____"))
+    mcq = Question(
+        **common,
+        number=1,
+        type="mcq",
+        marks=1,
+        text=guide.sentence("____"),
+        model_answer=guide.concept,
+    )
+    prompt = (
+        "මෙම පාඩමේ ප්‍රධාන කරුණක් ඔබේ වචනවලින් පැහැදිලි කරන්න. උදාහරණයක් දෙන්න."
+        if language == "si"
+        else "Explain one key principle in your own words and give a specific example."
+    )
     written = Question(
         **common,
         number=2,
         type="structured",
         marks=2,
-        text=f"{guide.focus} — Explain one key principle from this topic in your own words. "
-        "Show how it applies using a specific example.",
+        text=f"{guide.focus} · {prompt}",
         model_answer=guide.concept + " " + guide.example,
     )
     db.add_all([mcq, written])

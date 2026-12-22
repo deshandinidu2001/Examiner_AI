@@ -489,3 +489,4 @@ Planned steps 01–24 cover navigation, extraction, lessons, study tools, practi
 - The reviewed local source set covers 2021–2025 and Grade 10–11. Library PDF availability is separate from OCR and marking readiness. See [core subject sources](docs/ol-core-subjects.md).
 - Core subject follow-up 1 of 5. Import all 40 answers from reviewed paper and marking-scheme pairs with checksum checks and original PDF page mapping.
 - Core subject follow-up 2 of 5. Add reviewed PDF layouts and timed written booklets, including standalone full papers for Mathematics and English.
+- Core subject follow-up 3 of 5. Publish source-linked chapter readers, retain chapter mappings during indexing, and route students to available topic practice.

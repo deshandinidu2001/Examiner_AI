@@ -27,7 +27,7 @@ from app.ingest.bge_m3 import BgeM3, EmbeddingError, TextEmbedder
 from app.ingest.classify import Language
 from app.ingest.curriculum import EDITIONS, chapter_map
 from app.ingest.textbook_chunks import TextbookPage, TextChunk, make_chunks
-from app.models import Document, DocumentPage, TextbookChunk
+from app.models import Document, DocumentPage, Lesson, TextbookChunk
 from app.models.content import EMBEDDING_DIMENSIONS
 
 UPSERT_BATCH_SIZE = 250
@@ -107,15 +107,29 @@ def sync_chunks(
     wanted = {(chunk.pdf_page, chunk.position) for chunk in chunks}
     with engine.begin() as connection:
         verify_source(connection, book)
+        reviewed_pages = (
+            chapter_map(book.sha256)
+            if book.sha256 in EDITIONS
+            else {
+                page: chapter
+                for chapter, content in connection.execute(
+                    select(Lesson.chapter, Lesson.content).where(
+                    Lesson.document_id == book.id,
+                    Lesson.source_sha256 == book.sha256,
+                    Lesson.published.is_(True),
+                ))
+                for page in content.get("reading_pages", [])
+            }
+        )
         changed = 0
         for offset in range(0, len(chunks), UPSERT_BATCH_SIZE):
             rows = [
                 {**asdict(chunk), **metadata}
                 for chunk in chunks[offset : offset + UPSERT_BATCH_SIZE]
             ]
-            if book.sha256 in EDITIONS:
+            if reviewed_pages:
                 for row in rows:
-                    row["chapter"] = chapter_map(book.sha256)[row["pdf_page"]]
+                    row["chapter"] = reviewed_pages.get(row["pdf_page"])
             statement = insert(table).values(rows)
             fields = {
                 key: statement.excluded[key]

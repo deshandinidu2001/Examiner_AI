@@ -41,7 +41,12 @@ export function TopicBrowser({subject,language,pathname,go,start,busy,error,sele
        :source==="model"?<Generate key={selected.id} item={selected} subject={subject.id} si={si}
         selection={selection} start={start} busy={busy}/>
       :<div className="choices grades">
-        <Choice art={7} label={si?"පසුගිය බහුවරණ ප්‍රශ්න":"Past Paper MCQs"} onClick={()=>go(pathname+"/past")}/>
+        {Object.keys(selected.years).length > 0 &&
+          <Choice art={7} label={si?"පසුගිය බහුවරණ ප්‍රශ්න":"Past Paper MCQs"} onClick={()=>go(pathname+"/past")}/>}
+        {!Object.keys(selected.years).length && !["mathematics", "english"].includes(subject.slug) &&
+          <button className="secondary" onClick={()=>go("/subjects/"+subject.slug+"/papers/mcq")}>
+            {si?"වර්ෂය අනුව බහුවරණ පත්‍ර":"Browse MCQ papers by year"}
+          </button>}
         <Choice art={14} label={si?"ආදර්ශ ප්‍රශ්න":"Model MCQs"} onClick={()=>go(pathname+"/model")}/>
       </div>}
       {error && <p role="alert">{si?"නැවත උත්සාහ කරන්න":"Could not start. Refresh and try again."}</p>}

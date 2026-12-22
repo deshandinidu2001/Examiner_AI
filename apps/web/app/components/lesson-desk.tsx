@@ -293,7 +293,12 @@ export function LessonDesk({ subject, language, lessonId, noteVariant, go, onSou
           {lesson.mcqs || lesson.written ? <div id="quick-check" className="lesson-check">
             <p>{lesson.mcqs} {t.mcqs} · {lesson.written} {t.written}</p>
             <button className="secondary" disabled={starting} onClick={startCheck}>{t.check}</button>
-          </div> : <p>{t.noCheck}</p>}
+          </div> : <div className="lesson-check">
+            <p>{t.noCheck}</p>
+            <button className="secondary" onClick={() => go(subjectPath(subject.slug, "mcqs") + "/" + lesson.grade)}>
+              {language === "si" ? "මාතෘකාවක් පුහුණු වන්න" : "Practise a topic"}
+            </button>
+          </div>}
           {startError && <p className="error" role="alert">{t.startError}</p>}
           <button className="secondary" disabled={completeBusy || progress?.reading === "completed"}
             onClick={finishReading}>{progress?.reading === "completed" ? t.completed : t.complete}</button>
