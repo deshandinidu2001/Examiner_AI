@@ -154,7 +154,8 @@ def ask(
         with Session(engine) as db:
             lesson = published_lesson(db, request.lesson_id)
             request._lesson_scope = lesson.document_id, lesson.chapter, lesson.source_sha256
-    model = choose_model("local" if request.lesson_id else request.model, service.llm)
+    requested_model = request.model or ("local" if request.lesson_id else None)
+    model = choose_model(requested_model, service.llm)
     if model is not service.llm:
         service = service.with_model(model)
     return StreamingResponse(

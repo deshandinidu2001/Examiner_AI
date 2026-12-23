@@ -27,7 +27,9 @@ export function PaperBrowser({subject,language,mode,year,papers,go,onStart,disab
   const visibleModes = writtenFormat ? ["full"] as const : modes;
   const selected = available.find(p=>p.year===year);
   useEffect(()=>{ if(selected && !dialog.current?.open)dialog.current?.showModal(); },[selected]);
-  const meta=(p:typeof available[number])=>si ? "ප්‍රශ්න "+p.count+" · විනාඩි "+p.minutes : p.count+" questions · "+p.minutes+" min";
+  const meta = (p: typeof available[number]) => p.whole_booklet
+    ? si ? "ලිඛිත පත්‍රය · විනාඩි " + p.minutes : "Written paper · " + p.minutes + " min"
+    : si ? "ප්‍රශ්න " + p.count + " · විනාඩි " + p.minutes : p.count + " questions · " + p.minutes + " min";
   return <section className="choice-page">
     <h2 className="page-title">{mode? labels[modes.indexOf(mode)] : si?"ප්‍රශ්න පත්‍ර පුහුණුව":"Paper Practice"}</h2>
     {!mode ? <div className="choices">{visibleModes.map(key=><Choice key={key} art={[8,11,15][modes.indexOf(key)]} label={labels[modes.indexOf(key)]} onClick={()=>go(root+"/"+key)}/>)}</div> :

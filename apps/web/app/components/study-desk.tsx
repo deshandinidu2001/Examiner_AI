@@ -302,9 +302,9 @@ export function StudyDesk({
               {topics.map((item) => <option key={item.id} value={item.id}>{item.name}</option>)}
             </select>
           </label>}
-          {!lessonId && <><ModelPicker selection={modelSelection} language={language} />
-          <label className="composer-toggle"><input type="checkbox" checked={tutor}
-            onChange={(event) => setTutor(event.target.checked)} /> {t.tutor}</label></>}
+          <ModelPicker selection={modelSelection} language={language} />
+          {!lessonId && <label className="composer-toggle"><input type="checkbox" checked={tutor}
+            onChange={(event) => setTutor(event.target.checked)} /> {t.tutor}</label>}
       {!lessonId && voiceEnabled && active && <VoiceButton key={`${language}/${subject}/${topic ?? ""}`}
         language={language} subject={subject} topic={topic} disabled={!!pending}
         onActive={setVoiceActive} onSpeech={() => { voiceTurn.current = null; }}

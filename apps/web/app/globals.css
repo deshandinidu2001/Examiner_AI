@@ -706,9 +706,7 @@ button:disabled { opacity: .65; cursor: default; }
 .choice svg { flex:none; }
 .choice:hover { border-color:var(--accent); }
 @media(prefers-reduced-motion:no-preference) {
-  .choice { transition:transform .16s ease; }
   .choice .sketch { animation:open-account .28s ease-out; transition:transform .18s ease; }
-  .choice:is(:hover,:focus-visible) { transform:translateY(-3px); }
   .choice:is(:hover,:focus-visible) .sketch { transform:rotate(-3deg) scale(1.04); }
 }
 @media(max-width:1160px) { .choice { flex-basis:30%; padding:20px; } }
@@ -1171,7 +1169,7 @@ button:disabled { opacity: .65; cursor: default; }
   padding: clamp(12px, 2dvh, 21px);
 }
 .subjects-grid .choice .sketch {
-  width: min(70%, clamp(76px, 21dvh, 188px));
+  width: min(70%, clamp(76px, 19dvh, 188px));
 }
 .subjects-grid .choice > span:last-child {
   min-height: 2.4em;

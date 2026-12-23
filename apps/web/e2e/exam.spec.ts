@@ -229,7 +229,8 @@ test("a student can set up, flag, and submit a timed MCQ", async ({ page }) => {
   await openPaper(page);
   await page.reload();
   await expect(page.getByRole("banner").getByRole("button", { name: "Science" })).toBeVisible();
-  await expect(page.getByRole("main").getByRole("button")).toHaveCount(3);
+  await expect(page.getByRole("main").locator(".choices .choice")).toHaveCount(3);
+  await expect(page.getByRole("button", { name: "Browse PDFs in Library" })).toBeVisible();
   await startPaper(page);
   await expect(page.getByText("Past paper · 2025", { exact: true })).toBeVisible();
   await expect(page.getByLabel("Time remaining")).toBeVisible();
@@ -862,6 +863,13 @@ test("all core subjects fit on desktop and mobile and Mathematics opens a writte
     expect(last!.y + last!.height).toBeLessThanOrEqual(viewport.height);
     expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(viewport.width);
   }
+  await page.getByRole("button", { name: "සිංහල", exact: true }).click();
+  await expect(cards.last()).toHaveText("සිංහල භාෂාව හා සාහිත්‍යය");
+  await expect.poll(async () => {
+    const bounds = await cards.last().boundingBox();
+    return bounds ? bounds.y + bounds.height : Infinity;
+  }).toBeLessThanOrEqual(740);
+  await page.getByRole("button", { name: "English", exact: true }).click();
   await page.emulateMedia({ reducedMotion: "reduce" });
   await expect(page.locator(".subjects-sketch").first()).toHaveCSS("animation-name", "none");
   await preview(page, 25);
