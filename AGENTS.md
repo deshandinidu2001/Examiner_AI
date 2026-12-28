@@ -497,7 +497,7 @@ Planned steps 01–24 cover navigation, extraction, lessons, study tools, practi
 | Step | Status | Change |
 | --- | --- | --- |
 | 1 | Done | `style(web): unify the subject catalogue background` removes the dots and color washes so the header and catalogue share the workspace paper color. The illustrated subject cards and corner sketches stay available. |
-| 2 | Planned | Inventory the Grade 10 and 11 textbook chapter sources for all six subjects and measure text, figure, and table coverage. |
+| 2 | Done | `docs(learning): audit local textbook reader coverage` records the 12 editions and adds a read-only source, OCR, and layout audit. See [textbook notes](docs/textbook-notes.md). |
 | 3 | Planned | Extract ordered headings, paragraphs, lists, examples and other text blocks. Preserve source page references and identify low-confidence OCR. |
 | 4 | Planned | Extract textbook illustrations, diagrams, captions, and tables in reading order. Verify crops against the original pages. |
 | 5 | Planned | Serve structured chapters and assets through the authenticated lesson API with checksum-bound references. |
