@@ -1,4 +1,5 @@
 import { ConceptLab } from "./concept-lab";
+import { ChapterNotes, type ReaderPage } from "./chapter-notes";
 import { LessonFigure } from "./lesson-figure";
 import { Studio } from "./studio";
 import { Sketch } from "./choice";
@@ -23,7 +24,7 @@ type LessonProgress = {
 type SavedNote = Lesson & { variant: Variant };
 export type LessonDetail = Lesson & {
   mcqs: number; written: number;
-  content: { blocks?: Block[]; reading_pages?: number[]; sections: Section[]; examples: Section[]; references: Page[]; key_theory: string[]; notes: Partial<Record<Variant, string[]>> };
+  content: { blocks?: Block[]; reader?: ReaderPage[]; reading_pages?: number[]; sections: Section[]; examples: Section[]; references: Page[]; key_theory: string[]; notes: Partial<Record<Variant, string[]>> };
 };
 
 const copy = {
@@ -207,9 +208,10 @@ export function LessonDesk({ subject, language, lessonId, noteVariant, go, onSou
     [item.title, item.description, item.chapter].some(value =>
       value.normalize().toLowerCase().includes(search.trim().normalize().toLowerCase())));
   const blocks = lesson?.content.blocks ?? [];
+  const reader = lesson?.content.reader ?? [];
   const chapters = [...new Set(filtered.map(item => item.chapter))];
 
-  return <section className={lesson ? "learning-page open-book" : "learning-page"}>
+  return <section className={lesson ? `learning-page open-book${reader.length ? " has-chapter-notes" : ""}` : "learning-page"}>
     {!lesson && <header className="learning-heading"><h1 className="page-title">{t.title}</h1></header>}
     {status === "loading" && <p role="status">{t.loading}</p>}
     {status === "missing" && <p role="status">{t.missing}</p>}
@@ -256,7 +258,11 @@ export function LessonDesk({ subject, language, lessonId, noteVariant, go, onSou
       </header>
       <div className="lesson-spread">
         <article lang={lesson.language === "mixed" ? undefined : lesson.language}>
-          {blocks.length > 0 && <ChapterReader key={lesson.id} blocks={blocks} language={language}
+          {reader.length > 0 ? <ChapterNotes key={lesson.id} id={lesson.id} pages={reader} language={language}
+            contentLanguage={lesson.language} open={page => onSource({
+              document_id: lesson.document_id, book: lesson.title, pdf_page: page.page,
+              printed_page: page.printed_page ?? undefined, chapter: lesson.chapter, kind: "textbook",
+            })} /> : blocks.length > 0 && <ChapterReader key={lesson.id} blocks={blocks} language={language}
             id={lesson.id} title={lesson.title} open={pdf_page => onSource({
               document_id: lesson.document_id, book: lesson.title, pdf_page,
               chapter: lesson.chapter, kind: "textbook",

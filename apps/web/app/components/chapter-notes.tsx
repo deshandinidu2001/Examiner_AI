@@ -1,0 +1,153 @@
+import { BookOpen, ListTree } from "lucide-react";
+import { useEffect, useRef, useState } from "react";
+import type { Language } from "../lib/api";
+import { LessonFigure } from "./lesson-figure";
+
+type Text = { kind: "heading" | "paragraph" | "list_item"; text: string };
+type Asset = {
+  kind: "figure" | "table";
+  region: { left: number; top: number; right: number; bottom: number };
+  caption?: string | null;
+  rows?: string[][] | null;
+};
+export type ReaderPage = {
+  page: number;
+  title?: string | null;
+  printed_page?: string | null;
+  needs_review: boolean;
+  items: (Text | Asset)[];
+};
+
+const copy = {
+  en: {
+    contents: "In this chapter", page: "Page", original: "Open textbook page", figure: "Textbook figure",
+    table: "Textbook table", review: "Check unclear text against the original page.",
+    empty: "Open the original page to read this material.", unavailable: "The image is unavailable. Open the textbook page.",
+  },
+  si: {
+    contents: "මෙම පරිච්ඡේදයේ", page: "පිටුව", original: "පෙළපොත් පිටුව අරින්න", figure: "පෙළපොත් රූපය",
+    table: "පෙළපොත් වගුව", review: "අපැහැදිලි පෙළ මුල් පිටුව සමඟ සසඳන්න.",
+    empty: "මෙම කොටස කියවීමට මුල් පිටුව අරින්න.", unavailable: "රූපය ලබාගත නොහැක. පෙළපොත් පිටුව අරින්න.",
+  },
+};
+
+function pageFromHash(): number | undefined {
+  const match = window.location.hash.match(/^#(?:page|section)-(\d+)(?:-\d+)?$/);
+  return match ? Number(match[1]) : undefined;
+}
+
+export function ChapterNotes({ id, pages, language, contentLanguage, open, onPage }: {
+  id: number;
+  pages: ReaderPage[];
+  language: Language;
+  contentLanguage: "si" | "en" | "mixed";
+  open: (page: ReaderPage) => void;
+  onPage?: (page: number) => void;
+}) {
+  const t = copy[language];
+  const root = useRef<HTMLDivElement>(null);
+  const [mobileOpen, setMobileOpen] = useState(false);
+  const [active, setActive] = useState(pages[0].page);
+  const pageLabel = (page: ReaderPage) => `${t.page} ${page.printed_page ?? page.page}`;
+
+  useEffect(() => {
+    const sections = Array.from(root.current?.querySelectorAll<HTMLElement>("[data-reader-page]") ?? []);
+    if (!sections.length) return;
+    function scrollToAnchor() {
+      const number = pageFromHash();
+      if (number === undefined) return;
+      const section = sections.find(item => Number(item.dataset.readerPage) === number);
+      const heading = document.getElementById(window.location.hash.slice(1));
+      (heading ?? section)?.scrollIntoView();
+    }
+    let pending = 0;
+    function readScroll() {
+      cancelAnimationFrame(pending);
+      pending = requestAnimationFrame(() => {
+        let visible = sections[0];
+        for (const section of sections) {
+          if (section.getBoundingClientRect().top > 120) break;
+          visible = section;
+        }
+        setActive(Number(visible.dataset.readerPage));
+      });
+    }
+    scrollToAnchor();
+    readScroll();
+    window.addEventListener("hashchange", scrollToAnchor);
+    window.addEventListener("scroll", readScroll, { passive: true });
+    window.addEventListener("resize", readScroll);
+    return () => {
+      cancelAnimationFrame(pending);
+      window.removeEventListener("hashchange", scrollToAnchor);
+      window.removeEventListener("scroll", readScroll);
+      window.removeEventListener("resize", readScroll);
+    };
+  }, []);
+
+  useEffect(() => { onPage?.(active); }, [active, onPage]);
+
+  function focusLink(destination: string) {
+    setMobileOpen(false);
+    requestAnimationFrame(() => document.getElementById(destination)?.focus({ preventScroll: true }));
+  }
+
+  return <div className="chapter-notes" ref={root} id="reader">
+    <aside className="notes-outline" data-open={mobileOpen}>
+      <button className="secondary notes-outline-toggle" type="button" aria-expanded={mobileOpen}
+        aria-controls={`outline-${id}`} onClick={() => setMobileOpen(value => !value)}>
+        <ListTree size={18} aria-hidden="true" /> {t.contents}
+      </button>
+      <nav id={`outline-${id}`} aria-label={t.contents}>
+        <h2>{t.contents}</h2>
+        <ol>{pages.map(page => <li key={page.page}>
+          <a href={`#page-${page.page}`} aria-current={active === page.page ? "location" : undefined}
+            onClick={() => focusLink(`page-${page.page}`)}>
+            <span className="notes-page-number">{page.printed_page ?? page.page}</span>
+            <span>{page.title ?? pageLabel(page)}</span>
+          </a>
+          {page.page === active && page.items.some(item => item.kind === "heading" && item.text !== page.title) &&
+            <ol className="notes-subsections">{page.items.map((item, index) =>
+              item.kind === "heading" && item.text !== page.title && <li key={index}>
+                <a href={`#section-${page.page}-${index}`} onClick={() => focusLink(`section-${page.page}-${index}`)}>{item.text}</a>
+              </li>)}</ol>}
+        </li>)}</ol>
+      </nav>
+    </aside>
+    <div className="notes-pages">
+      {pages.map(page => <section className="notes-sheet" id={`page-${page.page}`} tabIndex={-1}
+        aria-labelledby={`notes-heading-${id}-${page.page}`} data-reader-page={page.page} key={page.page}>
+        <header className="notes-sheet-header">
+          <h2 id={`notes-heading-${id}-${page.page}`} lang={contentLanguage === "mixed" ? undefined : contentLanguage}>
+            {page.title ?? pageLabel(page)}
+          </h2>
+          <button className="secondary notes-source" type="button" onClick={() => open(page)}
+            aria-label={`${t.original} ${page.printed_page ?? page.page}`}>
+            <BookOpen size={16} aria-hidden="true" />{pageLabel(page)}
+          </button>
+        </header>
+        {page.needs_review && <p className="notes-source-hint">{page.items.length ? t.review : t.empty}</p>}
+        <div className="notes-text" lang={contentLanguage === "mixed" ? undefined : contentLanguage}>
+          {page.items.map((item, index) => {
+            if (item.kind === "heading") return item.text === page.title ? null : <h3 tabIndex={-1}
+              id={`section-${page.page}-${index}`} key={index}>{item.text}</h3>;
+            if ("text" in item) return <p className={item.kind === "list_item" ? "notes-list-item" : undefined}
+              key={index}>{item.text}</p>;
+            const label = item.caption ?? `${item.kind === "table" ? t.table : t.figure} · ${pageLabel(page)}`;
+            return <figure className="notes-asset" key={index}>
+              {item.kind === "table" && item.rows?.length ? <div className="notes-table-scroll" tabIndex={0}
+                role="region" aria-label={label}>
+                <table aria-label={label}><tbody>{item.rows.map((row, rowIndex) => <tr key={rowIndex}>
+                  {row.map((cell, column) => <td key={column}>{cell}</td>)}
+                </tr>)}</tbody></table>
+              </div> : <LessonFigure lazy
+                ratio={(item.region.right - item.region.left) / Math.max(1, item.region.bottom - item.region.top) * 0.72}
+                path={`/lessons/${id}/figure/notes/${page.page}/${index}`} label={label} unavailable={t.unavailable} />}
+              {item.caption && <figcaption>{item.caption}</figcaption>}
+            </figure>;
+          })}
+        </div>
+      </section>)}
+    </div>
+  </div>;
+}
