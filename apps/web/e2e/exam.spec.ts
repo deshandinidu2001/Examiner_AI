@@ -776,6 +776,62 @@ test("learn lessons saves and reopens a note on a narrow phone", async ({ page }
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
 });
 
+test("textbook notes link original assets and switch chapters from the mobile outline", async ({ page }) => {
+  await fixtureApi(page);
+  await page.setViewportSize({ width: 390, height: 844 });
+  const first = { id: 71, document_id: 11, grade: 10, chapter: "1", position: 1,
+    title: "ජලය හා වගාව", description: "ජලය රැස් කිරීම", language: "si" };
+  const second = { ...first, id: 72, chapter: "2", position: 2, title: "පස" };
+  const region = { left: 120, top: 160, right: 840, bottom: 490 };
+  const content = {
+    sections: [{ title: "ජලය", paragraphs: ["වැසි ජලය රැස් කරන්න."] }],
+    references: [{ pdf_page: 2, label: "ජලය" }], notes: {}, examples: [], key_theory: [],
+    reader: [
+      { page: 1, title: "ජලය රැස් කිරීම", needs_review: false, ocr: true, items: [
+        { kind: "heading", text: "ජලය රැස් කිරීම" },
+        { kind: "paragraph", text: "වැසි ජලය\nටැංකියකට යොමු කරන්න." },
+      ] },
+      { page: 2, title: "ජල ප්‍රවාහය", printed_page: "61", needs_review: true, items: [
+        { kind: "figure", region, caption: "ජල චක්‍රයේ රූපය" },
+        { kind: "table", region, caption: "ජල ප්‍රමාණය", rows: [["දිනය", "ලීටර"], ["සඳුදා", "20"]] },
+        { kind: "heading", text: "නිරීක්ෂණ" },
+        { kind: "paragraph", text: "ලීටර විස්සක් රැස් විය." },
+      ] },
+    ],
+  };
+  await page.route(/\/api\/lessons(?:[/?]|$)/, route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path === "/api/lessons") return route.fulfill({ json: [first, second] });
+    if (path.endsWith("/saved")) return route.fulfill({ json: [] });
+    if (path.endsWith("/progress")) return route.fulfill({ json: { reading: "in_progress", checks: [] } });
+    if (path.endsWith("/studio")) return route.fulfill({ json: { saved: [], cards: {}, audio: 0, slide: 0, memo: "" } });
+    if (path.endsWith("/figure/notes/2/0")) return route.fulfill({ contentType: "image/png",
+      body: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==", "base64"),
+    });
+    return route.fulfill({ json: { ...(path.endsWith("/72") ? second : first), mcqs: 0, written: 0, content } });
+  });
+
+  await page.goto("/subjects/science/lessons/71");
+  await expect(page.getByText("වැසි ජලය ටැංකියකට යොමු කරන්න.")).toBeVisible();
+  const toggle = page.getByRole("button", { name: "In this chapter" });
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await toggle.click();
+  await page.getByRole("navigation", { name: "In this chapter" }).getByRole("link", { name: /ජල ප්‍රවාහය/ }).click();
+  await expect(page).toHaveURL(/#page-2$/);
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  await expect(page.locator("#page-2")).toBeFocused();
+  await expect(page.getByRole("img", { name: "ජල චක්‍රයේ රූපය" })).toBeVisible();
+  await expect(page.getByRole("table", { name: "ජල ප්‍රමාණය" }).getByRole("cell", { name: "20" })).toBeVisible();
+  await page.getByRole("button", { name: "Open textbook page 2", exact: true }).click();
+  await expect(page.getByRole("dialog").locator("canvas")).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect.poll(() => page.evaluate(() => sessionStorage.getItem("chapter-71"))).toBe("2");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);
+  await page.getByRole("combobox", { name: "Grade 10 · Chapter" }).selectOption("72");
+  await expect(page).toHaveURL(/\/lessons\/72$/);
+  await expect(page.getByRole("heading", { name: "පස", exact: true })).toBeVisible();
+});
+
 test("study planner persists task completion and opens revision views", async ({ page }) => {
   await fixtureApi(page);
   const preferences = {

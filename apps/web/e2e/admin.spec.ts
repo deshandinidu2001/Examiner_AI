@@ -58,7 +58,7 @@ test("an admin adds a subject, uploads a paper and key, and sees import results 
   });
 
   await page.goto("/");
-  await page.getByRole("button", { name: "Account" }).click();
+  await page.getByRole("button", { name: "Account", exact: true }).click();
   await page.getByRole("button", { name: "Admin", exact: true }).click();
   await expect(page.getByRole("button", { name: "Account" })).toHaveAttribute("aria-expanded", "false");
   await page.getByLabel("English name").fill(subject.name_en);

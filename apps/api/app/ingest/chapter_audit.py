@@ -47,15 +47,17 @@ def audit(db: Session, measure_layout: bool) -> dict[tuple[str, int], Counter]:
         summary = totals[subject.slug, lesson.grade]
         summary["lessons"] += 1
         summary["legacy_figures"] += sum(block.figure is not None for block in content.blocks)
-        summary["structured_lessons"] += bool(lesson.content.get("reader"))
-        for page in lesson.content.get("reader", []):
+        summary["structured_lessons"] += bool(content.reader)
+        for page in content.reader:
             summary["reader_pages"] += 1
-            for item in page["items"]:
-                summary[f"reader_{item['kind']}"] += 1
+            summary["reader_review_pages"] += page.needs_review
+            for item in page.items:
+                summary[f"reader_{item.kind}"] += 1
         pages = chapter_pages(content)
         if not pages:
             summary["editorial_lessons"] += 1
             continue
+        summary["incomplete_readers"] += pages != [page.page for page in content.reader]
         editions[book.id, lesson.grade].update(pages)
         books[book.id] = book, subject
 
@@ -90,12 +92,22 @@ def main() -> None:
     parser.add_argument(
         "--layout", action="store_true", help="Measure original PDF figure and table candidates."
     )
+    parser.add_argument(
+        "--require-reader",
+        action="store_true",
+        help="Fail if a chapter range is not fully represented.",
+    )
     args = parser.parse_args()
     with Session(create_engine(DatabaseSettings().url())) as db:
-        for (slug, grade), counts in sorted(audit(db, args.layout).items()):
+        results = audit(db, args.layout)
+        for (slug, grade), counts in sorted(results.items()):
             print(
                 slug, grade, " ".join(f"{key}={value}" for key, value in counts.items()), flush=True
             )
+    if args.require_reader and (
+        not results or any(row["incomplete_readers"] for row in results.values())
+    ):
+        raise SystemExit("Some published chapter ranges lack a complete structured reader.")
 
 
 if __name__ == "__main__":

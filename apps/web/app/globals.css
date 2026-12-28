@@ -1305,7 +1305,8 @@ button:disabled { opacity: .65; cursor: default; }
 }
 .notes-sheet h2 { font-size: clamp(1.15rem, 2vw, 1.5rem); font-weight: 680; overflow-wrap: anywhere; }
 .notes-source { display: inline-flex; align-items: center; gap: 6px; font-size: .82rem; }
-.notes-source-hint { margin-bottom: 12px; color: var(--muted); font-size: .88rem; }
+.notes-source-hint, .notes-scan-hint { color: var(--muted); font-size: .88rem; }
+.notes-source-hint { margin-bottom: 12px; }
 .notes-text { overflow-wrap: anywhere; }
 .notes-text p { margin-block: 0 12px; line-height: 1.75; }
 .notes-text:lang(si) p { line-height: 1.95; }

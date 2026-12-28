@@ -62,6 +62,7 @@ class ReaderPage(BaseModel):
     page: PositiveInt
     title: Label | None = None
     printed_page: Label | None = None
+    ocr: bool = False
     needs_review: bool = False
     items: list[Annotated[ReaderText | ReaderAsset, Field(discriminator="kind")]]
 

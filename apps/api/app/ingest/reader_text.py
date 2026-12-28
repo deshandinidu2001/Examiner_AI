@@ -11,7 +11,8 @@ import pymupdf
 from app.ingest.page_text import TEXT_FLAGS
 
 TextKind = Literal["heading", "paragraph", "list_item"]
-SECTION_NUMBER = re.compile(r"^\d{1,2}(?:\.\d{1,2})+[.\s]+\D")
+SECTION_NUMBER = re.compile(r"^\d{1,2}(?:\.\d{1,2})+[.\s]+(?P<title>\D.*)$")
+MEASUREMENT = re.compile(r"(?:mm|cm|km|m|mg|kg|g|ml|l|ms|s|hz|mol|v|a|w|j|n|pa)[²³]?", re.I)
 LIST_MARKER = re.compile(r"^(?:[•▪●◦✓]|[-–]\s|\(?\d{1,3}[.)]\s|\([a-zivx]{1,5}\)\s)", re.I)
 
 
@@ -27,8 +28,11 @@ def textbook_line(raw: str) -> str:
 
 
 def is_heading(text: str, emphasized: bool = False) -> bool:
+    section = SECTION_NUMBER.match(text)
+    if section and MEASUREMENT.fullmatch(section["title"].strip(". ")):
+        return False
     return 3 <= len(text) <= 135 and (
-        bool(SECTION_NUMBER.match(text))
+        section is not None
         or (emphasized and len(text.split()) <= 16 and not text.endswith((".", ",", ";")))
     )
 

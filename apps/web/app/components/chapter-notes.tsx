@@ -14,6 +14,7 @@ export type ReaderPage = {
   page: number;
   title?: string | null;
   printed_page?: string | null;
+  ocr?: boolean;
   needs_review: boolean;
   items: (Text | Asset)[];
 };
@@ -23,11 +24,13 @@ const copy = {
     contents: "In this chapter", page: "Page", original: "Open textbook page", figure: "Textbook figure",
     table: "Textbook table", review: "Check unclear text against the original page.",
     empty: "Open the original page to read this material.", unavailable: "The image is unavailable. Open the textbook page.",
+    scan: "Some text was transcribed from scans. Use the page links to check formulas or unclear text.",
   },
   si: {
     contents: "මෙම පරිච්ඡේදයේ", page: "පිටුව", original: "පෙළපොත් පිටුව අරින්න", figure: "පෙළපොත් රූපය",
     table: "පෙළපොත් වගුව", review: "අපැහැදිලි පෙළ මුල් පිටුව සමඟ සසඳන්න.",
     empty: "මෙම කොටස කියවීමට මුල් පිටුව අරින්න.", unavailable: "රූපය ලබාගත නොහැක. පෙළපොත් පිටුව අරින්න.",
+    scan: "පෙළෙහි කොටසක් ස්කෑන් පිටුවලින් ලබාගෙන ඇත. සූත්‍ර හෝ අපැහැදිලි පෙළ මුල් පිටුවෙන් පරීක්ෂා කරන්න.",
   },
 };
 
@@ -100,7 +103,16 @@ export function ChapterNotes({ id, pages, language, contentLanguage, open }: {
     };
   }, [id]);
 
-  useEffect(() => { sessionStorage.setItem(`chapter-${id}`, String(active)); }, [active, id]);
+  useEffect(() => {
+    sessionStorage.setItem(`chapter-${id}`, String(active));
+    const outline = root.current?.querySelector("nav");
+    const link = outline?.querySelector('[aria-current="location"]');
+    if (!outline || !link || !outline.clientHeight) return;
+    const viewport = outline.getBoundingClientRect();
+    const position = link.getBoundingClientRect();
+    if (position.top < viewport.top) outline.scrollTop += position.top - viewport.top - 8;
+    if (position.bottom > viewport.bottom) outline.scrollTop += position.bottom - viewport.bottom + 8;
+  }, [active, id, mobileOpen]);
 
   function focusLink(destination: string) {
     setMobileOpen(false);
@@ -121,15 +133,16 @@ export function ChapterNotes({ id, pages, language, contentLanguage, open }: {
             {page.title ? <><span className="notes-page-number">{page.page}</span><span>{page.title}</span></>
               : <span>{pageLabel(page)}</span>}
           </a>
-          {page.page === active && page.items.some(item => item.kind === "heading" && item.text !== page.title) &&
+          {page.page === active && page.items.some((item, index) => item.kind === "heading" && (index !== 0 || item.text !== page.title)) &&
             <ol className="notes-subsections">{page.items.map((item, index) =>
-              item.kind === "heading" && item.text !== page.title && <li key={index}>
+              item.kind === "heading" && (index !== 0 || item.text !== page.title) && <li key={index}>
                 <a href={`#section-${page.page}-${index}`} onClick={() => focusLink(`section-${page.page}-${index}`)}>{item.text}</a>
               </li>)}</ol>}
         </li>)}</ol>
       </nav>
     </aside>
     <div className="notes-pages">
+      {pages.some(page => page.ocr) && <p className="notes-scan-hint">{t.scan}</p>}
       {pages.map(page => <section className="notes-sheet" id={`page-${page.page}`} tabIndex={-1}
         aria-labelledby={`notes-heading-${id}-${page.page}`} data-reader-page={page.page} key={page.page}>
         <header className="notes-sheet-header">
@@ -144,7 +157,7 @@ export function ChapterNotes({ id, pages, language, contentLanguage, open }: {
         {page.needs_review && <p className="notes-source-hint">{page.items.length ? t.review : t.empty}</p>}
         <div className="notes-text" lang={contentLanguage === "mixed" ? undefined : contentLanguage}>
           {page.items.map((item, index) => {
-            if (item.kind === "heading") return item.text === page.title ? null : <h3 tabIndex={-1}
+            if (item.kind === "heading") return index === 0 && item.text === page.title ? null : <h3 tabIndex={-1}
               id={`section-${page.page}-${index}`} key={index}>{item.text}</h3>;
             if ("text" in item) {
               const lines = item.text.split("\n");

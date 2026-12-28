@@ -68,6 +68,7 @@ def extract_page(page: pymupdf.Page, saved: DocumentPage | None, printed: str | 
         page=page.number + 1,
         title=title,
         printed_page=printed,
+        ocr=method == "ocr",
         needs_review=(not text or not saved or saved.quality_score < QUALITY_THRESHOLD),
         items=items,
     )

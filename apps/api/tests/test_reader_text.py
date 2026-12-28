@@ -4,13 +4,14 @@ from app.ingest.reader_text import ocr_blocks, page_text
 
 
 def test_keeps_sinhala_joiners_numbered_headings_and_formula_lines():
-    source = "2.1 සංඛ්‍යා\nශ්‍රී ලංකාව\n\n• 3 + 5 = 8\n\n200\n350"
+    source = "2.1 සංඛ්‍යා\nශ්‍රී ලංකාව\n\n• 3 + 5 = 8\n\n200\n350\n\n3.5 cm"
     result = ocr_blocks(source)
     assert [(row.kind, row.text) for row in result] == [
         ("heading", "2.1 සංඛ්‍යා"),
         ("paragraph", "ශ්‍රී ලංකාව"),
         ("list_item", "• 3 + 5 = 8"),
         ("paragraph", "200\n350"),
+        ("paragraph", "3.5 cm"),
     ]
 
 
