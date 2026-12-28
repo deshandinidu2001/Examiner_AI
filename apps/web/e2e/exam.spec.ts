@@ -853,6 +853,12 @@ test("all core subjects fit on desktop and mobile and Mathematics opens a writte
   await page.goto("/");
   const cards = page.locator(".subjects-grid .choice");
   await expect(cards).toHaveCount(6);
+  const header = page.getByRole("banner");
+  const content = page.getByRole("main");
+  const headerBackground = await header.evaluate(node => getComputedStyle(node).backgroundColor);
+  await expect(content).toHaveCSS("background-color", headerBackground);
+  await expect(content).toHaveCSS("background-image", "none");
+  await expect(page.locator(".subjects-sketches")).toHaveCSS("background-image", "none");
   for (const viewport of [
     { width: 1920, height: 940 }, { width: 1366, height: 700 }, { width: 390, height: 740 },
   ]) {
