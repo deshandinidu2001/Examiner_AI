@@ -502,5 +502,5 @@ Planned steps 01–24 cover navigation, extraction, lessons, study tools, practi
 | 4 | Done | `feat(learning): extract original textbook figures and tables` finds separate image and drawing regions, preserves ruled tables, and measures asset candidates per edition. |
 | 5 | Done | `feat(learning): serve source-linked textbook notes` adds an idempotent local chapter builder and authenticated original-asset routes. The existing lesson IDs, progress and notes are reused. |
 | 6 | Done | `feat(web): add the continuous textbook notes reader` introduces a linked outline, selectable chapter text, original artwork, and a compact outline on narrow screens. |
-| 7 | Planned | Connect the six subject catalogues to the reader, including mobile navigation and the existing lesson tools. |
+| 7 | Done | `feat(web): connect textbook notes to lesson navigation and tools` adds grade-aware chapter switching, remembers a chapter page, and connects the new reader to Study Desk and Studio links. |
 | 8 | Planned | Validate all six subjects with coverage counts, source spot checks and responsive browser tests. |

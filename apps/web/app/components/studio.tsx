@@ -248,6 +248,6 @@ function MapView({lesson,close,start}:{lesson:LessonDetail;close:()=>void;start:
  <strong>{lesson.description}</strong>
  <div>{branches.map((b,i)=>[b.title,...b.paragraphs].join(" ").toLowerCase().includes(query.toLowerCase())&&
  <details key={i}><summary>{b.title}</summary><p>{b.paragraphs[0]}</p>
- {"page" in b&&typeof b.page==="number"&&<button className="secondary" onClick={()=>{close();window.dispatchEvent(new CustomEvent("lesson-jump",{detail:i}))}}>↗ {b.page}</button>}</details>)}</div>
+ {"page" in b&&typeof b.page==="number"&&<button className="secondary" onClick={()=>{close();window.dispatchEvent(new CustomEvent("lesson-jump",{detail:b.page}))}}>↗ {b.page}</button>}</details>)}</div>
  </div></div></section>
 }

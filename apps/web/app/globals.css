@@ -1236,6 +1236,10 @@ button:disabled { opacity: .65; cursor: default; }
   border: 0;
   background: transparent;
 }
+.open-book.has-chapter-notes .lesson-spread {
+  grid-template-columns: minmax(0, 1fr) clamp(210px, 21vw, 320px);
+  gap: clamp(16px, 2.3vw, 34px);
+}
 .chapter-notes {
   display: grid;
   grid-template-columns: minmax(162px, 1fr) minmax(0, 3.1fr);
@@ -1303,8 +1307,9 @@ button:disabled { opacity: .65; cursor: default; }
 .notes-source { display: inline-flex; align-items: center; gap: 6px; font-size: .82rem; }
 .notes-source-hint { margin-bottom: 12px; color: var(--muted); font-size: .88rem; }
 .notes-text { overflow-wrap: anywhere; }
-.notes-text p { margin-block: 0 12px; white-space: pre-line; line-height: 1.75; }
+.notes-text p { margin-block: 0 12px; line-height: 1.75; }
 .notes-text:lang(si) p { line-height: 1.95; }
+.notes-formula-line { display: block; }
 .notes-text h3 { margin-block: 22px 9px; font-size: 1.12rem; font-weight: 670; scroll-margin-top: 24px; }
 .notes-list-item { padding-inline-start: .9em; }
 .notes-asset { margin-block: 20px; }
@@ -1314,10 +1319,19 @@ button:disabled { opacity: .65; cursor: default; }
 .notes-table-scroll { overflow: auto; }
 .notes-table-scroll table { border-collapse: collapse; width: 100%; }
 .notes-table-scroll td { border: 1px solid var(--border); padding: 8px; vertical-align: top; }
+.lesson-reading-actions { display: flex; flex-wrap: wrap; gap: 8px; }
+.lesson-reading-actions select { min-width: 0; max-width: min(100%, 30rem); }
+.lesson-tools-link { display: none; }
 @media (max-width: 1120px) {
   .chapter-notes { grid-template-columns: minmax(0, 1fr); }
   .notes-outline { position: static; }
   .notes-outline nav { max-height: 55vh; }
   .notes-outline nav h2, .notes-outline[data-open="false"] nav { display: none; }
   .notes-outline-toggle { display: flex; align-items: center; gap: 8px; width: 100%; text-align: start; }
+}
+@media (max-width: 850px) {
+  .open-book.has-chapter-notes .lesson-spread { grid-template-columns: minmax(0, 1fr); }
+  .has-chapter-notes article { grid-row: 1; }
+  .open-book.has-chapter-notes .lesson-margin { display: grid; grid-row: 2; }
+  .lesson-tools-link { display: inline-flex; align-items: center; }
 }

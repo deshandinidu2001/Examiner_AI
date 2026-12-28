@@ -39,7 +39,7 @@ const copy = {
     title: "Learn Lessons", grade: "Grade", open: "Open lesson", loading: "Opening lessons…",
     empty: "No reviewed lessons are available for this grade yet.", library: "Browse textbooks",
     chapter: "Chapter", examples: "Worked examples", references: "Textbook references",
-    ask: "Ask Study Desk", page: "Page", retry: "Try again", failed: "Couldn’t open the lesson.",
+    ask: "Ask Study Desk", page: "Page", tools: "Lesson tools", retry: "Try again", failed: "Couldn’t open the lesson.",
     missing: "This lesson is unavailable.", si: "Sinhala", en: "English", mixed: "Bilingual",
   },
   si: {
@@ -53,7 +53,7 @@ const copy = {
     title: "පාඩම් ඉගෙන ගන්න", grade: "ශ්‍රේණිය", open: "පාඩම අරින්න", loading: "පාඩම් ලබාගනිමින්…",
     empty: "මෙම ශ්‍රේණියට සමාලෝචිත පාඩම් තවම නැත.", library: "පෙළපොත් බලන්න",
     chapter: "පරිච්ඡේදය", examples: "විසඳූ උදාහරණ", references: "පෙළපොත් යොමු",
-    ask: "අධ්‍යයන කවුළුවෙන් අසන්න", page: "පිටුව", retry: "නැවත උත්සාහ කරන්න",
+    ask: "අධ්‍යයන කවුළුවෙන් අසන්න", page: "පිටුව", tools: "පාඩම් මෙවලම්", retry: "නැවත උත්සාහ කරන්න",
     failed: "පාඩම විවෘත කළ නොහැකි විය.", missing: "මෙම පාඩම ලබාගත නොහැක.",
     si: "සිංහල", en: "English", mixed: "ද්විභාෂික",
   },
@@ -79,6 +79,7 @@ export function LessonDesk({ subject, language, lessonId, noteVariant, go, onSou
   const [search, setSearch] = useState("");
   const [grade, setGrade] = useState<10 | 11>(() => typeof window !== "undefined" && sessionStorage.getItem(base) === "11" ? 11 : 10);
   const [catalogue, setCatalogue] = useState<Lesson[]>();
+  const [gradeChapters, setGradeChapters] = useState<Lesson[]>();
   const [lesson, setLesson] = useState<LessonDetail>();
   const [status, setStatus] = useState<"loading" | "ready" | "failed" | "missing">("loading");
   const [reload, setReload] = useState(0);
@@ -93,12 +94,27 @@ export function LessonDesk({ subject, language, lessonId, noteVariant, go, onSou
       if (!response.ok) throw new Error();
       const result = await response.json();
       if (controller.signal.aborted) return;
-      if (lessonId) setLesson(result);
-      else setCatalogue(result);
+      if (lessonId) {
+        setLesson(result);
+        sessionStorage.setItem(base, String(result.grade));
+      } else setCatalogue(result);
       setStatus("ready");
     }).catch(() => { if (!controller.signal.aborted) setStatus("failed"); });
     return () => controller.abort();
-  }, [lessonId, subject.id, reload]);
+  }, [base, lessonId, subject.id, reload]);
+
+  const openGrade = lesson?.grade;
+  useEffect(() => {
+    if (!openGrade) return;
+    const controller = new AbortController();
+    api(`/lessons?subject_id=${subject.id}`, { signal: controller.signal })
+      .then(async response => {
+        if (!response.ok) return;
+        const rows: Lesson[] = await response.json();
+        if (!controller.signal.aborted) setGradeChapters(rows.filter(row => row.grade === openGrade));
+      }).catch(() => {});
+    return () => controller.abort();
+  }, [openGrade, subject.id]);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -255,6 +271,15 @@ export function LessonDesk({ subject, language, lessonId, noteVariant, go, onSou
         <p>{t.grade} {lesson.grade} · {t.chapter} {lesson.chapter} · {t[lesson.language]}</p>
         <h1 className="page-title">{lesson.title}</h1>
         {!blocks.length && <p>{lesson.description}</p>}
+        <div className="lesson-reading-actions">
+          {gradeChapters && gradeChapters.length > 1 && <select aria-label={`${t.grade} ${lesson.grade} · ${t.chapter}`}
+            value={lesson.id} onChange={event => go(`${base}/${event.target.value}`)}>
+            {gradeChapters.map(chapter => <option key={chapter.id} value={chapter.id}>
+              {chapter.chapter} · {chapter.title}
+            </option>)}
+          </select>}
+          {reader.length > 0 && <a className="secondary lesson-tools-link" href="#lesson-tools">{t.tools}</a>}
+        </div>
       </header>
       <div className="lesson-spread">
         <article lang={lesson.language === "mixed" ? undefined : lesson.language}>
@@ -286,12 +311,14 @@ export function LessonDesk({ subject, language, lessonId, noteVariant, go, onSou
             <h2>{t.examples}</h2>{sections(lesson.content.examples, "examples")}
           </section>}
         </article>
-        <aside className="lesson-margin">
+        <aside className="lesson-margin" id="lesson-tools" aria-label={t.tools}>
           <Studio lesson={lesson} si={language==="si"} start={startCheck} />
           {variant && <a className="secondary" href="#lesson-notes" onClick={event => { event.preventDefault(); document.getElementById("lesson-notes")?.scrollIntoView(); }}>{t.notes}</a>}
           <button className="primary" onClick={() => {
-            const section=lesson.content.blocks?.find(b=>b.page===Number(sessionStorage.getItem("chapter-"+lesson.id))) ?? lesson.content.blocks?.[0];
-            sessionStorage.setItem("ask-section-"+lesson.id,[lesson.title,section?.title].filter(Boolean).join(" · ").slice(0,250));
+            const page = Number(sessionStorage.getItem(`chapter-${lesson.id}`));
+            const current = reader.find(item => item.page === page) ?? blocks.find(item => item.page === page) ?? reader[0] ?? blocks[0];
+            const context = current?.title && current.title !== lesson.title ? current.title : current ? `${t.page} ${current.page}` : undefined;
+            sessionStorage.setItem(`ask-section-${lesson.id}`, [lesson.title, context].filter(Boolean).join(" · ").slice(0, 250));
             go(subjectPath(subject.slug, "study") + "/" + lesson.id);
           }}>
             <MessagesSquare size={18} aria-hidden="true" /> {t.ask}
@@ -339,8 +366,9 @@ function ChapterReader({blocks, id, language, open}: {
   useEffect(()=>{sessionStorage.setItem("chapter-"+id,String(current.page))},[current.page,id]);
   useEffect(()=>{
     function select(event:Event){
-      const i=(event as CustomEvent<number>).detail;
-      if(blocks[i]){setIndex(i);document.getElementById("reader")?.scrollIntoView()}
+      const page=(event as CustomEvent<number>).detail;
+      const index=blocks.findIndex(block=>block.page===page);
+      if(index>=0){setIndex(index);document.getElementById("reader")?.scrollIntoView()}
     }
     window.addEventListener("lesson-jump",select);
     return ()=>window.removeEventListener("lesson-jump",select);

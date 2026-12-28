@@ -36,19 +36,18 @@ function pageFromHash(): number | undefined {
   return match ? Number(match[1]) : undefined;
 }
 
-export function ChapterNotes({ id, pages, language, contentLanguage, open, onPage }: {
+export function ChapterNotes({ id, pages, language, contentLanguage, open }: {
   id: number;
   pages: ReaderPage[];
   language: Language;
   contentLanguage: "si" | "en" | "mixed";
   open: (page: ReaderPage) => void;
-  onPage?: (page: number) => void;
 }) {
   const t = copy[language];
   const root = useRef<HTMLDivElement>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [active, setActive] = useState(pages[0].page);
-  const pageLabel = (page: ReaderPage) => `${t.page} ${page.printed_page ?? page.page}`;
+  const pageLabel = (page: ReaderPage) => `${t.page} ${page.page}`;
 
   useEffect(() => {
     const sections = Array.from(root.current?.querySelectorAll<HTMLElement>("[data-reader-page]") ?? []);
@@ -59,6 +58,13 @@ export function ChapterNotes({ id, pages, language, contentLanguage, open, onPag
       const section = sections.find(item => Number(item.dataset.readerPage) === number);
       const heading = document.getElementById(window.location.hash.slice(1));
       (heading ?? section)?.scrollIntoView();
+    }
+    function jumpFromStudio(event: Event) {
+      const page = (event as CustomEvent<number>).detail;
+      if (sections.some(section => Number(section.dataset.readerPage) === page)) {
+        window.location.hash = `page-${page}`;
+        scrollToAnchor();
+      }
     }
     let pending = 0;
     function readScroll() {
@@ -72,20 +78,29 @@ export function ChapterNotes({ id, pages, language, contentLanguage, open, onPag
         setActive(Number(visible.dataset.readerPage));
       });
     }
-    scrollToAnchor();
+    if (window.location.hash) {
+      scrollToAnchor();
+    } else {
+      const lastPage = Number(sessionStorage.getItem(`chapter-${id}`));
+      if (lastPage !== Number(sections[0].dataset.readerPage)) {
+        sections.find(section => Number(section.dataset.readerPage) === lastPage)?.scrollIntoView();
+      }
+    }
     readScroll();
     window.addEventListener("hashchange", scrollToAnchor);
     window.addEventListener("scroll", readScroll, { passive: true });
     window.addEventListener("resize", readScroll);
+    window.addEventListener("lesson-jump", jumpFromStudio);
     return () => {
       cancelAnimationFrame(pending);
       window.removeEventListener("hashchange", scrollToAnchor);
       window.removeEventListener("scroll", readScroll);
       window.removeEventListener("resize", readScroll);
+      window.removeEventListener("lesson-jump", jumpFromStudio);
     };
-  }, []);
+  }, [id]);
 
-  useEffect(() => { onPage?.(active); }, [active, onPage]);
+  useEffect(() => { sessionStorage.setItem(`chapter-${id}`, String(active)); }, [active, id]);
 
   function focusLink(destination: string) {
     setMobileOpen(false);
@@ -103,8 +118,8 @@ export function ChapterNotes({ id, pages, language, contentLanguage, open, onPag
         <ol>{pages.map(page => <li key={page.page}>
           <a href={`#page-${page.page}`} aria-current={active === page.page ? "location" : undefined}
             onClick={() => focusLink(`page-${page.page}`)}>
-            <span className="notes-page-number">{page.printed_page ?? page.page}</span>
-            <span>{page.title ?? pageLabel(page)}</span>
+            {page.title ? <><span className="notes-page-number">{page.page}</span><span>{page.title}</span></>
+              : <span>{pageLabel(page)}</span>}
           </a>
           {page.page === active && page.items.some(item => item.kind === "heading" && item.text !== page.title) &&
             <ol className="notes-subsections">{page.items.map((item, index) =>
@@ -122,7 +137,7 @@ export function ChapterNotes({ id, pages, language, contentLanguage, open, onPag
             {page.title ?? pageLabel(page)}
           </h2>
           <button className="secondary notes-source" type="button" onClick={() => open(page)}
-            aria-label={`${t.original} ${page.printed_page ?? page.page}`}>
+            aria-label={`${t.original} ${page.page}`}>
             <BookOpen size={16} aria-hidden="true" />{pageLabel(page)}
           </button>
         </header>
@@ -131,8 +146,16 @@ export function ChapterNotes({ id, pages, language, contentLanguage, open, onPag
           {page.items.map((item, index) => {
             if (item.kind === "heading") return item.text === page.title ? null : <h3 tabIndex={-1}
               id={`section-${page.page}-${index}`} key={index}>{item.text}</h3>;
-            if ("text" in item) return <p className={item.kind === "list_item" ? "notes-list-item" : undefined}
-              key={index}>{item.text}</p>;
+            if ("text" in item) {
+              const lines = item.text.split("\n");
+              const text = lines.map((line, lineIndex) => {
+                const preserve = /^[\s\d.,+÷×=<>−\-/()²³]+$/u.test(line);
+                return <span key={lineIndex} className={preserve ? "notes-formula-line" : undefined}>
+                  {line}{lineIndex + 1 < lines.length ? " " : ""}
+                </span>;
+              });
+              return <p className={item.kind === "list_item" ? "notes-list-item" : undefined} key={index}>{text}</p>;
+            }
             const label = item.caption ?? `${item.kind === "table" ? t.table : t.figure} · ${pageLabel(page)}`;
             return <figure className="notes-asset" key={index}>
               {item.kind === "table" && item.rows?.length ? <div className="notes-table-scroll" tabIndex={0}
