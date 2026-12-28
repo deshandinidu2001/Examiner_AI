@@ -10,6 +10,7 @@ from sqlalchemy import Result, create_engine, select
 from sqlalchemy.orm import Session
 
 from app.db.config import DatabaseSettings
+from app.ingest.reader_assets import page_assets
 from app.models import Document, DocumentPage, Subject
 from app.models.learning import Lesson
 from app.routers.auth import textbook_file
@@ -79,21 +80,15 @@ def audit(db: Session, measure_layout: bool) -> dict[tuple[str, int], Counter]:
             with pymupdf.open(verified_textbook(book, subject)) as pdf:
                 for number in sorted(pages):
                     page = pdf[number - 1]
-                    images = [pymupdf.Rect(image["bbox"]) for image in page.get_image_info()]
-                    summary["pages_with_raster_candidates"] += any(
-                        0.008 < (bounds & page.rect).get_area() / page.rect.get_area() < 0.82
-                        for bounds in images
-                    )
-                    summary["pages_with_drawing_clusters"] += any(
-                        bounds.get_area() > 150 for bounds in page.cluster_drawings()
-                    )
+                    for asset in page_assets(page, native_text=False):
+                        summary[f"source_{asset.kind}_candidates"] += 1
     return dict(totals)
 
 
 def main() -> None:
     parser = ArgumentParser(description=__doc__)
     parser.add_argument(
-        "--layout", action="store_true", help="Inspect original PDF image and drawing geometry."
+        "--layout", action="store_true", help="Measure original PDF figure and table candidates."
     )
     args = parser.parse_args()
     with Session(create_engine(DatabaseSettings().url())) as db:
