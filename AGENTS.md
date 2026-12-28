@@ -500,7 +500,7 @@ Planned steps 01–24 cover navigation, extraction, lessons, study tools, practi
 | 2 | Done | `docs(learning): audit local textbook reader coverage` records the 12 editions and adds a read-only source, OCR, and layout audit. See [textbook notes](docs/textbook-notes.md). |
 | 3 | Done | `feat(learning): extract structured textbook text` retains native text geometry and uses the indexed OCR for legacy fonts and scans. Headings, paragraphs and list entries preserve Unicode and source wording. |
 | 4 | Done | `feat(learning): extract original textbook figures and tables` finds separate image and drawing regions, preserves ruled tables, and measures asset candidates per edition. |
-| 5 | Planned | Serve structured chapters and assets through the authenticated lesson API with checksum-bound references. |
+| 5 | Done | `feat(learning): serve source-linked textbook notes` adds an idempotent local chapter builder and authenticated original-asset routes. The existing lesson IDs, progress and notes are reused. |
 | 6 | Planned | Build the Examiner AI notes reader with a chapter outline, section links and continuous reading. |
 | 7 | Planned | Connect the six subject catalogues to the reader, including mobile navigation and the existing lesson tools. |
 | 8 | Planned | Validate all six subjects with coverage counts, source spot checks and responsive browser tests. |

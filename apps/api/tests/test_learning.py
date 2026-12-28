@@ -216,6 +216,18 @@ def test_reviewed_lesson_to_daily_weekly_and_rescheduling(
             "references": [{"pdf_page": 1, "label": "ජලය"}],
             "notes": {"short": ["ජලය ද්‍රවයකි."]},
             "key_theory": ["ජලය"],
+            "reader": [
+                {
+                    "page": 1,
+                    "items": [
+                        {"kind": "heading", "text": "ජලය"},
+                        {
+                            "kind": "figure",
+                            "region": {"left": 250, "top": 250, "right": 750, "bottom": 500},
+                        },
+                    ],
+                }
+            ],
         },
         "question_ids": [mcq_id, essay_id],
     }
@@ -238,11 +250,16 @@ def test_reviewed_lesson_to_daily_weekly_and_rescheduling(
     actor = actors[0]
     lesson = client.get(path, params=args).json()
     assert [lesson["mcqs"], lesson["written"], lesson["sample"]] == [1, 1, True]
+    assert lesson["content"]["reader"][0]["items"][0]["text"] == "ජලය"
     figure_path = path + "/figure/sections/0"
     figure = client.get(figure_path)
     assert figure.is_success, figure.text
     with fitz.open(stream=figure.content, filetype="png") as png:
         assert png[0].rect.width == png[0].rect.height * 2
+    original = client.get(path + "/figure/notes/1/1")
+    assert original.content == figure.content
+    assert client.get(path + "/figure/notes/1/0").status_code == 404
+    assert client.get(path + "/figure/notes/2/1").status_code == 404
     assert client.put(path + "/notes/short", json={"saved": True}).status_code == 200
     assert client.put(path + "/notes/short", json={"saved": True}).status_code == 200
     assert len(client.get("/lessons/saved", params=args).json()) == 1

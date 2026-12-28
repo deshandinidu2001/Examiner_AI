@@ -40,6 +40,7 @@ def source_for(db: Session, draft: LessonDraft) -> Document:
         raise HTTPException(422, "Choose a chapter from the selected grade and textbook.")
     wanted = {reference.pdf_page for reference in draft.content.references}
     wanted.update(draft.content.reading_pages)
+    wanted.update(page.page for page in draft.content.reader)
     wanted.update(block.page for block in draft.content.blocks)
     wanted.update(block.figure.pdf_page for block in draft.content.blocks if block.figure)
     wanted.update(

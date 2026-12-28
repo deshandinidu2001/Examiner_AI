@@ -33,6 +33,7 @@ from app.schemas.learning import (
     LessonProgress,
     NoteVariant,
     PageReference,
+    ReaderAsset,
     ReadingChange,
     SavedNote,
     SaveNote,
@@ -208,6 +209,17 @@ def read_figure(
     engine: Store,
     user: Actor,
 ) -> Response:
+    return lesson_image(lesson_id, group, index, engine)
+
+
+@router.get("/{lesson_id:int}/figure/notes/{page:int}/{index:int}")
+def read_notes_asset(lesson_id: int, page: int, index: int, engine: Store, user: Actor) -> Response:
+    return lesson_image(lesson_id, "notes", index, engine, page)
+
+
+def lesson_image(
+    lesson_id: int, group: str, index: int, engine: Store, notes_page: int | None = None
+) -> Response:
     with Session(engine) as db:
         lesson = published_lesson(db, lesson_id)
         book = db.get(Document, lesson.document_id)
@@ -220,6 +232,11 @@ def read_figure(
         figure = sections[index].figure if 0 <= index < len(sections) else None
         if group == "reading" and 0 <= index < len(content.reading_pages):
             figure = PageReference(pdf_page=content.reading_pages[index], label=lesson.title)
+        if group == "notes" and notes_page is not None:
+            selected = next((page for page in content.reader if page.page == notes_page), None)
+            item = selected.items[index] if selected and 0 <= index < len(selected.items) else None
+            if isinstance(item, ReaderAsset):
+                figure = PageReference(pdf_page=notes_page, label=lesson.title, region=item.region)
         checksum = lesson.source_sha256
     if not figure:
         raise HTTPException(404, "Figure not found.")

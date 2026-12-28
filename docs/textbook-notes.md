@@ -16,3 +16,9 @@ Run `python -m app.ingest.chapter_audit` with the local API environment. Add `--
 The local baseline has 12 textbooks, 233 published lessons, and 2,948 distinct chapter pages. Four reviewed Science lessons have editorial content without a chapter range. Two chapter pages have no extracted text. The indexed page text for 2,677 pages came from OCR. The existing reader keeps a single image per section, so its figure counts describe the old reader rather than the number of figures in the books.
 
 The reader uses the local edition checksum and published chapter ranges. Retain the original PDF links for diagrams, equations, complex tables, and OCR that needs review. A PDF drawing cluster is a layout candidate. It can also be a frame or a decoration.
+
+## Build and publish
+
+Run `python -m app.ingest.chapter_reader` for a dry run or add `--apply` to update the private database. Repeat `--subject <slug>` to limit the run. The command publishes against the existing lesson IDs and keeps their editorial notes, checks, and progress.
+
+Native text and assets use their bounding boxes to maintain page reading order. The indexed OCR supplies the text for scans or legacy fonts. On those pages, detected illustrations follow the text in their source order. Ruled native tables can expose selectable cells. Scanned or merged tables use original image crops. Pages with missing or low-confidence text keep their direct PDF reference.

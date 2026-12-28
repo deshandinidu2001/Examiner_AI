@@ -46,10 +46,31 @@ class StudyBlock(BaseModel):
     figure: PageReference | None = None
 
 
+class ReaderText(BaseModel):
+    kind: Literal["heading", "paragraph", "list_item"]
+    text: Annotated[str, StringConstraints(min_length=1, max_length=24000), AfterValidator(nfc)]
+
+
+class ReaderAsset(BaseModel):
+    kind: Literal["figure", "table"]
+    region: PaperRegion
+    caption: Label | None = None
+    rows: list[list[Annotated[str, AfterValidator(nfc)]]] | None = None
+
+
+class ReaderPage(BaseModel):
+    page: PositiveInt
+    title: Label | None = None
+    printed_page: Label | None = None
+    needs_review: bool = False
+    items: list[Annotated[ReaderText | ReaderAsset, Field(discriminator="kind")]]
+
+
 class LessonContent(BaseModel):
     version: PositiveInt = 1
     blocks: list[StudyBlock] = Field(default_factory=list, max_length=120)
     reading_pages: list[PositiveInt] = Field(default_factory=list, max_length=80)
+    reader: list[ReaderPage] = Field(default_factory=list, max_length=80)
     sections: list[LessonSection] = Field(min_length=1, max_length=20)
     key_theory: list[Paragraph] = Field(default_factory=list, max_length=12)
     notes: dict[NoteVariant, Annotated[list[Paragraph], Field(min_length=1, max_length=12)]] = (
