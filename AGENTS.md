@@ -498,7 +498,7 @@ Planned steps 01–24 cover navigation, extraction, lessons, study tools, practi
 | --- | --- | --- |
 | 1 | Done | `style(web): unify the subject catalogue background` removes the dots and color washes so the header and catalogue share the workspace paper color. The illustrated subject cards and corner sketches stay available. |
 | 2 | Done | `docs(learning): audit local textbook reader coverage` records the 12 editions and adds a read-only source, OCR, and layout audit. See [textbook notes](docs/textbook-notes.md). |
-| 3 | Planned | Extract ordered headings, paragraphs, lists, examples and other text blocks. Preserve source page references and identify low-confidence OCR. |
+| 3 | Done | `feat(learning): extract structured textbook text` retains native text geometry and uses the indexed OCR for legacy fonts and scans. Headings, paragraphs and list entries preserve Unicode and source wording. |
 | 4 | Planned | Extract textbook illustrations, diagrams, captions, and tables in reading order. Verify crops against the original pages. |
 | 5 | Planned | Serve structured chapters and assets through the authenticated lesson API with checksum-bound references. |
 | 6 | Planned | Build the Examiner AI notes reader with a chapter outline, section links and continuous reading. |
