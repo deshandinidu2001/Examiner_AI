@@ -72,6 +72,22 @@
 .quiz-explanation { margin-top: 14px; padding: 12px; background: var(--surface-soft); border-radius: 10px; }
 .quiz-explanation .studio-toolbar { margin-top: 8px; }
 .quiz-result > strong { display: block; font: 600 2.8rem/1.2 var(--display); color: var(--accent-ink); margin-bottom: 16px; }
+.note-controls { justify-content: space-between; margin-bottom: 12px; }
+.note-controls button[aria-pressed="true"] { background: var(--accent-wash); color: var(--accent-ink); border-color: var(--accent); }
+.studio-note-grid { display: grid; grid-template-columns: minmax(0, 1fr) minmax(180px, 31%); gap: 13px; align-items: start; }
+.note-material { display: grid; gap: 8px; }
+.note-search { display: flex; align-items: center; gap: 8px; padding-inline: 10px; border: 1px solid var(--border); border-radius: 9px; background: white; }
+.note-search input { min-width: 0; width: 100%; padding: 8px 0; }
+.note-section, .note-personal { padding: 12px; background: white; border: 1px solid var(--border); border-radius: 11px; }
+.note-section { border-inline-start: 3px solid #83a894; }
+.studio-modal :is(.note-section,.note-personal) h3 { font: 670 1.03rem/1.5 var(--sans); margin: 0 0 7px; }
+.note-section ul { list-style: disc; padding-inline-start: 1.15em; margin-bottom: 8px; }
+.note-section li+li { margin-top: 5px; }
+.note-personal { background: #eef3ea; }
+.note-personal :is(h3,button) { display: flex; align-items: center; gap: 6px; }
+.note-personal textarea { display: block; width: 100%; padding: 8px; background: white; border-radius: 8px; border: 1px solid var(--border); margin-bottom: 8px; resize: vertical; }
+@media (max-width: 770px) { .studio-note-grid { grid-template-columns: minmax(0, 1fr); } }
+@media print { .studio-note-grid { display: block; } }
 @media (max-width: 800px) {
   .studio-deck-grid { grid-template-columns: minmax(0, 1fr); }
   .deck-thumbnails { order: 2; display: flex; overflow-x: auto; }

@@ -7,6 +7,7 @@ import {StudioAudio} from "./studio-audio";
 import {StudioDeck} from "./studio-deck";
 import {StudioCards} from "./studio-cards";
 import {StudioQuiz} from "./studio-quiz";
+import {StudioNotes} from "./studio-notes";
 
 export type Review={interval:number;due:number;favourite:boolean};
 export type State={saved:string[];memo:string;slide:number;audio:number;cards:Record<string,Review>};
@@ -35,11 +36,17 @@ export function Studio({lesson,si,start,onSource}:{lesson:LessonDetail;si:boolea
  },[path]);
  const pending=useRef(Promise.resolve());
  function save(change:Partial<State>){
-  setState(old=>({...old,...change}));
-  pending.current=pending.current.then(async()=>{
+  const optimistic=change.memo===undefined;
+  if(optimistic)setState(old=>({...old,...change}));
+  const result=pending.current.then(async()=>{
    const response=await apiJson(path,"PUT",change);
    if(!response.ok)throw Error();
-  }).catch(()=>setFailed(true));
+   if(!optimistic)setState(old=>({...old,...change}));
+   setFailed(false);
+   return true;
+  }).catch(()=>{setFailed(true);return false});
+  pending.current=result.then(()=>undefined);
+  return result;
  }
  const pinned=state.saved.includes(names[tool]);
  function open(i:number){
@@ -71,7 +78,7 @@ export function Studio({lesson,si,start,onSource}:{lesson:LessonDetail;si:boolea
    aria-current={tool===i?"page":undefined} onClick={()=>open(i)}><Icon size={17} aria-hidden="true"/>{labels[i]}</button>)}</nav>
  <div className="studio-pane" key={tool}>
  {tool===5&&<MapView lesson={lesson} close={()=>dialog.current?.close()} start={start}/>}
- {tool===4&&<Notes key={state.memo} lesson={lesson} text={state.memo} update={memo=>save({memo})} si={si}/>}
+ {tool===4&&<StudioNotes materials={materials} memo={state.memo} onSave={memo=>save({memo})} si={si} onSource={showSource}/>}
  {tool===3&&<StudioQuiz path={"/lessons/"+lesson.id+"/drill"} materials={materials} timed={lesson.mcqs>0||lesson.written>0}
    start={start} si={si} onSource={showSource}/>}
  {tool===2&&<StudioCards materials={materials} si={si} cards={state.cards} save={cards=>save({cards})} onSource={showSource}/>}
@@ -81,26 +88,6 @@ export function Studio({lesson,si,start,onSource}:{lesson:LessonDetail;si:boolea
  </div></div>
  </dialog>
  </>
-}
-
-
-function Notes({lesson,text,update,si}:{lesson:LessonDetail;text:string;update:(s:string)=>void;si:boolean}){
- const [draft,setDraft]=useState(text);
- const [level,choose]=useState<"short"|"medium"|"detailed">("short");
- const [query,find]=useState("");
- const entries=lesson.content.notes[level]??[];
- const sections=lesson.content.blocks??[];
- const detail=level==="short"?[]:sections.flatMap(b=>b.paragraphs.slice(0,level==="medium"?1:3));
- const lines=[...entries,...detail].filter(s=>s.toLowerCase().includes(query.toLowerCase()));
- return <section>
- <div className="studio-tools">{(["short","medium","detailed"] as const).map((v,i)=>
- <button key={v} className="secondary" aria-pressed={level===v} onClick={()=>choose(v)}>{si?["කෙටි","මධ්‍යම","විස්තරාත්මක"][i]:v}</button>)}
- <button className="secondary" onClick={()=>window.print()}>PDF</button></div>
- <input type="search" placeholder={si?"සොයන්න":"Search notes"} onChange={e=>find(e.target.value)}/>
- {lines.map((s,i)=><p key={i}>{s}</p>)}
- <label>{si?"මගේ සටහන්":"My annotations"}<textarea maxLength={8000} value={draft} onChange={e=>setDraft(e.target.value)}/></label>
- <button className="primary" onClick={()=>update(draft)}>{si?"සුරකින්න":"Save annotations"}</button>
- </section>
 }
 
 
