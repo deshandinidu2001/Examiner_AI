@@ -8,6 +8,7 @@ import {StudioDeck} from "./studio-deck";
 import {StudioCards} from "./studio-cards";
 import {StudioQuiz} from "./studio-quiz";
 import {StudioNotes} from "./studio-notes";
+import {StudioMap} from "./studio-map";
 
 export type Review={interval:number;due:number;favourite:boolean};
 export type State={saved:string[];memo:string;slide:number;audio:number;cards:Record<string,Review>};
@@ -57,6 +58,10 @@ export function Studio({lesson,si,start,onSource}:{lesson:LessonDetail;si:boolea
   setTool(i);
  }
  function showSource(page:number){dialog.current?.close();onSource(page)}
+ function jump(page:number){
+  dialog.current?.close();
+  window.dispatchEvent(new CustomEvent("lesson-jump",{detail:page}));
+ }
  const toolTitle=labels[tool];
  return <>
  <details className="studio-panel studio-launcher" open><summary><BookOpen size={19} aria-hidden="true"/>{si?"අධ්‍යයන මෙවලම්":"Studio"}<ChevronDown size={16} aria-hidden="true"/></summary>
@@ -67,7 +72,7 @@ export function Studio({lesson,si,start,onSource}:{lesson:LessonDetail;si:boolea
  <dialog className="studio-modal studio-workspace" ref={dialog} aria-labelledby="studio-workspace-title" onClose={()=>{
   setTool(-1);
   if(window.location.hash.startsWith("#studio-"))window.history.replaceState(window.history.state,"",window.location.pathname);
-  trigger.current?.focus();
+  trigger.current?.focus({preventScroll:true});
  }}>
  <header className="studio-workspace-header"><div><p>{toolTitle}</p><h2 id="studio-workspace-title" lang={materials.language}>{lesson.title}</h2></div>
  <div className="studio-actions">
@@ -77,7 +82,7 @@ export function Studio({lesson,si,start,onSource}:{lesson:LessonDetail;si:boolea
  <nav className="studio-nav" aria-label={si?"අධ්‍යයන මෙවලම්":"Studio tools"}>{tools.map((Icon,i)=><button type="button" key={names[i]}
    aria-current={tool===i?"page":undefined} onClick={()=>open(i)}><Icon size={17} aria-hidden="true"/>{labels[i]}</button>)}</nav>
  <div className="studio-pane" key={tool}>
- {tool===5&&<MapView lesson={lesson} close={()=>dialog.current?.close()} start={start}/>}
+ {tool===5&&<StudioMap materials={materials} title={lesson.title} si={si} onSource={showSource} jump={jump}/>}
  {tool===4&&<StudioNotes materials={materials} memo={state.memo} onSave={memo=>save({memo})} si={si} onSource={showSource}/>}
  {tool===3&&<StudioQuiz path={"/lessons/"+lesson.id+"/drill"} materials={materials} timed={lesson.mcqs>0||lesson.written>0}
    start={start} si={si} onSource={showSource}/>}
@@ -88,23 +93,4 @@ export function Studio({lesson,si,start,onSource}:{lesson:LessonDetail;si:boolea
  </div></div>
  </dialog>
  </>
-}
-
-
-function MapView({lesson,close,start}:{lesson:LessonDetail;close:()=>void;start:()=>void}){
- const [query,search]=useState("");
- const [zoom,scale]=useState(1);
- const branches=lesson.content.blocks?.length?lesson.content.blocks:lesson.content.sections;
- return <section><div className="studio-tools"><input type="search" placeholder="Find a concept" onChange={e=>search(e.target.value)}/>
- <button className="secondary" onClick={()=>scale(Math.max(.6,zoom-.2))}>−</button>
- <button className="secondary" onClick={()=>scale(1)}>Fit</button>
- <button className="secondary" onClick={()=>scale(Math.min(2,zoom+.2))}>+</button>
- <button className="secondary" onClick={()=>window.print()}>PDF</button>
- {(lesson.mcqs>0||lesson.written>0)&&<button className="secondary" onClick={start}>Quiz</button>}</div>
- <div className="map-window"><div className="map-tree" style={{fontSize:zoom+"rem"}}>
- <strong>{lesson.description}</strong>
- <div>{branches.map((b,i)=>[b.title,...b.paragraphs].join(" ").toLowerCase().includes(query.toLowerCase())&&
- <details key={i}><summary>{b.title}</summary><p>{b.paragraphs[0]}</p>
- {"page" in b&&typeof b.page==="number"&&<button className="secondary" onClick={()=>{close();window.dispatchEvent(new CustomEvent("lesson-jump",{detail:b.page}))}}>↗ {b.page}</button>}</details>)}</div>
- </div></div></section>
 }

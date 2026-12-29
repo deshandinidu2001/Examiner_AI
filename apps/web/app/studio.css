@@ -137,3 +137,18 @@
   .studio-workspace[open] .studio-nav, .studio-actions, .studio-no-print { display: none !important; }
   .studio-workspace-main { display: block; }
 }
+
+.concept-controls { justify-content: space-between; margin-bottom: 12px; }
+.concept-map-layout { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .8fr); gap: 12px; align-items: start; }
+.concept-network { padding: 14px; background: #eeedf8; max-height: min(56vh, 470px); overflow: auto; border: 1px solid #e0ddef; border-radius: 13px; }
+.concept-root { display: flex; gap: 8px; align-items: center; background: var(--accent-ink); color: white; padding: 9px 12px; border-radius: 9px; }
+.concept-root svg { flex: none; }
+.concept-branches { margin-inline-start: 11px; border-inline-start: 2px solid #a49acb; padding: 5px 0 0; }
+.concept-branches li { display: grid; grid-template-columns: 18px minmax(0, 1fr); align-items: center; }
+.concept-branches li::before { content: ""; height: 2px; background: #a49acb; }
+.concept-branches button { padding: 9px; margin-block: 4px; background: white; border-radius: 7px; text-align: start; }
+.concept-branches button[aria-pressed="true"] { box-shadow: inset 0 0 0 2px var(--accent); color: var(--accent-ink); font-weight: 650; }
+.concept-detail { background: white; border: 1px solid var(--border); border-radius: 11px; padding: 12px; }
+.concept-detail ul { padding-inline-start: 1.18em; list-style: disc; }
+.concept-detail .studio-toolbar { margin-top: 12px; }
+@media (max-width: 870px) { .concept-map-layout { grid-template-columns: minmax(0, 1fr); } }
