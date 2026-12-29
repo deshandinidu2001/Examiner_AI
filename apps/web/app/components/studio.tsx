@@ -1,19 +1,23 @@
-import {useEffect,useRef,useState} from "react";
-import {Headphones,Presentation,Layers,ClipboardCheck,NotebookPen,Network,X,Bookmark} from "lucide-react";
+import {useEffect,useMemo,useRef,useState} from "react";
+import {Headphones,Presentation,Layers,ClipboardCheck,NotebookPen,Network,X,Bookmark,ChevronDown,BookOpen} from "lucide-react";
 import {api,apiJson} from "../lib/api";
 import {LessonFigure} from "./lesson-figure";
 import type {LessonDetail} from "./lesson-desk";
+import {lessonMaterials} from "../lib/studio-content";
+import {StudioEmpty} from "./studio-ui";
 
-type Review={interval:number;due:number;favourite:boolean};
-type State={saved:string[];memo:string;slide:number;audio:number;cards:Record<string,Review>};
+export type Review={interval:number;due:number;favourite:boolean};
+export type State={saved:string[];memo:string;slide:number;audio:number;cards:Record<string,Review>};
 const tools=[Headphones,Presentation,Layers,ClipboardCheck,NotebookPen,Network];
 const names=["Audio Overview","Slide Deck","Flashcards","Quiz","Short Note","Mind Map"];
-export function Studio({lesson,si,start}:{lesson:LessonDetail;si:boolean;start:()=>void}){
+export function Studio({lesson,si,start,onSource}:{lesson:LessonDetail;si:boolean;start:()=>void;onSource:(page:number)=>void}){
  const labels=si?["ශ්‍රව්‍ය පාඩම","විනිවිදක","මතක පත්","ප්‍රශ්න","කෙටි සටහන","සංකල්ප සිතියම"]:names;
  const [tool,setTool]=useState(()=>typeof window==="undefined"?-1:names.findIndex(n=>window.location.hash==="#studio-"+encodeURIComponent(n)));
  const dialog=useRef<HTMLDialogElement>(null);
+ const trigger=useRef<HTMLElement|null>(null);
  const [state,setState]=useState<State>({saved:[],memo:"",slide:0,audio:0,cards:{}});
  const [failed,setFailed]=useState(false);
+ const materials=useMemo(()=>lessonMaterials(lesson),[lesson]);
  const path="/lessons/"+lesson.id+"/studio";
  useEffect(()=>{
   const request=new AbortController();
@@ -24,7 +28,7 @@ export function Studio({lesson,si,start}:{lesson:LessonDetail;si:boolean;start:(
     setState(value);
     if(names.some(n=>window.location.hash==="#studio-"+encodeURIComponent(n)))dialog.current?.showModal();
    }
-  }).catch(()=>{if(!request.signal.aborted)setFailed(true)});
+  }).catch(()=>{if(!request.signal.aborted){setFailed(true);if(window.location.hash.startsWith("#studio-"))dialog.current?.showModal()}});
   return ()=>request.abort();
  },[path]);
  const pending=useRef(Promise.resolve());
@@ -37,32 +41,42 @@ export function Studio({lesson,si,start}:{lesson:LessonDetail;si:boolean;start:(
  }
  const pinned=state.saved.includes(names[tool]);
  function open(i:number){
-  
-  
-  setTool(i);dialog.current?.showModal();
+  if(!dialog.current?.open){
+   trigger.current=document.activeElement instanceof HTMLElement?document.activeElement:null;
+   dialog.current?.showModal();
+  }
+  setTool(i);
  }
- const blocks=lesson.content.blocks ?? [];
- const sections=lesson.content.sections.concat(lesson.content.examples);
- const slides=sections.map(s=>({title:s.title,text:s.paragraphs.join(" ")})).concat(
-   blocks.map((b,i)=>({title:b.title,text:b.paragraphs.join(" "),image:b.figure?"/lessons/"+lesson.id+"/figure/blocks/"+i:undefined}))).filter(s=>s.text||"image" in s&&s.image);
+ function showSource(page:number){dialog.current?.close();onSource(page)}
+ const slides=materials.concepts.map(concept=>({...concept,text:concept.points.join(" ")}));
+ const toolTitle=labels[tool];
  return <>
- <details className="studio-panel" open><summary>{si?"අධ්‍යයන මෙවලම්":"Studio"}</summary>
- <div className="studio-grid">{tools.map((Icon,i)=><button key={i} disabled={i===3&&!lesson.mcqs&&!lesson.written}
- onClick={()=>open(i)}><Icon size={21}/>{labels[i]}{state.saved.includes(names[i])&&" ★"}</button>)}</div>
+ <details className="studio-panel studio-launcher" open><summary><BookOpen size={19} aria-hidden="true"/>{si?"අධ්‍යයන මෙවලම්":"Studio"}<ChevronDown size={16} aria-hidden="true"/></summary>
+ <div className="studio-grid">{tools.map((Icon,i)=><button key={i} type="button" onClick={()=>open(i)}>
+ <Icon size={18} aria-hidden="true"/><span>{labels[i]}{state.saved.includes(names[i])&&<span aria-hidden="true"> ★</span>}</span></button>)}</div>
  {failed&&<small role="alert">{si?"සුරැකීම පරීක්ෂා කරන්න":"Check your connection to sync changes."}</small>}
  </details>
- <dialog className="studio-modal" ref={dialog} onClose={()=>{setTool(-1);if(window.location.hash.startsWith("#studio-"))window.history.replaceState(window.history.state,"",window.location.pathname)}}>
- <div className="studio-tools"><h2>{labels[tool]}</h2>
+ <dialog className="studio-modal studio-workspace" ref={dialog} aria-labelledby="studio-workspace-title" onClose={()=>{
+  setTool(-1);
+  if(window.location.hash.startsWith("#studio-"))window.history.replaceState(window.history.state,"",window.location.pathname);
+  trigger.current?.focus();
+ }}>
+ <header className="studio-workspace-header"><div><p>{toolTitle}</p><h2 id="studio-workspace-title" lang={materials.language}>{lesson.title}</h2></div>
+ <div className="studio-actions">
  <button className="secondary" aria-pressed={pinned} aria-label={si?"සුරකින්න":"Save material"} onClick={()=>save({saved:pinned?state.saved.filter(s=>s!==names[tool]):[...state.saved,names[tool]]})}><Bookmark size={18} fill={pinned?"currentColor":"none"}/></button>
- <button className="secondary" aria-label={si?"වසන්න":"Close"} onClick={()=>dialog.current?.close()}><X size={18}/></button></div>
+ <button className="secondary" aria-label={si?"වසන්න":"Close"} onClick={()=>dialog.current?.close()}><X size={18}/></button></div></header>
+ <div className="studio-workspace-main">
+ <nav className="studio-nav" aria-label={si?"අධ්‍යයන මෙවලම්":"Studio tools"}>{tools.map((Icon,i)=><button type="button" key={names[i]}
+   aria-current={tool===i?"page":undefined} onClick={()=>open(i)}><Icon size={17} aria-hidden="true"/>{labels[i]}</button>)}</nav>
+ <div className="studio-pane" key={tool}>
  {tool===5&&<MapView lesson={lesson} close={()=>dialog.current?.close()} start={start}/>}
  {tool===4&&<Notes key={state.memo} lesson={lesson} text={state.memo} update={memo=>save({memo})} si={si}/>}
  {tool===3&&<Drill path={"/lessons/"+lesson.id+"/drill"} start={start} si={si}/>}
  {tool===2&&<Cards lesson={lesson} cards={state.cards} save={cards=>save({cards})}/>}
- {tool===1&&slides.length>0&&<Deck slides={slides} initial={state.slide} store={slide=>save({slide})}/>}
+ {tool===1&&(slides.length>0?<Deck slides={slides} initial={state.slide} store={slide=>save({slide})}/>:<StudioEmpty si={si}/>)}
  {tool===0&&<AudioLesson lesson={lesson} si={si} initial={state.audio} store={audio=>save({audio})}/>}
- {tool>=0&&<h3>{lesson.title}</h3>}
- {tool>=0&&slides.length===0&&<p>{lesson.description}</p>}
+ {tool>=0&&!slides.length&&lesson.content.references[0]&&<button className="secondary studio-source-link" onClick={()=>showSource(lesson.content.references[0].pdf_page)}>{si?"මුල් පෙළපොත":"Open textbook"}</button>}
+ </div></div>
  </dialog>
  </>
 }
