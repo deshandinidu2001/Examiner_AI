@@ -1,5 +1,5 @@
 import {useEffect,useMemo,useRef,useState} from "react";
-import {Headphones,Presentation,Layers,ClipboardCheck,NotebookPen,Network,X,Bookmark,ChevronDown,BookOpen} from "lucide-react";
+import {Headphones,Presentation,Layers,ClipboardCheck,NotebookPen,Network,X,Bookmark,ChevronDown,ChevronRight,Sparkles} from "lucide-react";
 import {api,apiJson} from "../lib/api";
 import type {LessonDetail} from "./lesson-desk";
 import {lessonMaterials} from "../lib/studio-content";
@@ -74,9 +74,12 @@ export function Studio({lesson,si,start,onSource}:{lesson:LessonDetail;si:boolea
  }
  const toolTitle=labels[tool];
  return <>
- <details className="studio-panel studio-launcher" open><summary><BookOpen size={19} aria-hidden="true"/>{si?"අධ්‍යයන මෙවලම්":"Studio"}<ChevronDown size={16} aria-hidden="true"/></summary>
- <div className="studio-grid">{tools.map((Icon,i)=><button key={i} type="button" onClick={()=>open(i)}>
- <Icon size={18} aria-hidden="true"/><span>{labels[i]}{state.saved.includes(names[i])&&<span aria-hidden="true"> ★</span>}</span></button>)}</div>
+ <details className="studio-panel studio-launcher" open><summary><Sparkles size={19} aria-hidden="true"/>{si?"අධ්‍යයන මෙවලම්":"Studio"}<ChevronDown size={16} aria-hidden="true"/></summary>
+ <div className="studio-launcher-list">{tools.map((Icon,i)=><button key={names[i]} type="button" onClick={()=>open(i)}>
+ <span className="studio-tool-icon"><Icon size={19} aria-hidden="true"/></span>
+ <span>{labels[i]}</span>
+ {state.saved.includes(names[i]) ? <Bookmark size={14} fill="currentColor" aria-hidden="true"/> : <ChevronRight size={15} aria-hidden="true"/>}
+ </button>)}</div>
  {failed&&<small role="alert">{si?"සුරැකීම පරීක්ෂා කරන්න":"Check your connection to sync changes."}</small>}
  </details>
  <dialog className="studio-modal studio-workspace" ref={dialog} aria-labelledby="studio-tool-label studio-workspace-title" onClose={()=>{

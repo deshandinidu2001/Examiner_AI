@@ -531,3 +531,6 @@ See [Studio and dashboard workflows](docs/studio-redesign.md) for material selec
 3. Build a responsive reader with original pages, selectable text, and a new Studio entry.
 4. Build recall cards and map branches around source concepts.
 5. Verify mobile reading, original artwork, and Studio interactions.
+
+The reader opens scanned chapters in Original layout. Selectable text keeps the section links,
+and each original page can open in the existing textbook viewer for magnification.

@@ -1,4 +1,4 @@
-import { BookOpen, ListTree } from "lucide-react";
+import { BookOpen, FileText, ListTree, ScanLine } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Language } from "../lib/api";
 import { readingText, studyText } from "../lib/lesson-text";
@@ -27,6 +27,7 @@ const copy = {
     table: "Textbook table", review: "Check unclear text against the original page.",
     empty: "Open the original page to read this material.", unavailable: "The image is unavailable. Open the textbook page.",
     overview: "Chapter study notes", unreadable: "Read this page in the original textbook.",
+    modes: "Reading view", layout: "Original layout", text: "Selectable text",
     scan: "Some text was transcribed from scans. Use the page links to check formulas or unclear text.",
   },
   si: {
@@ -34,6 +35,7 @@ const copy = {
     table: "පෙළපොත් වගුව", review: "අපැහැදිලි පෙළ මුල් පිටුව සමඟ සසඳන්න.",
     empty: "මෙම කොටස කියවීමට මුල් පිටුව අරින්න.", unavailable: "රූපය ලබාගත නොහැක. පෙළපොත් පිටුව අරින්න.",
     overview: "පාඩමේ අධ්‍යයන සටහන්", unreadable: "මෙම පිටුව මුල් පෙළපොතෙන් කියවන්න.",
+    modes: "කියවීමේ දසුන", layout: "මුල් පිටු", text: "තෝරාගත හැකි පෙළ",
     scan: "පෙළෙහි කොටසක් ස්කෑන් පිටුවලින් ලබාගෙන ඇත. සූත්‍ර හෝ අපැහැදිලි පෙළ මුල් පිටුවෙන් පරීක්ෂා කරන්න.",
   },
 };
@@ -63,6 +65,12 @@ export function ChapterNotes({ id, pages: sourcePages, language, contentLanguage
         : { ...item, caption: item.caption ? clean(item.caption) || null : null }) };
   }), [contentLanguage, sourcePages, unreadablePages]);
   const root = useRef<HTMLDivElement>(null);
+  const toolbar = useRef<HTMLDivElement>(null);
+  const pendingPage = useRef<number>(undefined);
+  const [mode, setMode] = useState<"source" | "text">(() =>
+    typeof window !== "undefined" && window.location.hash.startsWith("#section-") ? "text"
+      : sourcePages.some(page => page.ocr || page.needs_review) ? "source" : "text");
+  const sourceMode = mode === "source";
   const [mobileOpen, setMobileOpen] = useState(false);
   const [active, setActive] = useState(pages[0].page);
   const pageLabel = (page: ReaderPage) => `${t.page} ${page.page}`;
@@ -76,6 +84,7 @@ export function ChapterNotes({ id, pages: sourcePages, language, contentLanguage
       const section = sections.find(item => Number(item.dataset.readerPage) === number);
       const heading = document.getElementById(window.location.hash.slice(1));
       (heading ?? section)?.scrollIntoView();
+      if (section) setActive(number);
     }
     function jumpFromStudio(event: Event) {
       const page = (event as CustomEvent<number>).detail;
@@ -88,11 +97,8 @@ export function ChapterNotes({ id, pages: sourcePages, language, contentLanguage
     function readScroll() {
       cancelAnimationFrame(pending);
       pending = requestAnimationFrame(() => {
-        let visible = sections[0];
-        for (const section of sections) {
-          if (section.getBoundingClientRect().top > 120) break;
-          visible = section;
-        }
+        const edge = Math.max(125, (toolbar.current?.getBoundingClientRect().bottom ?? 0) + 12);
+        const visible = sections.find(section => section.getBoundingClientRect().bottom > edge) ?? sections[sections.length - 1];
         setActive(Number(visible.dataset.readerPage));
       });
     }
@@ -117,6 +123,25 @@ export function ChapterNotes({ id, pages: sourcePages, language, contentLanguage
       window.removeEventListener("lesson-jump", jumpFromStudio);
     };
   }, [id]);
+
+  useEffect(() => {
+    if (pendingPage.current === undefined) return;
+    const destination = document.getElementById(`page-${pendingPage.current}`);
+    pendingPage.current = undefined;
+    destination?.scrollIntoView();
+  }, [mode]);
+
+  function chooseMode(next: "source" | "text") {
+    if (next === mode) return;
+    const page = document.getElementById(`page-${active}`);
+    if (page && page.getBoundingClientRect().top < (toolbar.current?.getBoundingClientRect().bottom ?? 0) + 16) {
+      pendingPage.current = active;
+    }
+    if (next === "source" && window.location.hash.startsWith("#section-")) {
+      window.history.replaceState(window.history.state, "", `#page-${active}`);
+    }
+    setMode(next);
+  }
 
   useEffect(() => {
     sessionStorage.setItem(`chapter-${id}`, String(active));
@@ -148,7 +173,7 @@ export function ChapterNotes({ id, pages: sourcePages, language, contentLanguage
             {page.title ? <><span className="notes-page-number">{page.page}</span><span>{page.title}</span></>
               : <span>{pageLabel(page)}</span>}
           </a>
-          {page.page === active && page.items.some((item, index) => item.kind === "heading" && item.text && (index !== 0 || item.text !== page.title)) &&
+          {!sourceMode && page.page === active && page.items.some((item, index) => item.kind === "heading" && item.text && (index !== 0 || item.text !== page.title)) &&
             <ol className="notes-subsections">{page.items.map((item, index) =>
               item.kind === "heading" && item.text && (index !== 0 || item.text !== page.title) && <li key={index}>
                 <a href={`#section-${page.page}-${index}`} onClick={() => focusLink(`section-${page.page}-${index}`)}>{item.text}</a>
@@ -157,6 +182,17 @@ export function ChapterNotes({ id, pages: sourcePages, language, contentLanguage
       </nav>
     </aside>
     <div className="notes-pages">
+      <div className="reader-toolbar" ref={toolbar}>
+        <div className="reader-view-options" role="group" aria-label={t.modes}>
+          <button type="button" aria-pressed={sourceMode} onClick={() => chooseMode("source")}>
+            <ScanLine size={16} aria-hidden="true" />{t.layout}
+          </button>
+          <button type="button" aria-pressed={!sourceMode} onClick={() => chooseMode("text")}>
+            <FileText size={16} aria-hidden="true" />{t.text}
+          </button>
+        </div>
+        <span className="reader-position">{t.page} {active}</span>
+      </div>
       {!!overview?.length && <details className="notes-sheet lesson-editorial" open lang={contentLanguage}>
         <summary>{t.overview}</summary>
         <ul>{overview.map(concept => <li key={concept.title}>
@@ -164,7 +200,7 @@ export function ChapterNotes({ id, pages: sourcePages, language, contentLanguage
           {concept.page && <a href={`#page-${concept.page}`}>{t.page} {concept.page}</a>}
         </li>)}</ul>
       </details>}
-      {pages.some(page => page.ocr) && <p className="notes-scan-hint">{t.scan}</p>}
+      {!sourceMode && pages.some(page => page.ocr) && <p className="notes-scan-hint">{t.scan}</p>}
       {pages.map(page => <section className="notes-sheet" id={`page-${page.page}`} tabIndex={-1}
         aria-labelledby={`notes-heading-${id}-${page.page}`} data-reader-page={page.page} key={page.page}>
         <header className="notes-sheet-header">
@@ -176,6 +212,10 @@ export function ChapterNotes({ id, pages: sourcePages, language, contentLanguage
             <BookOpen size={16} aria-hidden="true" />{pageLabel(page)}
           </button>
         </header>
+        {sourceMode ? <figure className="notes-source-page">
+          <LessonFigure lazy ratio={0.707} path={`/lessons/${id}/figure/page/${page.page}`}
+            label={`${t.layout} · ${pageLabel(page)}`} unavailable={t.unavailable} />
+        </figure> : <>
         {!page.items.length ? <p className="notes-source-hint">{t.unreadable}</p> :
           page.needs_review && <p className="notes-source-hint">{t.review}</p>}
         <div className="notes-text" lang={contentLanguage === "mixed" ? undefined : contentLanguage}>
@@ -206,7 +246,7 @@ export function ChapterNotes({ id, pages: sourcePages, language, contentLanguage
               {item.caption && <figcaption>{item.caption}</figcaption>}
             </figure>;
           })}
-        </div>
+        </div></>}
       </section>)}
     </div>
   </div>;

@@ -837,13 +837,16 @@ test("textbook notes link original assets and switch chapters from the mobile ou
     if (path.endsWith("/saved")) return route.fulfill({ json: [] });
     if (path.endsWith("/progress")) return route.fulfill({ json: { reading: "in_progress", checks: [] } });
     if (path.endsWith("/studio")) return route.fulfill({ json: { saved: [], cards: {}, audio: 0, slide: 0, memo: "" } });
-    if (path.endsWith("/figure/notes/2/0")) return route.fulfill({ contentType: "image/png",
+    if (path.includes("/figure/page/") || path.endsWith("/figure/notes/2/0")) return route.fulfill({ contentType: "image/png",
       body: Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVQIHWP4z8DwHwAFgAI/ScLbtAAAAABJRU5ErkJggg==", "base64"),
     });
     return route.fulfill({ json: { ...(path.endsWith("/72") ? second : first), mcqs: 0, written: 0, content } });
   });
 
   await page.goto("/subjects/science/lessons/71");
+  await expect(page.getByRole("button", { name: "Original layout" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.getByRole("img", { name: "Original layout · Page 1" })).toBeVisible();
+  await page.getByRole("button", { name: "Selectable text" }).click();
   await expect(page.getByText("වැසි ජලය ටැංකියකට යොමු කරන්න.")).toBeVisible();
   const toggle = page.getByRole("button", { name: "In this chapter" });
   await expect(toggle).toHaveAttribute("aria-expanded", "false");
