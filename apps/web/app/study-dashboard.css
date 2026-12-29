@@ -1,0 +1,52 @@
+.planner-desk { width: min(100%, 1210px); }
+.planner-hero {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px;
+  min-height: 150px; padding: clamp(15px, 3.5vw, 34px);
+  background: #f3eedc; border: 1px solid #e9dfc9; border-radius: 18px;
+}
+.planner-hero .page-title { margin: 0 0 8px; }
+.planner-hero p { display: flex; flex-wrap: wrap; align-items: center; gap: 7px; color: var(--muted); }
+.planner-hero .sketch { width: clamp(74px, 15vw, 148px); margin: 0; flex: none; }
+.planner-hero a { color: var(--accent-ink); text-decoration: underline; }
+.planner-metrics { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin-block: 12px; }
+.planner-metrics > div { display: grid; grid-template-columns: auto 1fr; gap: 4px 8px; align-content: start; min-width: 0;
+  padding: 14px; border: 1px solid var(--border); border-radius: 11px; background: var(--surface); }
+.planner-metrics svg { color: var(--accent-ink); }
+.planner-metrics span { color: var(--muted); font-size: .91rem; }
+.planner-metrics strong { grid-column: 2; font: 650 clamp(1.13rem, 2.6vw, 1.75rem)/1.2 var(--sans); }
+.planner-metrics small { font-size: .76rem; }
+.planner-metrics progress { grid-column: 1 / -1; width: 100%; height: 7px; accent-color: #44795e; margin-top: 7px; }
+.planner-layout { display: block; margin-top: 12px; }
+.planner-layout[data-planned="true"] { display: grid; grid-template-columns: minmax(0, 1fr) minmax(245px, 29%); gap: 12px; align-items: start; }
+.planner-layout > div, .planner-layout aside { min-width: 0; }
+.planner-agenda, .planner-side > section, .planner-side > details {
+  border: 1px solid var(--border); border-radius: 14px; background: var(--surface); padding: clamp(12px, 2vw, 20px);
+}
+.planner-agenda .plan-tools { align-items: center; }
+.planner-reschedule { display: inline-flex; align-items: center; gap: 6px; }
+.planner-timeline { display: grid; gap: 6px; }
+.planner-timeline > li { margin: 0; padding: 9px; border: 1px solid var(--border); border-radius: 10px; background: #fdfcf9; }
+.planner-timeline > li[data-done="true"] { background: #edf4ed; }
+.planner-task-icon { display: grid; place-items: center; width: 31px; height: 31px; border-radius: 8px; flex: none; background: var(--accent-wash); color: var(--accent-ink); }
+.planner-side .plan-preferences { margin-block: 10px 0; }
+.planner-side .planner-settings { max-width: 100%; }
+.planner-side .planner-options { gap: 5px; }
+.planner-side .planner-options label { overflow-wrap: anywhere; padding: 5px; }
+.planner-revision h2 { margin-bottom: 8px; font-weight: 680; }
+.planner-revision a { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; align-items: center; gap: 8px; padding: 9px; border-radius: 8px; color: var(--accent-ink); font-weight: 620; }
+.planner-revision a:hover { background: var(--accent-wash); }
+.planner-agenda .study-week { grid-template-columns: repeat(7, minmax(58px, 1fr)); overflow: auto; padding: 4px; }
+.planner-agenda .plan-countdown { background: var(--accent-wash); }
+.planner-revision-page .lesson-shelf { margin-top: 14px; }
+.planner-revision-page > .primary { margin-top: 8px; }
+@media (max-width: 880px) {
+  .planner-layout[data-planned="true"] { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 540px) {
+  .planner-hero { min-height: 100px; padding: 11px; }
+  .planner-hero .page-title { font-size: clamp(1.4rem, 6vw, 1.8rem); }
+  .planner-metrics { gap: 6px; }
+  .planner-metrics > div { display: flex; flex-direction: column; padding: 7px; }
+  .planner-metrics span { font-size: .76rem; overflow-wrap: anywhere; }
+  .planner-timeline > li > div { flex-basis: 74%; }
+}

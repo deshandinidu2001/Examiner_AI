@@ -1,7 +1,8 @@
 import Link from "next/link";
-import { CalendarDays, Check, ArrowUpRight } from "lucide-react";
+import { CalendarDays, Check, ArrowUpRight, BookOpen, ClipboardCheck, RefreshCw, Clock3, CalendarCheck, Layers, Timer } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { api, apiJson, type Language, type Subject } from "../lib/api";
+import { Sketch } from "./choice";
 
 const copy = {
   en: {
@@ -24,7 +25,8 @@ const copy = {
     invalidTimezone: "Use a valid time zone such as Asia/Colombo.",
     invalidPlan: "Check your exam date, study days and daily minutes.",
     signInAgain: "Sign in again to save your study plan.",
-    studyDays: "study days", available: "minutes available",
+    studyDays: "study days", available: "minutes available", tasksDone: "Tasks done today", planned: "Minutes planned today",
+    dailyBudget: "Daily study target", revision: "Revision", setup: "Choose an exam date, subjects and time to build your schedule.",
     days: ["Mon", "Tue", "Wed", "Thu", "Fri", "Sat", "Sun"],
   },
   si: {
@@ -48,7 +50,8 @@ const copy = {
     invalidTimezone: "Asia/Colombo වැනි වලංගු වේලා කලාපයක් යොදන්න.",
     invalidPlan: "විභාග දිනය, අධ්‍යයන දින සහ දෛනික මිනිත්තු පරීක්ෂා කරන්න.",
     signInAgain: "සැලැස්ම සුරැකීමට නැවත පිවිසෙන්න.",
-    studyDays: "අධ්‍යයන දින", available: "අධ්‍යයන මිනිත්තු",
+    studyDays: "අධ්‍යයන දින", available: "අධ්‍යයන මිනිත්තු", tasksDone: "අද අවසන් කළ වැඩ", planned: "අද සැලසුම් කළ මිනිත්තු",
+    dailyBudget: "දෛනික අධ්‍යයන ඉලක්කය", revision: "පුනරීක්ෂණය", setup: "සැලැස්ම සෑදීමට විභාග දිනය, විෂයයන් හා කාලය තෝරන්න.",
     days: ["සඳු", "අඟ", "බදා", "බ්‍රහ", "සිකු", "සෙන", "ඉරි"],
   },
 };
@@ -104,6 +107,10 @@ export function StudyPlanner(props: PlannerProps) {
   if (props.pathname.endsWith("/daily")) return <DailyRevision {...props} />;
   if (props.pathname.endsWith("/weekly")) return <WeeklyRevision {...props} />;
   return <Planner {...props} />;
+}
+
+function PlannerHeader({ title, art, children }: { title: string; art: number; children?: React.ReactNode }) {
+  return <header className="planner-hero"><div><h1 className="page-title">{title}</h1>{children}</div><Sketch art={art}/></header>;
 }
 
 function Planner({ language, subjects }: PlannerProps) {
@@ -185,10 +192,15 @@ function Planner({ language, subjects }: PlannerProps) {
       task.scheduled_for >= schedule.today && task.scheduled_for <= endOfWeek(schedule.today)) :
       tasks.filter(task => task.kind === "paper" && task.scheduled_for && !task.completed_at);
   const unscheduled = tasks.filter(task => !task.scheduled_for && !task.completed_at);
+  const todays = tasks.filter(task=>task.scheduled_for===schedule?.today);
+  const doneToday = todays.filter(task=>task.completed_at).length;
+  const plannedMinutes = todays.reduce((total, task)=>total + task.minutes,0);
 
   function taskList(items: Task[], allowDone: boolean) {
-    return items.length ? <ul className="plan-tasks">{items.map(task => <li key={task.key}>
-      <div>
+    return items.length ? <ul className="plan-tasks planner-timeline">{items.map(task => {
+      const Icon = task.kind === "paper" ? Clock3 : task.kind === "daily" || task.kind === "weekly" ? Layers : task.reason === "practice" ? ClipboardCheck : BookOpen;
+      return <li key={task.key} data-done={!!task.completed_at}>
+      <span className="planner-task-icon" aria-hidden="true"><Icon size={17}/></span><div>
         <strong>{task.kind === "daily" ? t.daily : task.kind === "weekly" ? t.weekly : task.title}</strong>
         <small>{t.reason[task.reason]} · {task.minutes} {t.duration}
           {view !== "today" && task.scheduled_for ? " · " + task.scheduled_for : ""}</small>
@@ -196,21 +208,29 @@ function Planner({ language, subjects }: PlannerProps) {
       {task.completed_at ? <span className="plan-done"><Check size={16} />{t.complete}</span> :
         <><Link className="secondary" href={task.href}>{t.activity}<ArrowUpRight size={15} aria-hidden="true" /></Link>
         {allowDone && <button className="secondary" disabled={refreshing} onClick={() => void updateSchedule(task.key)}>{t.done}</button>}</>}
-    </li>)}</ul> : <p className="learning-empty">{t.empty}</p>;
+    </li>})}</ul> : <p className="learning-empty">{t.empty}</p>;
   }
 
-  return <section className="learning-page">
-    <header className="learning-heading"><h1 className="page-title">{t.title}</h1></header>
+  return <section className="learning-page planner-desk">
+    <PlannerHeader title={t.title} art={7}>{plan ? <p><CalendarDays size={19} aria-hidden="true"/>{t.exam} <time dateTime={plan.preferences.exam_date}>{plan.preferences.exam_date}</time></p> : status==="ready" && <p>{t.setup}</p>}</PlannerHeader>
+    {schedule && <div className="planner-metrics">
+      <div><CalendarCheck size={20} aria-hidden="true"/><span>{t.tasksDone}</span><strong>{doneToday} / {todays.length}</strong>
+        {todays.length>0&&<progress max={todays.length} value={doneToday} aria-label={t.tasksDone}/>}</div>
+      <div><Clock3 size={20} aria-hidden="true"/><span>{t.planned}</span><strong>{plannedMinutes}</strong></div>
+      <div><Timer size={20} aria-hidden="true"/><span>{t.dailyBudget}</span><strong>{schedule.preferences.daily_minutes} <small>{t.duration}</small></strong></div>
+    </div>}
     {status === "loading" && <p role="status">{t.loading}</p>}
     {status === "failed" && <div role="alert" className="catalogue-message">{t.failed}
       <button className="secondary" onClick={() => { setStatus("loading"); setReload(n => n + 1); }}>{t.retry}</button></div>}
-    {schedule && <section className="plan-board">
+    <div className="planner-layout" data-planned={!!schedule}>
+    <div>
+    {schedule && <section className="plan-board planner-agenda">
       <div className="plan-tools">
         <div className="segments" aria-label={t.title}>
           {(["today", "week", "countdown"] as const).map(tab =>
             <button key={tab} aria-pressed={tab === view} onClick={() => {selectDay("");setView(tab)}}>{t[tab]}</button>)}
         </div>
-        <button className="secondary" disabled={refreshing} onClick={() => void updateSchedule()}>{t.reschedule}</button>
+        <button className="secondary planner-reschedule" disabled={refreshing} onClick={() => void updateSchedule()}><RefreshCw size={15} aria-hidden="true"/>{t.reschedule}</button>
       </div>
       {view === "countdown" && <>
         <div className="plan-countdown"><strong>{schedule.days_remaining}</strong> {t.remaining}
@@ -233,10 +253,6 @@ function Planner({ language, subjects }: PlannerProps) {
       </div>}
       {view==="countdown"&&schedule.lessons_available>0&&<progress className="study-coverage" aria-label={t.coverage} value={schedule.lessons_completed} max={schedule.lessons_available}/>}
       {taskList(view==="week"&&day?tasks.filter(item=>item.scheduled_for===day):destination, true)}
-      <div className="plan-tools">
-        <Link className="secondary" href="/study-plan/daily">{t.daily}</Link>
-        <Link className="secondary" href="/study-plan/weekly">{t.weekly}</Link>
-      </div>
       {!!unscheduled.length && <details className="plan-unscheduled"><summary>{t.unscheduled} ({unscheduled.length})</summary>
         {taskList(unscheduled, false)}
       </details>}
@@ -244,6 +260,13 @@ function Planner({ language, subjects }: PlannerProps) {
     {scheduleError && <div className="catalogue-message" role="alert">{t.failed}
       <button className="secondary" disabled={refreshing} onClick={() => void updateSchedule()}>{t.reschedule}</button>
     </div>}
+    </div>
+    <aside className="planner-side">
+    {schedule && <section className="planner-revision">
+      <h2>{t.revision}</h2>
+      <Link href="/study-plan/daily"><Layers size={19} aria-hidden="true"/>{t.daily}<ArrowUpRight size={16} aria-hidden="true"/></Link>
+      <Link href="/study-plan/weekly"><CalendarDays size={19} aria-hidden="true"/>{t.weekly}<ArrowUpRight size={16} aria-hidden="true"/></Link>
+    </section>}
     {status === "ready" && <details className="plan-preferences" open={!plan || undefined}>
       <summary>{t.settings}</summary><form className="stack planner-settings" onSubmit={save}>
       <label>{t.exam}<input type="date" value={settings.exam_date} required onChange={e => change("exam_date", e.target.value)} /></label>
@@ -264,9 +287,9 @@ function Planner({ language, subjects }: PlannerProps) {
         {plan.study_days} {t.studyDays} · {plan.study_minutes} {t.available}</p>}
       <button className="primary" type="submit" disabled={saving || !settings.weekdays.length || !settings.subject_ids.length}>{t.save}</button>
     </form></details>}
+    </aside></div>
   </section>;
 }
-
 
 type DueQuestion = { id: number; title: string; subject: string; note_path?: string; due_on: string };
 
@@ -304,9 +327,8 @@ function DailyRevision({ language, subjects, openExam }: PlannerProps) {
     }
   }
 
-  return <section className="learning-page">
-    <header className="learning-heading"><h1 className="page-title">{t.daily}</h1></header>
-    <Link href="/study-plan">{t.title}</Link>
+  return <section className="learning-page planner-desk planner-revision-page">
+    <PlannerHeader title={t.daily} art={13}><Link href="/study-plan">{t.title}</Link></PlannerHeader>
     {error && <div className="catalogue-message" role="alert">{t.failed}
       <button className="secondary" onClick={() => { setError(false); setReload(n => n + 1); }}>{t.retry}</button>
     </div>}
@@ -362,9 +384,8 @@ function WeeklyRevision({ language, openExam }: PlannerProps) {
     }
   }
 
-  return <section className="learning-page">
-    <header className="learning-heading"><h1 className="page-title">{t.weekly}</h1></header>
-    <Link href="/study-plan">{t.title}</Link>
+  return <section className="learning-page planner-desk planner-revision-page">
+    <PlannerHeader title={t.weekly} art={7}><Link href="/study-plan">{t.title}</Link></PlannerHeader>
     {error && <p role="alert" className="error">{t.failed}</p>}
     {!review && !error && <p role="status">{t.loading}</p>}
     {review && <section className="lesson-shelf">

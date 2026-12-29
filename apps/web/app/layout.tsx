@@ -3,6 +3,7 @@ import type { ReactNode } from "react";
 
 import "./globals.css";
 import "./studio.css";
+import "./study-dashboard.css";
 
 export const metadata: Metadata = {
   description: "Exam practice in Sinhala and English.",
