@@ -49,6 +49,15 @@
 .deck-stage .studio-source-link { justify-self: start; }
 .deck-stage ul, .studio-print-deck ul { list-style: disc; padding-inline-start: 1.2em; }
 .studio-print-deck { display: none; }
+.recall-controls { justify-content: space-between; margin-block: 10px; }
+.studio-cards button[aria-pressed="true"] { color: var(--accent-ink); border-color: var(--accent); background: var(--accent-wash); }
+.recall-sheet { display: grid; gap: 12px; min-height: 235px; padding: clamp(14px, 3vw, 28px); background: var(--butter); border-radius: 16px; }
+.recall-sheet[data-revealed="true"] { background: var(--sage); }
+.recall-sheet-top { display: flex; justify-content: space-between; align-items: start; font-weight: 650; }
+.recall-sheet p { font-size: clamp(1.01rem, 2vw, 1.25rem); margin-block: 6px; }
+.recall-sheet > button { justify-self: start; display: flex; align-items: center; gap: 8px; }
+.recall-rating { border-top: 1px solid var(--border); padding-block: 8px; }
+.studio-modal .recall-rating h3 { font: 650 1rem/1.5 var(--sans); }
 @media (max-width: 800px) {
   .studio-deck-grid { grid-template-columns: minmax(0, 1fr); }
   .deck-thumbnails { order: 2; display: flex; overflow-x: auto; }

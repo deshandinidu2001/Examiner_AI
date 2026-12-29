@@ -5,6 +5,7 @@ import type {LessonDetail} from "./lesson-desk";
 import {lessonMaterials} from "../lib/studio-content";
 import {StudioAudio} from "./studio-audio";
 import {StudioDeck} from "./studio-deck";
+import {StudioCards} from "./studio-cards";
 
 export type Review={interval:number;due:number;favourite:boolean};
 export type State={saved:string[];memo:string;slide:number;audio:number;cards:Record<string,Review>};
@@ -71,51 +72,13 @@ export function Studio({lesson,si,start,onSource}:{lesson:LessonDetail;si:boolea
  {tool===5&&<MapView lesson={lesson} close={()=>dialog.current?.close()} start={start}/>}
  {tool===4&&<Notes key={state.memo} lesson={lesson} text={state.memo} update={memo=>save({memo})} si={si}/>}
  {tool===3&&<Drill path={"/lessons/"+lesson.id+"/drill"} start={start} si={si}/>}
- {tool===2&&<Cards lesson={lesson} cards={state.cards} save={cards=>save({cards})}/>}
+ {tool===2&&<StudioCards materials={materials} si={si} cards={state.cards} save={cards=>save({cards})} onSource={showSource}/>}
  {tool===1&&<StudioDeck materials={materials} si={si} initial={state.slide} store={slide=>save({slide})} onSource={showSource}/>}
  {tool===0&&<StudioAudio materials={materials} si={si} initial={state.audio} store={audio=>save({audio})} onSource={showSource}/>}
  {tool>=0&&!materials.concepts.length&&lesson.content.references[0]&&<button className="secondary studio-source-link" onClick={()=>showSource(lesson.content.references[0].pdf_page)}>{si?"මුල් පෙළපොත":"Open textbook"}</button>}
  </div></div>
  </dialog>
  </>
-}
-
-
-function Cards({lesson,cards,save}:{lesson:LessonDetail;cards:State["cards"];save:(cards:State["cards"])=>void}){
- const [at,setAt]=useState(0);
- const [back,flip]=useState(false);
- const [filter,choose]=useState("All");
- const [now,clock]=useState(()=>Date.now());
- const [order,shuffle]=useState<number[]>([]);
- const lines=[...lesson.content.key_theory,...lesson.content.sections.flatMap(s=>s.paragraphs),
- ...(lesson.content.blocks??[]).flatMap(b=>b.paragraphs)];
- const bank=Array.from(new Set(lines)).filter(p=>p.length>30).map(p=>{
- const words=p.split(/\s+/);
- const term=words.filter(w=>w.length>=5).sort((a,b)=>b.length-a.length)[0];
- return {id:p.slice(0,120),front:term?p.replaceAll(term,"_____"):lesson.title,back:p};
- }).slice(0,32);
- const stack=(order.length?order.map(i=>bank[i]):bank).filter(c=>filter==="All"||
-  (filter==="Saved"?cards[c.id]?.favourite:(cards[c.id]?.due??0)<=now));
- const current=at%Math.max(1,stack.length);
- const item=stack[current];
- const record=cards[item?.id]??{interval:0,due:0,favourite:false};
- function update(change:Partial<Review>){save({...cards,[item.id]:{...record,...change}})}
- function move(i:number){flip(false);setAt(i)}
- return <section>
- <div className="studio-tools">{["All","Due","Saved"].map(f=><button key={f} className="secondary" aria-pressed={filter===f} onClick={()=>{choose(f);move(0)}}>{f}</button>)}
- <button className="secondary" onClick={()=>{shuffle(bank.map((_,i)=>i).sort(()=>Math.random()-.5));move(0)}}>Shuffle</button></div>
- {item?<><button className="recall" onClick={()=>flip(!back)} key={String(back)+item.id}>{back?item.back:item.front}</button>
- <div className="studio-tools"><button className="secondary" onClick={()=>move(current+stack.length-1)}>←</button>
- {current+1}/{stack.length}<button className="secondary" onClick={()=>move(current+1)}>→</button>
- <button className="secondary" aria-pressed={record.favourite} onClick={()=>update({favourite:!record.favourite})}>★</button>
- </div>
- {back&&<div className="studio-tools">{["Again","Hard","Good","Easy"].map((label,i)=>
- <button key={i} className="secondary" onClick={()=>{
- const interval=Math.min(365,[0,1,Math.max(3,record.interval*2),Math.max(7,record.interval*3)][i]);
- update({interval,due:Date.now()+(interval?interval*86400000:600000)});
- clock(Date.now());move(filter==="Due"?current:current+1);
- }}>{label}</button>)}</div>}</>:<p>0 cards</p>}
- </section>
 }
 
 

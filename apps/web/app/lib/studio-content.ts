@@ -13,6 +13,16 @@ export type Concept = {
 
 export type StudioMaterials = { language: Language; concepts: Concept[]; questions?: EditorialQuestion[] };
 
+export function recallPrompt(concept: Concept, language: Language): string {
+  if (concept.prompt) return concept.prompt;
+  if (/^(?:Page|පිටුව) \d+$/u.test(concept.title) && concept.page) {
+    return language === "si" ? `${concept.page} වැනි පිටුවේ එක් ප්‍රධාන කරුණක් සඳහන් කරන්න.`
+      : `Recall one key point from textbook page ${concept.page}.`;
+  }
+  return language === "si" ? `«${concept.title}» පිළිබඳ එක් ප්‍රධාන කරුණක් පැහැදිලි කරන්න.`
+    : `How would you explain one key idea about “${concept.title}”?`;
+}
+
 export function studyPoints(text: string[], language: Language, scan = false): string[] {
   const segmenter = new Intl.Segmenter(language, { granularity: "sentence" });
   return [...new Set(text.flatMap(value => {
