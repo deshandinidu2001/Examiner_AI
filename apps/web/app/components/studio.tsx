@@ -1,11 +1,10 @@
 import {useEffect,useMemo,useRef,useState} from "react";
 import {Headphones,Presentation,Layers,ClipboardCheck,NotebookPen,Network,X,Bookmark,ChevronDown,BookOpen} from "lucide-react";
 import {api,apiJson} from "../lib/api";
-import {LessonFigure} from "./lesson-figure";
 import type {LessonDetail} from "./lesson-desk";
 import {lessonMaterials} from "../lib/studio-content";
-import {StudioEmpty} from "./studio-ui";
 import {StudioAudio} from "./studio-audio";
+import {StudioDeck} from "./studio-deck";
 
 export type Review={interval:number;due:number;favourite:boolean};
 export type State={saved:string[];memo:string;slide:number;audio:number;cards:Record<string,Review>};
@@ -49,7 +48,6 @@ export function Studio({lesson,si,start,onSource}:{lesson:LessonDetail;si:boolea
   setTool(i);
  }
  function showSource(page:number){dialog.current?.close();onSource(page)}
- const slides=materials.concepts.map(concept=>({...concept,text:concept.points.join(" ")}));
  const toolTitle=labels[tool];
  return <>
  <details className="studio-panel studio-launcher" open><summary><BookOpen size={19} aria-hidden="true"/>{si?"අධ්‍යයන මෙවලම්":"Studio"}<ChevronDown size={16} aria-hidden="true"/></summary>
@@ -74,39 +72,12 @@ export function Studio({lesson,si,start,onSource}:{lesson:LessonDetail;si:boolea
  {tool===4&&<Notes key={state.memo} lesson={lesson} text={state.memo} update={memo=>save({memo})} si={si}/>}
  {tool===3&&<Drill path={"/lessons/"+lesson.id+"/drill"} start={start} si={si}/>}
  {tool===2&&<Cards lesson={lesson} cards={state.cards} save={cards=>save({cards})}/>}
- {tool===1&&(slides.length>0?<Deck slides={slides} initial={state.slide} store={slide=>save({slide})}/>:<StudioEmpty si={si}/>)}
+ {tool===1&&<StudioDeck materials={materials} si={si} initial={state.slide} store={slide=>save({slide})} onSource={showSource}/>}
  {tool===0&&<StudioAudio materials={materials} si={si} initial={state.audio} store={audio=>save({audio})} onSource={showSource}/>}
- {tool>=0&&!slides.length&&lesson.content.references[0]&&<button className="secondary studio-source-link" onClick={()=>showSource(lesson.content.references[0].pdf_page)}>{si?"මුල් පෙළපොත":"Open textbook"}</button>}
+ {tool>=0&&!materials.concepts.length&&lesson.content.references[0]&&<button className="secondary studio-source-link" onClick={()=>showSource(lesson.content.references[0].pdf_page)}>{si?"මුල් පෙළපොත":"Open textbook"}</button>}
  </div></div>
  </dialog>
  </>
-}
-
-
-function Deck({slides,initial,store}:{slides:{title:string;text:string;image?:string}[];initial:number;store:(i:number)=>void}){
- const [at,setAt]=useState(Math.min(initial,slides.length-1));
- const panel=useRef<HTMLElement>(null);
- function step(i:number){if(i>=0&&i<slides.length){setAt(i);store(i)}}
- const start=useRef(0);
- return <section ref={panel} tabIndex={0} onKeyDown={e=>{
- if(e.key==="ArrowRight")step(at+1);
- if(e.key==="ArrowLeft")step(at-1);
- }} onTouchStart={e=>{start.current=e.touches[0].clientX}} onTouchEnd={e=>{
- const dx=start.current-e.changedTouches[0].clientX;if(Math.abs(dx)>60)step(at+Math.sign(dx));
- }}>
- <div className="studio-tools">
- <button className="secondary" onClick={()=>step(at-1)} disabled={!at}>←</button>
- {at+1} / {slides.length}
- <button className="secondary" onClick={()=>step(at+1)} disabled={at===slides.length-1}>→</button>
- <button className="secondary" onClick={()=>document.fullscreenElement?document.exitFullscreen():panel.current?.requestFullscreen()}>⛶</button>
- <button className="secondary" onClick={()=>window.print()}>PDF</button>
- </div>
- {slides.map((s,i)=><div className="lesson-slide" key={i} hidden={i!==at}><h3>{s.title}</h3>
- {i===at&&s.image&&<LessonFigure path={s.image} label={s.title} unavailable="Open textbook" />}
- <p>{s.text.split(/(?<=[.!?])\s+/u).slice(0,2).join(" ")}</p>
- <details><summary>Notes</summary>{s.text}</details></div>)}
- <div className="studio-tools">{slides.map((s,i)=><button className="secondary" key={i} title={s.title} aria-pressed={i===at} onClick={()=>step(i)}>{i+1}</button>)}</div>
- </section>
 }
 
 

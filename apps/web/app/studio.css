@@ -35,6 +35,31 @@
 .studio-pane { min-height: 440px; min-width: 0; padding: clamp(12px, 2.8vw, 28px); }
 .studio-empty { padding: 18px; border: 1px dashed var(--border); border-radius: 12px; color: var(--muted); background: var(--surface); }
 .studio-source-link { display: inline-flex; align-items: center; gap: 7px; font-size: .86rem; }
+.studio-toolbar { display: flex; align-items: center; flex-wrap: wrap; gap: 7px; }
+.studio-toolbar button { display: inline-flex; align-items: center; gap: 6px; }
+.studio-deck > .studio-toolbar { justify-content: space-between; margin-bottom: 12px; }
+.studio-deck-grid { display: grid; grid-template-columns: minmax(132px, 170px) minmax(0, 1fr); align-items: start; gap: 11px; }
+.deck-thumbnails { display: grid; max-height: min(54vh, 460px); overflow: auto; gap: 6px; overscroll-behavior: contain; }
+.deck-thumbnails button { display: flex; width: 100%; align-items: start; gap: 7px; border: 1px solid var(--border); background: white; border-radius: 9px; padding: 8px; text-align: start; font-size: .86rem; }
+.deck-thumbnails button[aria-current] { color: var(--accent-ink); border-color: var(--accent); background: var(--accent-wash); }
+.deck-thumbnails button > span { color: var(--muted); font-variant-numeric: tabular-nums; }
+.deck-stage { display: grid; min-height: 280px; align-content: start; gap: 12px; padding: clamp(14px, 3vw, 28px); background: var(--sky-blue); border-radius: 14px; }
+.deck-stage:not([data-illustration="true"]) .sketch { width: 92px; margin-inline: auto 0; }
+.deck-stage .lesson-figure { max-height: 240px; margin-inline: auto; }
+.deck-stage .studio-source-link { justify-self: start; }
+.deck-stage ul, .studio-print-deck ul { list-style: disc; padding-inline-start: 1.2em; }
+.studio-print-deck { display: none; }
+@media (max-width: 800px) {
+  .studio-deck-grid { grid-template-columns: minmax(0, 1fr); }
+  .deck-thumbnails { order: 2; display: flex; overflow-x: auto; }
+  .deck-thumbnails li { flex: 0 0 145px; }
+}
+@media print {
+  .studio-deck-grid { display: none; }
+  .studio-print-deck { display: block; }
+  .studio-print-deck section { break-after: page; }
+  .studio-print-deck section:last-child { break-after: auto; }
+}
 .audio-surface { background: #e8e6f8; color: #2c2557; border-radius: 16px; padding: clamp(14px, 3vw, 26px); }
 .audio-track-title { display: flex; align-items: center; gap: 14px; }
 .audio-track-title > svg { flex: none; }
