@@ -44,6 +44,7 @@ from app.services.learning import (
     published_lessons,
     quick_check_questions,
 )
+from app.services.reader_fidelity import reader_fidelity
 
 router = APIRouter(prefix="/lessons", tags=["lessons"])
 SubjectId = Annotated[int, Query(gt=0)]
@@ -64,8 +65,10 @@ def detail(lesson_id: int, subject_id: SubjectId, engine: Store, user: Actor) ->
         lesson = published_lesson(db, lesson_id, subject_id)
         items = quick_check_questions(db, lesson)
         mcqs = sum(q.type == "mcq" for q in items)
-        return LessonDetail.model_validate(lesson).model_copy(
-            update={"mcqs": mcqs, "written": len(items) - mcqs}
+        detail = LessonDetail.model_validate(lesson)
+        content = reader_fidelity(detail.content, lesson.source_sha256)
+        return detail.model_copy(
+            update={"content": content, "mcqs": mcqs, "written": len(items) - mcqs}
         )
 
 
@@ -225,13 +228,22 @@ def lesson_image(
         book = db.get(Document, lesson.document_id)
         subject = db.get(Subject, book.subject_id)
         path = textbook_file(Path.cwd().resolve(), subject.slug, book.path)
-        content = LessonContent.model_validate(lesson.content)
+        content = reader_fidelity(
+            LessonContent.model_validate(lesson.content), lesson.source_sha256
+        )
         sections = {"sections": content.sections, "examples": content.examples}.get(group, [])
         if group == "blocks":
             sections = content.blocks
         figure = sections[index].figure if 0 <= index < len(sections) else None
         if group == "reading" and 0 <= index < len(content.reading_pages):
             figure = PageReference(pdf_page=content.reading_pages[index], label=lesson.title)
+        if group == "page" and index in (
+            set(content.reading_pages)
+            | {page.page for page in content.reader}
+            | {block.page for block in content.blocks}
+            | {reference.pdf_page for reference in content.references}
+        ):
+            figure = PageReference(pdf_page=index, label=lesson.title)
         if group == "notes" and notes_page is not None:
             selected = next((page for page in content.reader if page.page == notes_page), None)
             item = selected.items[index] if selected and 0 <= index < len(selected.items) else None
@@ -256,7 +268,7 @@ def lesson_image(
                 )
             if clip.width < 1 or clip.height < 1:
                 raise HTTPException(404, "The figure bounds are unavailable.")
-            scale = min(3, 1300 / max(clip.width, clip.height))
+            scale = min(3, (1800 if group == "page" else 1300) / max(clip.width, clip.height))
             png = page.get_pixmap(matrix=fitz.Matrix(scale, scale), clip=clip).tobytes("png")
     except (OSError, ValueError, IndexError, RuntimeError):
         raise HTTPException(404, "Figure source unavailable.") from None

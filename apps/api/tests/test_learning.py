@@ -258,6 +258,11 @@ def test_reviewed_lesson_to_daily_weekly_and_rescheduling(
         assert png[0].rect.width == png[0].rect.height * 2
     original = client.get(path + "/figure/notes/1/1")
     assert original.content == figure.content
+    whole = client.get(path + "/figure/page/1")
+    assert whole.is_success
+    with fitz.open(stream=whole.content, filetype="png") as page:
+        assert page[0].rect.width == page[0].rect.height == 900
+    assert client.get(path + "/figure/page/2").status_code == 404
     assert client.get(path + "/figure/notes/1/0").status_code == 404
     assert client.get(path + "/figure/notes/2/1").status_code == 404
     assert client.put(path + "/notes/short", json={"saved": True}).status_code == 200

@@ -43,7 +43,7 @@ async function proxy(request: NextRequest, context: Context) {
   const { slug } = await context.params;
   const path = "/" + slug.join("/");
   const method = request.method as keyof typeof routes;
-  const notesFigure = method === "GET" && /^\/lessons\/\d+\/figure\/notes\/\d+\/\d+$/.test(path);
+  const notesFigure = method === "GET" && /^\/lessons\/\d+\/figure\/(?:page\/\d+|notes\/\d+\/\d+)$/.test(path);
   const booklet = /^\/sessions\/\d+\/booklet$/;
   const bookletRoute = ((method === "GET" || method === "PUT") && booklet.test(path))
     || (method === "GET" && /^\/sessions\/\d+\/booklet\/(?:scheme|questions)$/.test(path))

@@ -523,3 +523,11 @@ See [Studio and dashboard workflows](docs/studio-redesign.md) for material selec
 12. Redesign My Study Plan.
 13. Redesign Progress and its charts.
 14. Verify the redesign and document coverage.
+
+### Lesson fidelity and concept review
+
+1. Serve the original lesson pages intact and restore verified missing graphics.
+2. Name inspected sections from the textbook and write focused study questions for the reported lessons.
+3. Build a responsive reader with original pages, selectable text, and a new Studio entry.
+4. Build recall cards and map branches around source concepts.
+5. Verify mobile reading, original artwork, and Studio interactions.
