@@ -4,7 +4,9 @@ Studio uses the lesson language for study content and the account language for c
 
 ## Text quality and materials
 
-- The textbook reader removes identifiable OCR remnants at display time. It keeps legitimate book titles, formula labels, images, and original PDF links.
+- Scanned chapters use Original layout by default. The reader fits the complete authenticated source page across the reading column and offers the textbook viewer for zooming in. Selectable text keeps the detected passages and figures, with a source link on each page for checking OCR.
+- The Grade 10 Sinhala alphabet and C.W.W. Kannangara chapters have source-checked section titles and original study materials. The alphabet chapter's selectable view restores the missing arrow diagram, alphabet table, and short and long vowel strips. It also corrects the misread vowel count on PDF page 17.
+- Flashcards ask about defined terms or named chapter concepts and keep the supporting textbook page available. Mind Map groups concepts under meaningful headings. Material with no reliable concept name remains available through the original reader and any applicable notes.
 - Studio draws its material from editorial notes and sufficiently readable textbook passages. It filters duplicate, generic and wrong-language material. If a chapter has no suitable material, its original textbook stays available.
 - The Grade 10 Sinhala chapters *අතීතයෙන් කතාවක්* and *සාහිත්‍ය නිර්මාණ විචාරය* have original Sinhala explanations, recall prompts and six authored self-check questions between them. The corrupt transcription on literature PDF page 224 opens through the original page link.
 - Audio uses a matching browser voice when installed, with a transcript available on every device. Playback position, bookmarks, flashcard reviews and annotations use the existing account storage.
@@ -16,4 +18,6 @@ My Study Plan shows the weekly calendar, daily targets, activity cards, revision
 
 Run `npm --prefix apps/web test`, `npm --prefix apps/web run test:e2e`, and `python -m pytest --run-postgres` from the repository root. The browser suite covers Studio tools, annotation persistence, Sinhala questions, lesson sources, plan completion and progress filters. Browser speech playback depends on the voice packages installed on the device.
 
-The local catalogue audit found usable Studio concepts in all 233 published lessons across the six subjects. The two Sinhala chapter packs were authored for this redesign. The other lessons use the filtered textbook and editorial material available to each chapter.
+Four Sinhala chapter packs have authored Studio content. Other lessons use filtered textbook and editorial material from the chapter. The catalogue can have fewer flashcards or map branches where the chapter's extraction does not supply clear concepts.
+
+The local audit checked 233 published lessons and found source-backed flashcards and map branches in 199. The chapter reader remains available for the other 34. Live browser checks covered the full alphabet page and its figures at desktop width, all six Studio tools, a map-to-reader jump, and the Kannangara flashcard at 360 px.

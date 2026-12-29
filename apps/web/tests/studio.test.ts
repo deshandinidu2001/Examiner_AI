@@ -49,14 +49,18 @@ test("Studio takes separate chapter concepts and asks specific recall questions"
       { page: 3, title: "Page 3", needs_review: false, items: [
         { kind: "paragraph", text: "Observe the diagram at the end of this section." },
       ] },
+      { page: 4, title: "Page 4", needs_review: false, items: [
+        { kind: "paragraph", text: "The water cycle carries moisture between the sky and the ground." },
+      ] },
     ] },
   };
   const { concepts } = lessonMaterials(lesson);
   assert.deepEqual(concepts.map(concept => [concept.title, concept.group]), [
-    ["Evaporation", "Changes of state"], ["Condensation", "Changes of state"], ["Water cycle", undefined],
+    ["Evaporation", "Changes of state"], ["Condensation", "Changes of state"], ["Water cycle", undefined], ["water cycle", undefined],
   ]);
   assert.deepEqual(concepts.map(concept => recallPrompt(concept, "en")), [
     "What is Evaporation?", "Fill in the missing term. ____ can be seen on the outside of a cold glass.", undefined,
+    "Fill in the missing term. The ____ carries moisture between the sky and the ground.",
   ]);
   assert.equal(conceptHeading("පිටුව 17", "si"), undefined);
 });

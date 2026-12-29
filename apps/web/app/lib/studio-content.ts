@@ -33,22 +33,47 @@ function definition(point: string, language: Language) {
   return { term, plural: match?.[2]?.toLowerCase() === "are" };
 }
 
+function termFromChapter(points: string[], chapter: string, language: Language): string | undefined {
+  const words = (text: string) => Array.from(text.matchAll(/[\p{L}\p{M}\u200C\u200D]+/gu));
+  const comparable = (text: string) => text.replace(/\u200C/gu, "").toLocaleLowerCase();
+  const ignored = new Set(language === "si"
+    ? ["පිළිබඳ", "සඳහා", "අතර", "සහ", "මෙම", "යොදා"]
+    : ["about", "after", "before", "between", "chapter", "during", "through", "using", "which"]);
+  const title = words(chapter).map(word => comparable(word[0]));
+  const terms = new Set(title.filter(term =>
+    (term.match(/\p{L}/gu)?.length ?? 0) >= 4 && !ignored.has(term)));
+  for (const point of points) {
+    const tokens = words(point);
+    for (const [index, token] of tokens.entries()) {
+      const first = comparable(token[0]);
+      const second = tokens[index + 1];
+      const last = second && comparable(second[0]);
+      if (last && title.some((word, i) => word === first && title[i + 1] === last)
+        && (terms.has(first) || terms.has(last)) && /^\s+$/u.test(point.slice(token.index! + token[0].length, second.index))) {
+        return point.slice(token.index, second.index! + second[0].length);
+      }
+      if (terms.has(first) && point.length - token[0].length >= 24) return token[0];
+    }
+  }
+}
+
 export function recallPrompt(concept: Concept, language: Language): string | undefined {
   if (concept.prompt) return concept.prompt;
   if (concept.named === false || !conceptHeading(concept.title, language)) return;
-  const point = concept.points[0];
-  const defined = definition(point, language);
+  const defined = definition(concept.points[0], language);
   if (defined) {
     if (language === "si") return `${defined.term} යනු කුමක් ද?`;
     const term = defined.term.replace(/^(?:A|An|The)\s/u, article => article.toLowerCase());
     return `What ${defined.plural ? "are" : "is"} ${term}?`;
   }
-  const offset = point.toLocaleLowerCase().indexOf(concept.title.toLocaleLowerCase());
-  if (offset >= 0 && point.length - concept.title.length >= 18 &&
-    !/[\p{L}\p{M}]/u.test(point[offset - 1] ?? "") &&
-    !/[\p{L}\p{M}]/u.test(point[offset + concept.title.length] ?? "")) {
-    const cloze = point.slice(0, offset) + "____" + point.slice(offset + concept.title.length);
-    return language === "si" ? `හිස් තැන පුරවන්න. ${cloze}` : `Fill in the missing term. ${cloze}`;
+  for (const point of concept.points) {
+    const offset = point.toLocaleLowerCase().indexOf(concept.title.toLocaleLowerCase());
+    const end = offset + concept.title.length;
+    if (offset >= 0 && point.length - concept.title.length >= 18 &&
+      !/[\p{L}\p{M}]/u.test(point[offset - 1] ?? "") && !/[\p{L}\p{M}]/u.test(point[end] ?? "")) {
+      const cloze = point.slice(0, offset) + "____" + point.slice(end);
+      return language === "si" ? `හිස් තැන පුරවන්න. ${cloze}` : `Fill in the missing term. ${cloze}`;
+    }
   }
   return language === "si" ? `${concept.title} පිළිබඳ පාඩමේ දක්වන කරුණක් පැහැදිලි කරන්න.`
     : `What does the lesson explain about ${concept.title}?`;
@@ -78,7 +103,8 @@ export function lessonMaterials(lesson: LessonDetail): StudioMaterials {
     const points = studyPoints(text, language, scan).filter(point => !seen.has(point)).slice(0, 3);
     if (!points.length) return;
     points.forEach(point => seen.add(point));
-    const heading = conceptHeading(title, language, scan) ?? definition(points[0], language)?.term;
+    const heading = conceptHeading(title, language, scan) ?? definition(points[0], language)?.term
+      ?? termFromChapter(points, lesson.title, language);
     concepts.push({ title: heading ?? lesson.title, points, page, image,
       ...(heading ? {} : { named: false as const }), ...(group && group !== heading ? { group } : {}) });
   }

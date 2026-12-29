@@ -764,20 +764,27 @@ test("learn lessons saves and reopens a note on a narrow phone", async ({ page }
     }
     if(name==="Audio Overview") await expect(dialog.getByRole("slider")).toBeVisible();
     if(name==="Flashcards") {
+      await expect(dialog.getByText(/ජලය රැස් කිරීම පිළිබඳ/u)).toBeVisible();
       await dialog.getByRole("button",{name:"Reveal answer"}).click();
+      await expect(dialog.getByText("ජලය ටැංකියකට එකතු කරන්න.",{exact:true})).toBeVisible();
       await expect(dialog.getByRole("button",{name:"Good",exact:true})).toBeVisible();
       await dialog.getByRole("button",{name:"Save flashcard"}).click();
       await expect(dialog.getByRole("button",{name:"Save flashcard"})).toHaveAttribute("aria-pressed","true");
     }
     await page.keyboard.press("Escape");
+    await expect(dialog).toBeHidden();
   }
   await page.getByRole("button",{name:"Mind Map"}).click();
   const map = page.getByRole("dialog");
+  await expect(map.getByRole("heading",{name:"ප්‍රධාන සංකල්ප"})).toBeVisible();
+  await map.getByRole("searchbox").fill("ජලය රැස් කිරීම");
+  await expect(map.getByRole("button",{name:"ජලය රැස් කිරීම",exact:true})).toHaveAttribute("aria-pressed","true");
   await expect(map.getByRole("button",{name:"Read in lesson"})).toBeVisible();
   const mapNav = map.getByRole("navigation",{name:"Studio tools"}).getByRole("button",{name:"Mind Map"});
   await expect(mapNav).toHaveAttribute("aria-current","page");
   await expect.poll(()=>mapNav.evaluate(button=>button.getBoundingClientRect().right<=button.parentElement!.getBoundingClientRect().right+1)).toBe(true);
-  await page.keyboard.press("Escape");
+  await map.getByRole("button", { name: "Close", exact: true }).click();
+  await expect(map).toBeHidden();
   await page.getByRole("button",{name:"Short Note",exact:true}).click();
   await expect(page.getByRole("dialog").getByRole("searchbox")).toBeVisible();
   await page.getByRole("textbox",{name:"My annotations"}).fill("Review how water enters the tank.");
