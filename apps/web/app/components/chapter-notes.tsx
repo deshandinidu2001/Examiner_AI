@@ -1,6 +1,7 @@
 import { BookOpen, ListTree } from "lucide-react";
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import type { Language } from "../lib/api";
+import { readingText, studyText } from "../lib/lesson-text";
 import { LessonFigure } from "./lesson-figure";
 
 type Text = { kind: "heading" | "paragraph" | "list_item"; text: string };
@@ -39,7 +40,7 @@ function pageFromHash(): number | undefined {
   return match ? Number(match[1]) : undefined;
 }
 
-export function ChapterNotes({ id, pages, language, contentLanguage, open }: {
+export function ChapterNotes({ id, pages: sourcePages, language, contentLanguage, open }: {
   id: number;
   pages: ReaderPage[];
   language: Language;
@@ -47,6 +48,14 @@ export function ChapterNotes({ id, pages, language, contentLanguage, open }: {
   open: (page: ReaderPage) => void;
 }) {
   const t = copy[language];
+  const pages = useMemo(() => sourcePages.map(page => {
+    if (!page.ocr) return page;
+    const clean = (text: string) => readingText(text, true);
+    const heading = (text: string) => contentLanguage === "mixed" ? clean(text) : studyText(text, contentLanguage, true);
+    return { ...page, title: page.title ? heading(page.title) : undefined, items: page.items.map(item =>
+      "text" in item ? { ...item, text: item.kind === "heading" ? heading(item.text) ?? "" : clean(item.text) }
+        : { ...item, caption: item.caption ? clean(item.caption) || null : null }) };
+  }), [contentLanguage, sourcePages]);
   const root = useRef<HTMLDivElement>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [active, setActive] = useState(pages[0].page);
@@ -133,9 +142,9 @@ export function ChapterNotes({ id, pages, language, contentLanguage, open }: {
             {page.title ? <><span className="notes-page-number">{page.page}</span><span>{page.title}</span></>
               : <span>{pageLabel(page)}</span>}
           </a>
-          {page.page === active && page.items.some((item, index) => item.kind === "heading" && (index !== 0 || item.text !== page.title)) &&
+          {page.page === active && page.items.some((item, index) => item.kind === "heading" && item.text && (index !== 0 || item.text !== page.title)) &&
             <ol className="notes-subsections">{page.items.map((item, index) =>
-              item.kind === "heading" && (index !== 0 || item.text !== page.title) && <li key={index}>
+              item.kind === "heading" && item.text && (index !== 0 || item.text !== page.title) && <li key={index}>
                 <a href={`#section-${page.page}-${index}`} onClick={() => focusLink(`section-${page.page}-${index}`)}>{item.text}</a>
               </li>)}</ol>}
         </li>)}</ol>
@@ -157,6 +166,7 @@ export function ChapterNotes({ id, pages, language, contentLanguage, open }: {
         {page.needs_review && <p className="notes-source-hint">{page.items.length ? t.review : t.empty}</p>}
         <div className="notes-text" lang={contentLanguage === "mixed" ? undefined : contentLanguage}>
           {page.items.map((item, index) => {
+            if ("text" in item && !item.text) return null;
             if (item.kind === "heading") return index === 0 && item.text === page.title ? null : <h3 tabIndex={-1}
               id={`section-${page.page}-${index}`} key={index}>{item.text}</h3>;
             if ("text" in item) {

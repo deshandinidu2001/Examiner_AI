@@ -7,6 +7,7 @@ import { ArrowUpRight, BookOpen, GraduationCap, MessagesSquare } from "lucide-re
 import { useEffect, useState } from "react";
 import { api, apiJson, type Language, type Subject } from "../lib/api";
 import type { TextbookReference } from "../lib/exam";
+import { contentLanguage, readingText, studyText } from "../lib/lesson-text";
 import { subjectPath } from "../lib/navigation";
 
 type Page = { pdf_page: number; printed_page?: string; label: string };
@@ -163,9 +164,12 @@ export function LessonDesk({ subject, language, lessonId, noteVariant, go, onSou
     }
   }
 
+  const studyLanguage = lesson ? contentLanguage(lesson.title, lesson.language) : language;
+  const clean = (points: string[]) => points.flatMap(point => studyText(point, studyLanguage, true) ?? []);
+  const theory = clean(lesson?.content.key_theory ?? []);
   const variants = lesson ? (["short", "medium", "detailed"] as const)
-    .filter(item => lesson.content.notes?.[item]) : [];
-  const variant = chosenVariant ?? variants.find(item => item === noteVariant) ?? variants[0];
+    .filter(item => clean(lesson.content.notes?.[item] ?? []).length) : [];
+  const variant = variants.find(item => item === (chosenVariant ?? noteVariant)) ?? variants[0];
   const bookmarked = saved.some(note => note.id === lesson?.id && note.variant === variant);
   async function bookmark() {
     if (!lesson || !variant || saving) return;
@@ -208,15 +212,19 @@ export function LessonDesk({ subject, language, lessonId, noteVariant, go, onSou
   }
 
   function sections(items: Section[], group: "sections" | "examples") {
-    return items.map((section, index) => <section className="lesson-section" key={index}>
-      <h3>{section.title}</h3>
-      {section.paragraphs.map((paragraph, i) => <p key={i}>{paragraph}</p>)}
+    return items.map((section, index) => {
+      const paragraphs = clean(section.paragraphs);
+      if (!paragraphs.length && !section.figure) return null;
+      return <section className="lesson-section" key={index}>
+      <h3>{readingText(section.title, true)}</h3>
+      {paragraphs.map((paragraph, i) => <p key={i}>{paragraph}</p>)}
       {section.figure && lesson && <figure>
         <LessonFigure path={"/lessons/" + lesson.id + "/figure/" + group + "/" + index}
           label={section.figure.label} unavailable={t.diagramError} />
         <figcaption>{pageButton(section.figure)}</figcaption>
       </figure>}
-    </section>);
+    </section>;
+    });
   }
 
   const inGrade = catalogue?.filter(item => item.grade === grade) ?? [];
@@ -270,7 +278,7 @@ export function LessonDesk({ subject, language, lessonId, noteVariant, go, onSou
       <header className="learning-heading">
         <p>{t.grade} {lesson.grade} · {t.chapter} {lesson.chapter} · {t[lesson.language]}</p>
         <h1 className="page-title">{lesson.title}</h1>
-        {!blocks.length && <p>{lesson.description}</p>}
+        {!blocks.length && studyText(lesson.description, studyLanguage, true) && <p>{readingText(lesson.description, true)}</p>}
         <div className="lesson-reading-actions">
           {gradeChapters && gradeChapters.length > 1 && <select aria-label={`${t.grade} ${lesson.grade} · ${t.chapter}`}
             value={lesson.id} onChange={event => go(`${base}/${event.target.value}`)}>
@@ -284,25 +292,25 @@ export function LessonDesk({ subject, language, lessonId, noteVariant, go, onSou
       <div className="lesson-spread">
         <article lang={lesson.language === "mixed" ? undefined : lesson.language}>
           {reader.length > 0 ? <ChapterNotes key={lesson.id} id={lesson.id} pages={reader} language={language}
-            contentLanguage={lesson.language} open={page => onSource({
+            contentLanguage={studyLanguage} open={page => onSource({
               document_id: lesson.document_id, book: lesson.title, pdf_page: page.page,
               printed_page: page.printed_page ?? undefined, chapter: lesson.chapter, kind: "textbook",
             })} /> : blocks.length > 0 && <ChapterReader key={lesson.id} blocks={blocks} language={language}
-            id={lesson.id} title={lesson.title} open={pdf_page => onSource({
+            id={lesson.id} title={lesson.title} contentLanguage={studyLanguage} open={pdf_page => onSource({
               document_id: lesson.document_id, book: lesson.title, pdf_page,
               chapter: lesson.chapter, kind: "textbook",
             })} />}
           {sections(lesson.content.sections, "sections")}
           <ConceptLab slug={subject.slug} grade={lesson.grade} chapter={lesson.chapter}
-            points={lesson.content.notes.detailed ?? lesson.content.key_theory} si={language==="si"}/>
-          {!!lesson.content.key_theory?.length && <section className="lesson-section">
-            <h2>{t.theory}</h2><ul>{lesson.content.key_theory.map((point, i) => <li key={i}>{point}</li>)}</ul>
+            points={clean(lesson.content.notes.detailed ?? theory)} si={language==="si"}/>
+          {!!theory.length && <section className="lesson-section">
+            <h2>{t.theory}</h2><ul>{theory.map((point, i) => <li key={i}>{point}</li>)}</ul>
           </section>}
           {variant && <section id="lesson-notes" className="lesson-section lesson-examples">
             <h2>{t.notes}</h2>
             <div className="segments">{variants.map(item => <button key={item} aria-pressed={variant === item}
               onClick={() => chooseVariant(item)}>{t[item]}</button>)}</div>
-            {lesson.content.notes[variant]?.map((point, i) => <p key={i}>{point}</p>)}
+            {clean(lesson.content.notes[variant] ?? []).map((point, i) => <p key={i}>{point}</p>)}
             <button className="secondary" disabled={saving} onClick={bookmark}>
               {bookmarked ? t.remove : t.save}
             </button>
@@ -354,8 +362,8 @@ export function LessonDesk({ subject, language, lessonId, noteVariant, go, onSou
 }
 
 
-function ChapterReader({blocks, id, language, open}: {
-  blocks: Block[]; id:number; language:Language; title:string; open:(page:number)=>void;
+function ChapterReader({blocks, id, language, contentLanguage, open}: {
+  blocks: Block[]; id:number; language:Language; title:string; contentLanguage:Language; open:(page:number)=>void;
 }) {
   const [index,setIndex]=useState(() => {
     const fragment=window.location.hash;
@@ -389,10 +397,10 @@ function ChapterReader({blocks, id, language, open}: {
       <button className="secondary" onClick={()=>open(current.page)}>PDF · {current.page}</button>
     </div>
     <progress max={blocks.length} value={index+1} aria-label={si?"ප්‍රගතිය":"Reading position"}/>
-    <div className="lesson-section" lang="si">
-      <h2>{current.title}</h2>
+    <div className="lesson-section" lang={contentLanguage}>
+      <h2>{readingText(current.title, true)}</h2>
       {current.figure && <LessonFigure key={index} path={"/lessons/"+id+"/figure/blocks/"+index} label={current.title} unavailable={copy[language].diagramError}/>}
-      {current.paragraphs.filter(p=>p!==current.title).map((p,i)=><p key={i}>{p}</p>)}
+      {current.paragraphs.filter(p=>p!==current.title).map((p,i)=><p key={i}>{readingText(p, true)}</p>)}
     </div>
     {index+1<blocks.length && <button className="primary" onClick={()=>jump(index+1)}>{si?"ඊළඟ කොටස":"Continue"} →</button>}
   </section>;
