@@ -534,3 +534,5 @@ See [Studio and dashboard workflows](docs/studio-redesign.md) for material selec
 
 The reader opens scanned chapters in Original layout. Selectable text keeps the section links,
 and each original page can open in the existing textbook viewer for magnification.
+Studio keeps source pages as references. Flashcards cover named concepts, and maps group
+those concepts under the chapter's headings or reviewed themes.

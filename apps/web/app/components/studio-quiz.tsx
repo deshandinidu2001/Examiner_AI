@@ -55,7 +55,10 @@ export function StudioQuiz({ path, materials, si, timed, start, onSource }: {
   const selected = current ? answers[current.id] : undefined;
   const correct = current?.options.find(option=>option.correct);
   const mistakes = questions.filter(question=>!question.options.some(option=>option.correct&&answers[question.id]===option.id));
-  const recall = materials.concepts.slice(0, 6);
+  const recall = materials.concepts.flatMap(concept => {
+    const prompt = recallPrompt(concept, language);
+    return prompt ? [{ ...concept, prompt }] : [];
+  }).slice(0, 6);
   const point = recall[index];
 
   function reset(ids?: number[]) {
@@ -93,7 +96,7 @@ export function StudioQuiz({ path, materials, si, timed, start, onSource }: {
         <div className="studio-toolbar">{mistakes.length>0&&<button className="primary" onClick={()=>reset(mistakes.map(question=>question.id))}>{si?"වැරදුණු ප්‍රශ්න නැවත බලන්න":"Retry mistakes"}</button>}
           <button className="secondary" onClick={()=>reset()}><RotateCcw size={16}/>{si?"නැවත අරඹන්න":"Start over"}</button></div>
       </div> : point ? <div className="quiz-sheet">
-        <span>{index+1} / {recall.length}</span><h3 lang={language}>{recallPrompt(point, language)}</h3>
+        <span>{index+1} / {recall.length}</span><h3 lang={language}>{point.prompt}</h3>
         {revealed ? <div className="quiz-explanation"><div lang={language}>{point.points.map(line=><p key={line}>{line}</p>)}</div>
           <div className="studio-toolbar"><StudioSource page={point.page} si={si} onOpen={onSource}/>
             <button className="primary" onClick={()=>{setRevealed(false);setIndex(index+1);}}>{index===recall.length-1?(si?"අවසන්":"Finish"):(si?"ඊළඟ":"Next")}</button></div>

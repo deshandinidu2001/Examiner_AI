@@ -25,7 +25,10 @@ export function StudioCards({ materials, cards, save, si, onSource }: {
   const [filter, setFilter] = useState<typeof levels[number]>("all");
   const [now, setNow] = useState(Date.now);
   const [order, setOrder] = useState<string[]>([]);
-  const bank = new Map(materials.concepts.map(item => [item.points[0].slice(0, 120), item]));
+  const bank = new Map(materials.concepts.flatMap(item => {
+    const prompt = recallPrompt(item, materials.language);
+    return prompt ? [[item.points[0].slice(0, 120), { ...item, prompt }]] as const : [];
+  }));
   const ids = order.length ? order.filter(id=>bank.has(id)) : [...bank.keys()];
   const due = ids.filter(id => (cards[id]?.due ?? 0) <= now);
   const saved = ids.filter(id => cards[id]?.favourite);
@@ -59,7 +62,7 @@ export function StudioCards({ materials, cards, save, si, onSource }: {
         <div className="recall-sheet-top"><span>{revealed?(si?"පිළිතුර":"Answer"):(si?"මතකයෙන් කියන්න":"Recall")}</span>
           <button className="secondary" aria-label={si?"මතක පත සුරකින්න":"Save flashcard"} aria-pressed={review.favourite}
             onClick={()=>save({...cards,[id]:{...review,favourite:!review.favourite}})}><Star size={17} fill={review.favourite?"currentColor":"none"}/></button></div>
-        <div lang={materials.language}>{revealed ? current.points.map(point=><p key={point}>{point}</p>) : <p>{recallPrompt(current, materials.language)}</p>}</div>
+        <div lang={materials.language}>{revealed ? current.points.map(point=><p key={point}>{point}</p>) : <p>{current.prompt}</p>}</div>
         <button className="primary" onClick={()=>setRevealed(value=>!value)}><RotateCcw size={16}/>
           {revealed?(si?"ප්‍රශ්නය බලන්න":"Show prompt"):(si?"පිළිතුර බලන්න":"Reveal answer")}</button>
       </div>

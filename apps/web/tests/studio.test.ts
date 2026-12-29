@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { contentLanguage, readingText, studyText } from "../app/lib/lesson-text";
-import { lessonMaterials } from "../app/lib/studio-content";
+import { conceptHeading, lessonMaterials, recallPrompt } from "../app/lib/studio-content";
 import type { LessonDetail } from "../app/components/lesson-desk";
 
 test("reader cleanup preserves book titles, scientific terms and Sinhala joiners", () => {
@@ -34,4 +34,29 @@ test("study material rejects OCR debris, generic directions and mismatched langu
   assert.equal(studyText("SSSIPOTIO - 46:50", "si", true), undefined);
   assert.equal(studyText("ජලය ද්‍රවයකි.", "en"), undefined);
   assert.equal(studyText("ජලයට H2O සූත්‍රය යෙදේ.", "si", true), "ජලයට H2O සූත්‍රය යෙදේ.");
+});
+
+test("Studio takes separate chapter concepts and asks specific recall questions", () => {
+  const lesson: LessonDetail = {
+    id: 5, document_id: 11, grade: 10, chapter: "1", language: "en", title: "Water cycle", description: "", mcqs: 0, written: 0,
+    content: { references: [], sections: [], examples: [], notes: {}, key_theory: [], reader: [
+      { page: 2, title: "Changes of state", needs_review: false, items: [
+        { kind: "heading", text: "Evaporation" },
+        { kind: "paragraph", text: "Evaporation is the change of liquid water into water vapour." },
+        { kind: "heading", text: "Condensation" },
+        { kind: "paragraph", text: "Condensation can be seen on the outside of a cold glass." },
+      ] },
+      { page: 3, title: "Page 3", needs_review: false, items: [
+        { kind: "paragraph", text: "Observe the diagram at the end of this section." },
+      ] },
+    ] },
+  };
+  const { concepts } = lessonMaterials(lesson);
+  assert.deepEqual(concepts.map(concept => [concept.title, concept.group]), [
+    ["Evaporation", "Changes of state"], ["Condensation", "Changes of state"], ["Water cycle", undefined],
+  ]);
+  assert.deepEqual(concepts.map(concept => recallPrompt(concept, "en")), [
+    "What is Evaporation?", "Fill in the missing term. ____ can be seen on the outside of a cold glass.", undefined,
+  ]);
+  assert.equal(conceptHeading("පිටුව 17", "si"), undefined);
 });

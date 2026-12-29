@@ -1,6 +1,6 @@
 import { ArrowUpRight, Maximize, Minus, Network, Plus, Search } from "lucide-react";
 import { useState } from "react";
-import type { StudioMaterials } from "../lib/studio-content";
+import { conceptHeading, type Concept, type StudioMaterials } from "../lib/studio-content";
 import { StudioEmpty, StudioSource } from "./studio-ui";
 
 export function StudioMap({ materials, title, si, onSource, jump }: {
@@ -11,10 +11,23 @@ export function StudioMap({ materials, title, si, onSource, jump }: {
   const [chosen, choose] = useState("");
   const [zoom, scale] = useState(1);
   const text = query.normalize("NFC").trim().toLocaleLowerCase();
-  const matches = materials.concepts.filter(concept=>[concept.title,...concept.points].some(item=>item.toLocaleLowerCase().includes(text)));
-  const branches = matches.filter((concept, index)=>matches.findIndex(item=>item.title===concept.title)===index);
-  const selected = branches.find(concept=>concept.title===chosen) ?? branches[0];
-  if (!materials.concepts.length) return <StudioEmpty si={si}/>;
+  const named = materials.concepts.filter(concept => concept.named !== false && conceptHeading(concept.title, materials.language));
+  const matches = named.filter(concept =>
+    [concept.group ?? "", concept.title, ...concept.points].some(item => item.toLocaleLowerCase().includes(text)));
+  const branches = new Map<string, Concept>();
+  for (const concept of matches) {
+    const key = concept.title.toLocaleLowerCase();
+    if (!branches.has(key)) branches.set(key, concept);
+  }
+  const groups = new Map<string, Concept[]>();
+  for (const concept of branches.values()) {
+    const group = concept.group ?? (materials.language === "si" ? "ප්‍රධාන සංකල්ප" : "Key concepts");
+    groups.set(group, [...(groups.get(group) ?? []), concept]);
+  }
+  const selected = branches.get(chosen.toLocaleLowerCase()) ?? branches.values().next().value;
+  if (!named.length) return <StudioEmpty si={si}>
+    {si ? "සිතියමට එක් කළ හැකි සංකල්ප තවම නැත." : "This lesson has no named concepts to map yet."}
+  </StudioEmpty>;
 
   return <section className="concept-study">
     <div className="studio-toolbar concept-controls studio-no-print">
@@ -30,9 +43,12 @@ export function StudioMap({ materials, title, si, onSource, jump }: {
     {selected ? <div className="concept-map-layout">
       <div className="concept-network" style={{fontSize:`${zoom}rem`}} lang={materials.language}>
         <strong className="concept-root"><Network size={19} aria-hidden="true"/>{title}</strong>
-        <ul className="concept-branches">{branches.map(concept=><li key={concept.title}>
-          <button type="button" aria-pressed={concept===selected} onClick={()=>choose(concept.title)}>{concept.title}</button>
-        </li>)}</ul>
+        <div className="concept-groups">{Array.from(groups, ([group, concepts]) => <section className="concept-group" key={group}>
+          <h3>{group}</h3>
+          <ul className="concept-branches">{concepts.map(concept => <li key={concept.title}>
+            <button type="button" aria-pressed={concept === selected} onClick={() => choose(concept.title)}>{concept.title}</button>
+          </li>)}</ul>
+        </section>)}</div>
       </div>
       <section className="concept-detail">
         <div lang={materials.language}><h3>{selected.title}</h3><ul>{selected.points.map(point=><li key={point}>{point}</li>)}</ul></div>
