@@ -5,6 +5,7 @@ import {LessonFigure} from "./lesson-figure";
 import type {LessonDetail} from "./lesson-desk";
 import {lessonMaterials} from "../lib/studio-content";
 import {StudioEmpty} from "./studio-ui";
+import {StudioAudio} from "./studio-audio";
 
 export type Review={interval:number;due:number;favourite:boolean};
 export type State={saved:string[];memo:string;slide:number;audio:number;cards:Record<string,Review>};
@@ -74,71 +75,11 @@ export function Studio({lesson,si,start,onSource}:{lesson:LessonDetail;si:boolea
  {tool===3&&<Drill path={"/lessons/"+lesson.id+"/drill"} start={start} si={si}/>}
  {tool===2&&<Cards lesson={lesson} cards={state.cards} save={cards=>save({cards})}/>}
  {tool===1&&(slides.length>0?<Deck slides={slides} initial={state.slide} store={slide=>save({slide})}/>:<StudioEmpty si={si}/>)}
- {tool===0&&<AudioLesson lesson={lesson} si={si} initial={state.audio} store={audio=>save({audio})}/>}
+ {tool===0&&<StudioAudio materials={materials} si={si} initial={state.audio} store={audio=>save({audio})} onSource={showSource}/>}
  {tool>=0&&!slides.length&&lesson.content.references[0]&&<button className="secondary studio-source-link" onClick={()=>showSource(lesson.content.references[0].pdf_page)}>{si?"මුල් පෙළපොත":"Open textbook"}</button>}
  </div></div>
  </dialog>
  </>
-}
-
-
-function AudioLesson({lesson,si,initial,store}:{lesson:LessonDetail;si:boolean;initial:number;store:(n:number)=>void}){
- const [lang,language]=useState(si && lesson.content.blocks?.length?"si":"en");
- const [speed,rate]=useState(1);
- const [mode,change]=useState("medium");
- const [index,jump]=useState(initial);
- const [status,setStatus]=useState("idle");
- const [voices,list]=useState<SpeechSynthesisVoice[]>([]);
- const parts=(lang==="si" && lesson.content.blocks?.length ?
- lesson.content.blocks.map(b=>b.paragraphs.join(" ")).slice(0,mode==="short"?1:mode==="medium"?5:undefined)
- : lesson.content.notes[mode as "short"|"medium"|"detailed"] ?? lesson.content.sections.flatMap(s=>s.paragraphs))
- .flatMap(p=>p.split(/(?<=[.?!])\s+/u)).filter(Boolean);
- const position=Math.max(0,Math.min(index,parts.length-1));
- const token=useRef(0);
- useEffect(()=>{
-  const synth=window.speechSynthesis;
-  if(!synth)return;
-  const load=()=>list(synth.getVoices());
-  load();synth.addEventListener("voiceschanged",load);
-  const counter=token;
-  return ()=>{counter.current++;synth.cancel();synth.removeEventListener("voiceschanged",load)};
- },[]);
- function stop(){token.current++;window.speechSynthesis?.cancel();setStatus("idle")}
- function play(at:number){
-  stop();
-  const version=token.current;
-  const voice=voices.find(v=>v.lang.startsWith(lang));
-  if(!voice || at<0)return;
-  function speak(n:number){
-   if(version!==token.current)return;
-   if(n>=parts.length){setStatus("idle");return}
-   jump(n);store(n);
-   const speech=new SpeechSynthesisUtterance(parts[n]);
-   speech.voice=voice!;speech.lang=voice!.lang;speech.rate=speed;
-   speech.onend=()=>speak(n+1);
-   speech.onerror=()=>{if(version===token.current)setStatus("error")};
-   window.speechSynthesis.speak(speech);
-  }
-  setStatus("playing");speak(at);
- }
- return <section>
- <div className="studio-tools">
- <select aria-label="Language" value={lang} onChange={e=>{stop();language(e.target.value);jump(0)}}>
- <option value="en">English</option><option value="si">සිංහල</option></select>
- <select aria-label="Length" value={mode} onChange={e=>{stop();change(e.target.value);jump(0)}}>
- {Object.keys(lesson.content.notes).map(v=><option key={v}>{v}</option>)}</select>
- <select aria-label="Speed" value={speed} onChange={e=>{stop();rate(+e.target.value)}}>{[.75,1,1.25,1.5,2].map(v=><option key={v} value={v}>{v}×</option>)}</select>
- </div>
- <input type="range" aria-label="Sentence" min={0} max={Math.max(parts.length-1,0)} value={Math.max(position,0)} onChange={e=>{stop();jump(+e.target.value);store(+e.target.value)}}/>
- {parts.length>0&&voices.some(v=>v.lang.startsWith(lang))?<button className="primary" onClick={()=>{
- if(status==="playing"){speechSynthesis.pause();setStatus("paused")}
- else if(status==="paused"){speechSynthesis.resume();setStatus("playing")}
- else play(position);
- }}>{status==="playing"?"Pause":status==="paused"?"Resume":"Play"}</button>:<p>Voice unavailable on this device · Transcript</p>}
- {status==="error"&&<p role="alert">Playback failed</p>}
- <p>{position+1} / {parts.length}</p><p lang={lang}>{parts[position]}</p>
- <details><summary>Transcript</summary>{parts.map((p,i)=><p key={i}>{p}</p>)}</details>
- </section>
 }
 
 
