@@ -2,6 +2,7 @@ import { BookOpen, ListTree } from "lucide-react";
 import { useEffect, useMemo, useRef, useState } from "react";
 import type { Language } from "../lib/api";
 import { readingText, studyText } from "../lib/lesson-text";
+import type { Concept } from "../lib/studio-content";
 import { LessonFigure } from "./lesson-figure";
 
 type Text = { kind: "heading" | "paragraph" | "list_item"; text: string };
@@ -25,12 +26,14 @@ const copy = {
     contents: "In this chapter", page: "Page", original: "Open textbook page", figure: "Textbook figure",
     table: "Textbook table", review: "Check unclear text against the original page.",
     empty: "Open the original page to read this material.", unavailable: "The image is unavailable. Open the textbook page.",
+    overview: "Chapter study notes", unreadable: "Read this page in the original textbook.",
     scan: "Some text was transcribed from scans. Use the page links to check formulas or unclear text.",
   },
   si: {
     contents: "මෙම පරිච්ඡේදයේ", page: "පිටුව", original: "පෙළපොත් පිටුව අරින්න", figure: "පෙළපොත් රූපය",
     table: "පෙළපොත් වගුව", review: "අපැහැදිලි පෙළ මුල් පිටුව සමඟ සසඳන්න.",
     empty: "මෙම කොටස කියවීමට මුල් පිටුව අරින්න.", unavailable: "රූපය ලබාගත නොහැක. පෙළපොත් පිටුව අරින්න.",
+    overview: "පාඩමේ අධ්‍යයන සටහන්", unreadable: "මෙම පිටුව මුල් පෙළපොතෙන් කියවන්න.",
     scan: "පෙළෙහි කොටසක් ස්කෑන් පිටුවලින් ලබාගෙන ඇත. සූත්‍ර හෝ අපැහැදිලි පෙළ මුල් පිටුවෙන් පරීක්ෂා කරන්න.",
   },
 };
@@ -40,22 +43,25 @@ function pageFromHash(): number | undefined {
   return match ? Number(match[1]) : undefined;
 }
 
-export function ChapterNotes({ id, pages: sourcePages, language, contentLanguage, open }: {
+export function ChapterNotes({ id, pages: sourcePages, language, contentLanguage, overview, unreadablePages, open }: {
   id: number;
   pages: ReaderPage[];
   language: Language;
   contentLanguage: "si" | "en" | "mixed";
+  overview?: Concept[];
+  unreadablePages?: number[];
   open: (page: ReaderPage) => void;
 }) {
   const t = copy[language];
   const pages = useMemo(() => sourcePages.map(page => {
     if (!page.ocr) return page;
+    if (unreadablePages?.includes(page.page)) return { ...page, title: undefined, items: [] };
     const clean = (text: string) => readingText(text, true);
     const heading = (text: string) => contentLanguage === "mixed" ? clean(text) : studyText(text, contentLanguage, true);
     return { ...page, title: page.title ? heading(page.title) : undefined, items: page.items.map(item =>
       "text" in item ? { ...item, text: item.kind === "heading" ? heading(item.text) ?? "" : clean(item.text) }
         : { ...item, caption: item.caption ? clean(item.caption) || null : null }) };
-  }), [contentLanguage, sourcePages]);
+  }), [contentLanguage, sourcePages, unreadablePages]);
   const root = useRef<HTMLDivElement>(null);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [active, setActive] = useState(pages[0].page);
@@ -151,6 +157,13 @@ export function ChapterNotes({ id, pages: sourcePages, language, contentLanguage
       </nav>
     </aside>
     <div className="notes-pages">
+      {!!overview?.length && <details className="notes-sheet lesson-editorial" open lang={contentLanguage}>
+        <summary>{t.overview}</summary>
+        <ul>{overview.map(concept => <li key={concept.title}>
+          <strong>{concept.title}</strong><span>{concept.points[0]}</span>
+          {concept.page && <a href={`#page-${concept.page}`}>{t.page} {concept.page}</a>}
+        </li>)}</ul>
+      </details>}
       {pages.some(page => page.ocr) && <p className="notes-scan-hint">{t.scan}</p>}
       {pages.map(page => <section className="notes-sheet" id={`page-${page.page}`} tabIndex={-1}
         aria-labelledby={`notes-heading-${id}-${page.page}`} data-reader-page={page.page} key={page.page}>
@@ -163,7 +176,8 @@ export function ChapterNotes({ id, pages: sourcePages, language, contentLanguage
             <BookOpen size={16} aria-hidden="true" />{pageLabel(page)}
           </button>
         </header>
-        {page.needs_review && <p className="notes-source-hint">{page.items.length ? t.review : t.empty}</p>}
+        {!page.items.length ? <p className="notes-source-hint">{t.unreadable}</p> :
+          page.needs_review && <p className="notes-source-hint">{t.review}</p>}
         <div className="notes-text" lang={contentLanguage === "mixed" ? undefined : contentLanguage}>
           {page.items.map((item, index) => {
             if ("text" in item && !item.text) return null;

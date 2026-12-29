@@ -8,6 +8,7 @@ import { useEffect, useState } from "react";
 import { api, apiJson, type Language, type Subject } from "../lib/api";
 import type { TextbookReference } from "../lib/exam";
 import { contentLanguage, readingText, studyText } from "../lib/lesson-text";
+import { editorialLesson } from "../lib/studio-editorial";
 import { subjectPath } from "../lib/navigation";
 
 type Page = { pdf_page: number; printed_page?: string; label: string };
@@ -233,6 +234,7 @@ export function LessonDesk({ subject, language, lessonId, noteVariant, go, onSou
       value.normalize().toLowerCase().includes(search.trim().normalize().toLowerCase())));
   const blocks = lesson?.content.blocks ?? [];
   const reader = lesson?.content.reader ?? [];
+  const editorial = lesson ? editorialLesson(lesson) : undefined;
   const chapters = [...new Set(filtered.map(item => item.chapter))];
 
   return <section className={lesson ? `learning-page open-book${reader.length ? " has-chapter-notes" : ""}` : "learning-page"}>
@@ -292,7 +294,7 @@ export function LessonDesk({ subject, language, lessonId, noteVariant, go, onSou
       <div className="lesson-spread">
         <article lang={lesson.language === "mixed" ? undefined : lesson.language}>
           {reader.length > 0 ? <ChapterNotes key={lesson.id} id={lesson.id} pages={reader} language={language}
-            contentLanguage={studyLanguage} open={page => onSource({
+            contentLanguage={studyLanguage} overview={editorial?.concepts} unreadablePages={editorial?.unreadablePages} open={page => onSource({
               document_id: lesson.document_id, book: lesson.title, pdf_page: page.page,
               printed_page: page.printed_page ?? undefined, chapter: lesson.chapter, kind: "textbook",
             })} /> : blocks.length > 0 && <ChapterReader key={lesson.id} blocks={blocks} language={language}

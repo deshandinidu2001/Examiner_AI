@@ -1307,6 +1307,11 @@ button:disabled { opacity: .65; cursor: default; }
 .notes-source { display: inline-flex; align-items: center; gap: 6px; font-size: .82rem; }
 .notes-source-hint, .notes-scan-hint { color: var(--muted); font-size: .88rem; }
 .notes-source-hint { margin-bottom: 12px; }
+.lesson-editorial { background: var(--sage); }
+.lesson-editorial summary { cursor: pointer; font-weight: 700; font-size: 1.1rem; }
+.lesson-editorial li { margin-top: 12px; line-height: 1.7; }
+.lesson-editorial li span { display: block; }
+.lesson-editorial a { color: var(--accent-ink); font-size: .86rem; text-decoration: underline; }
 .notes-text { overflow-wrap: anywhere; }
 .notes-text p { margin-block: 0 12px; line-height: 1.75; }
 .notes-text:lang(si) p { line-height: 1.95; }

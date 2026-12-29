@@ -1,6 +1,7 @@
 import type { LessonDetail } from "../components/lesson-desk";
 import type { Language } from "./api";
 import { contentLanguage, studyText } from "./lesson-text";
+import { editorialLesson, type EditorialQuestion } from "./studio-editorial";
 
 export type Concept = {
   title: string;
@@ -10,7 +11,7 @@ export type Concept = {
   prompt?: string;
 };
 
-export type StudioMaterials = { language: Language; concepts: Concept[] };
+export type StudioMaterials = { language: Language; concepts: Concept[]; questions?: EditorialQuestion[] };
 
 export function studyPoints(text: string[], language: Language, scan = false): string[] {
   const segmenter = new Intl.Segmenter(language, { granularity: "sentence" });
@@ -28,6 +29,8 @@ export function studyPoints(text: string[], language: Language, scan = false): s
 
 export function lessonMaterials(lesson: LessonDetail): StudioMaterials {
   const language = contentLanguage(lesson.title, lesson.language);
+  const editorial = editorialLesson(lesson);
+  if (editorial) return { language, ...editorial };
   const concepts: Concept[] = [];
   const seen = new Set<string>();
   const pageLabel = (page: number) => `${language === "si" ? "පිටුව" : "Page"} ${page}`;
