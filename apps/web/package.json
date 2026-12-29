@@ -11,7 +11,7 @@
     "prebuild": "node scripts/copy-pdf-assets.mjs",
     "build": "next build",
     "lint": "eslint . --max-warnings 0",
-    "test": "tsx --test tests/page.test.tsx",
+    "test": "tsx --test tests/page.test.tsx tests/studio.test.ts",
     "test:e2e": "playwright test"
   },
   "dependencies": {

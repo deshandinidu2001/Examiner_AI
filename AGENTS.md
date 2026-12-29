@@ -504,3 +504,20 @@ Planned steps 01–24 cover navigation, extraction, lessons, study tools, practi
 | 6 | Done | `feat(web): add the continuous textbook notes reader` introduces a linked outline, selectable chapter text, original artwork, and a compact outline on narrow screens. |
 | 7 | Done | `feat(web): connect textbook notes to lesson navigation and tools` adds grade-aware chapter switching, remembers a chapter page, and connects the new reader to Study Desk and Studio links. |
 | 8 | Done | `test(learning): verify textbook notes across the six subjects` checks complete chapter ranges, original assets, mobile navigation, and the six local subject catalogues. The reader flags transcribed pages and distinguishes section headings from decimal measurements. |
+
+### Studio and study dashboard redesign
+
+1. Identify OCR artifacts and validate the language of study material.
+2. Apply text cleanup to the lesson reader, with original pages as references.
+3. Build shared, source-linked concepts for all Studio views.
+4. Add original Sinhala study material for the reported chapters.
+5. Create the Studio workspace and accessible tool navigation.
+6. Redesign Audio Overview around language-matched narration and transcripts.
+7. Redesign Slide Deck and source-page navigation.
+8. Redesign Flashcards and spaced recall.
+9. Redesign Quiz with answer explanations and self-checks.
+10. Redesign Short Note and personal annotations.
+11. Redesign Mind Map and concept navigation.
+12. Redesign My Study Plan.
+13. Redesign Progress and its charts.
+14. Verify the redesign and document coverage.
