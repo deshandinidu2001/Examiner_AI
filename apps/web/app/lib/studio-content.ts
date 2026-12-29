@@ -9,6 +9,7 @@ export type Concept = {
   page?: number;
   image?: string;
   prompt?: string;
+  group?: string;
 };
 
 export type StudioMaterials = { language: Language; concepts: Concept[]; questions?: EditorialQuestion[] };

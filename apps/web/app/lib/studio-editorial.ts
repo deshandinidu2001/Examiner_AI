@@ -1,10 +1,12 @@
 import type { LessonDetail } from "../components/lesson-desk";
 import type { Concept } from "./studio-content";
+import { reportedLessons } from "./studio-reported-lessons";
 
 export type EditorialQuestion = { stem: string; choices: string[]; answer: number; why: string; page: number };
-type Edition = { concepts: Concept[]; questions: EditorialQuestion[]; unreadablePages?: number[] };
+export type Edition = { concepts: Concept[]; questions: EditorialQuestion[]; unreadablePages?: number[] };
 
 const gradeTenSinhala: Record<string, Edition> = {
+  ...reportedLessons,
   "අතීතයෙන් කතාවක්": {
     concepts: [
       { title: "අවස්ථාවට ගැළපෙන කථනය", page: 11, prompt: "කතාවක් සකස් කිරීමට පෙර සැලකිලිමත් විය යුතු කරුණු මොනවා ද?", points: [
