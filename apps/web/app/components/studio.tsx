@@ -19,6 +19,7 @@ export function Studio({lesson,si,start,onSource}:{lesson:LessonDetail;si:boolea
  const [tool,setTool]=useState(()=>typeof window==="undefined"?-1:names.findIndex(n=>window.location.hash==="#studio-"+encodeURIComponent(n)));
  const dialog=useRef<HTMLDialogElement>(null);
  const trigger=useRef<HTMLElement|null>(null);
+ const edits=useRef<Partial<State>>({});
  const [state,setState]=useState<State>({saved:[],memo:"",slide:0,audio:0,cards:{}});
  const [failed,setFailed]=useState(false);
  const materials=useMemo(()=>lessonMaterials(lesson),[lesson]);
@@ -29,20 +30,29 @@ export function Studio({lesson,si,start,onSource}:{lesson:LessonDetail;si:boolea
    if(!response.ok)throw Error();
    const value=await response.json();
    if(!request.signal.aborted && value.cards){
-    setState(value);
+    setState({...value,...edits.current});
     if(names.some(n=>window.location.hash==="#studio-"+encodeURIComponent(n)))dialog.current?.showModal();
    }
   }).catch(()=>{if(!request.signal.aborted){setFailed(true);if(window.location.hash.startsWith("#studio-"))dialog.current?.showModal()}});
   return ()=>request.abort();
  },[path]);
+ useEffect(()=>{
+  const active=dialog.current?.querySelector(".studio-nav button[aria-current]");
+  const nav=active?.parentElement;
+  if(!active||!nav||nav.scrollWidth<=nav.clientWidth)return;
+  const viewport=nav.getBoundingClientRect();
+  const button=active.getBoundingClientRect();
+  if(button.right>viewport.right)nav.scrollLeft+=button.right-viewport.right+6;
+  else if(button.left<viewport.left)nav.scrollLeft+=button.left-viewport.left-6;
+ },[tool]);
  const pending=useRef(Promise.resolve());
  function save(change:Partial<State>){
   const optimistic=change.memo===undefined;
-  if(optimistic)setState(old=>({...old,...change}));
+  if(optimistic){edits.current={...edits.current,...change};setState(old=>({...old,...change}));}
   const result=pending.current.then(async()=>{
    const response=await apiJson(path,"PUT",change);
    if(!response.ok)throw Error();
-   if(!optimistic)setState(old=>({...old,...change}));
+   if(!optimistic){edits.current={...edits.current,...change};setState(old=>({...old,...change}));}
    setFailed(false);
    return true;
   }).catch(()=>{setFailed(true);return false});
@@ -69,12 +79,13 @@ export function Studio({lesson,si,start,onSource}:{lesson:LessonDetail;si:boolea
  <Icon size={18} aria-hidden="true"/><span>{labels[i]}{state.saved.includes(names[i])&&<span aria-hidden="true"> ★</span>}</span></button>)}</div>
  {failed&&<small role="alert">{si?"සුරැකීම පරීක්ෂා කරන්න":"Check your connection to sync changes."}</small>}
  </details>
- <dialog className="studio-modal studio-workspace" ref={dialog} aria-labelledby="studio-workspace-title" onClose={()=>{
+ <dialog className="studio-modal studio-workspace" ref={dialog} aria-labelledby="studio-tool-label studio-workspace-title" onClose={()=>{
   setTool(-1);
   if(window.location.hash.startsWith("#studio-"))window.history.replaceState(window.history.state,"",window.location.pathname);
   trigger.current?.focus({preventScroll:true});
  }}>
- <header className="studio-workspace-header"><div><p>{toolTitle}</p><h2 id="studio-workspace-title" lang={materials.language}>{lesson.title}</h2></div>
+ <header className="studio-workspace-header"><div><p id="studio-tool-label">{toolTitle}</p><h2 id="studio-workspace-title" lang={materials.language}>{lesson.title}</h2>
+ {failed&&<p role="alert">{si?"වෙනස්කම් සමමුහුර්ත කිරීමට සබැඳිය පරීක්ෂා කරන්න.":"Check your connection to sync changes."}</p>}</div>
  <div className="studio-actions">
  <button className="secondary" aria-pressed={pinned} aria-label={si?"සුරකින්න":"Save material"} onClick={()=>save({saved:pinned?state.saved.filter(s=>s!==names[tool]):[...state.saved,names[tool]]})}><Bookmark size={18} fill={pinned?"currentColor":"none"}/></button>
  <button className="secondary" aria-label={si?"වසන්න":"Close"} onClick={()=>dialog.current?.close()}><X size={18}/></button></div></header>

@@ -507,6 +507,8 @@ Planned steps 01–24 cover navigation, extraction, lessons, study tools, practi
 
 ### Studio and study dashboard redesign
 
+See [Studio and dashboard workflows](docs/studio-redesign.md) for material selection, textbook source links, and verification commands.
+
 1. Identify OCR artifacts and validate the language of study material.
 2. Apply text cleanup to the lesson reader, with original pages as references.
 3. Build shared, source-linked concepts for all Studio views.

@@ -3,7 +3,8 @@ import type { Language } from "./api";
 const sinhala = /[\u0D85-\u0DC6]/u;
 const latin = /\p{Script=Latin}/u;
 const otherScript = /[\p{Script=Tamil}\p{Script=Devanagari}\p{Script=Cyrillic}\p{Script=Han}]/u;
-const visibleOcrDamage = /[\uFFFD\p{Co}]|\b(?:GIWIO|SSSIPOTIO|avGav|2EIO|aBoaxss|gfomEe)\b/giu;
+const visibleOcrDamage = /[\uFFFD\p{Co}]|\b(?:GIWIO|SSSIPOTIO|avGav(?: Few)?|2EIO|aBoaxss|gfomEe)\b/giu;
+const reportedShortArtifacts = /\b(?:Ew|wR)\b/gu;
 const unevenCaps = /\b[a-z][a-zA-Z]*[A-Z][a-zA-Z]*[A-Z][a-zA-Z]{2,}\b/g;
 const genericDirections = /^(?:පාඩම කියවා මුල් පෙළපොතේ අදාළ උදාහරණ හා අභ්‍යාස බලන්න|Read the chapter and use the original textbook for examples and exercises)[.!]?$/iu;
 
@@ -15,7 +16,8 @@ export function contentLanguage(title: string, declared: Language | "mixed"): La
 export function readingText(text: string, fromScan: boolean): string {
   const normalized = text.normalize("NFC");
   if (!fromScan) return normalized;
-  return normalized.replace(/\bBODHI\s+2EIO\b/giu, "").replace(visibleOcrDamage, "").replace(unevenCaps, "")
+  return normalized.replace(/\bBODHI\s+2EIO\b/giu, "").replace(visibleOcrDamage, "")
+    .replace(reportedShortArtifacts, "").replace(unevenCaps, "")
     .replace(/[^\S\n]{2,}/gu, " ").trim();
 }
 

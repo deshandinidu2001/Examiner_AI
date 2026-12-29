@@ -25,8 +25,10 @@ export function StudioQuiz({ path, materials, si, timed, start, onSource }: {
   const [revealed, setRevealed] = useState(false);
   const [load, reload] = useState(0);
   const language = materials.language;
+  const localQuestions = Boolean(materials.questions?.length);
 
   useEffect(() => {
+    if (localQuestions) return;
     const request = new AbortController();
     api(path, { signal: request.signal }).then(async response => {
       if (!response.ok) throw Error();
@@ -34,7 +36,7 @@ export function StudioQuiz({ path, materials, si, timed, start, onSource }: {
       if (!request.signal.aborted) setResult({ rows, failed: false });
     }).catch(() => { if(!request.signal.aborted) setResult({ rows: [], failed: true }); });
     return () => request.abort();
-  }, [path, load]);
+  }, [path, load, localQuestions]);
 
   const published = result?.rows.flatMap(question => {
     const stem = studyText(question.stem, language, true);

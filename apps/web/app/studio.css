@@ -27,7 +27,7 @@
 .studio-actions button { display: grid; place-items: center; min-width: 40px; min-height: 40px; padding: 7px; }
 .studio-actions button[aria-pressed="true"] { color: var(--accent-ink); background: var(--accent-wash); }
 .studio-workspace-main { display: grid; grid-template-columns: minmax(150px, 196px) minmax(0, 1fr); align-items: start; }
-.studio-nav { display: grid; gap: 4px; padding: 14px 10px; align-self: stretch; border-inline-end: 1px solid var(--border); }
+.studio-nav { display: grid; gap: 4px; padding: 14px 10px; align-content: start; align-self: stretch; border-inline-end: 1px solid var(--border); }
 .studio-nav button { display: flex; align-items: center; gap: 9px; min-height: 44px; padding: 9px; text-align: start; font-size: .87rem; color: var(--muted); border-radius: 8px; }
 .studio-nav button[aria-current="page"] { color: var(--accent-ink); background: var(--accent-wash); font-weight: 650; }
 .studio-nav button:hover { color: var(--ink); background: var(--surface-soft); }
@@ -131,7 +131,7 @@
 }
 @media (prefers-reduced-motion: no-preference) {
   .studio-workspace[open] { animation: studio-open 160ms ease-out; }
-  @keyframes studio-open { from { opacity: .55; transform: translateY(6px); } }
+  @keyframes studio-open { from { transform: translateY(6px); } }
 }
 @media print {
   .studio-workspace[open] .studio-nav, .studio-actions, .studio-no-print { display: none !important; }
