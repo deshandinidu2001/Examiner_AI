@@ -2,8 +2,10 @@
 import {LessonInsights} from "./lesson-insights";
 import {useEffect,useState} from "react";
 import {Bar,BarChart,Line,LineChart,ResponsiveContainer,Tooltip,XAxis,YAxis} from "recharts";
+import { ArrowUpRight, ClipboardCheck, Clock3, Target } from "lucide-react";
 import type {Language,Subject} from "../lib/api";
 import {examRequest,timerLabel} from "../lib/exam";
+import {Sketch} from "./choice";
 
 type Item={id:number;number:number;topic?:string;chapter?:number;grade?:number;time:number|null;awarded:number|null;possible:number;skipped:boolean};
 type Entry={id:number;paper:number|null;year:number|null;mode:string;date:string;seconds:number;earned:number;possible:number;ai:boolean;pending:boolean;items:Item[]};
@@ -19,15 +21,17 @@ function groups<T>(items:T[],group:(x:T)=>string){
   }
   return [...index.values()];
 }
-function Chart({rows,title,line=false}:{rows:{name:string;value:number}[];title:string;line?:boolean}){
-  const axes=<><XAxis dataKey="name" fontSize={12}/><YAxis width={42} fontSize={12}/><Tooltip/></>;
+function Chart({rows,title,line=false,si}:{rows:{name:string;value:number}[];title:string;line?:boolean;si:boolean}){
+  const axes=<><XAxis dataKey="name" fontSize={11} tickMargin={6}/><YAxis width={44} fontSize={11}/><Tooltip/></>;
   return <figure className="report-card">
     <figcaption>{title}</figcaption>
     <ResponsiveContainer width="100%" height={195} minWidth={0}>
-      {line?<LineChart data={rows}>{axes}<Line name={title} dataKey="value" stroke="#51459e" strokeWidth={3}/></LineChart>
-        :<BarChart data={rows}>{axes}<Bar name={title} dataKey="value" fill="#6258ab" maxBarSize={44} radius={[6,6,0,0]}/></BarChart>}
+      {line?<LineChart data={rows}>{axes}<Line name={title} dataKey="value" stroke="#51459e" strokeWidth={3} isAnimationActive={false}/></LineChart>
+        :<BarChart data={rows}>{axes}<Bar name={title} dataKey="value" fill="#6258ab" maxBarSize={44} radius={[6,6,0,0]} isAnimationActive={false}/></BarChart>}
     </ResponsiveContainer>
-    <p className="muted">{rows.map(r=>r.name+" · "+r.value).join("　")}</p>
+    <details className="report-chart-data"><summary>{si ? "ප්‍රස්තාර දත්ත" : "Chart data"}</summary>
+      <dl>{rows.map((row,i)=><div key={i}><dt>{row.name}</dt><dd>{row.value}</dd></div>)}</dl>
+    </details>
   </figure>
 }
 function Comparison({list,si}:{list:Entry[];si:boolean}){
@@ -65,35 +69,41 @@ export function ProgressDesk({language,subject,go,review}:{language:Language;sub
   const [failed,fail]=useState(false);
   const [more,next]=useState<number>();
   const [cursor,load]=useState<number>();
+  const [request,retry]=useState(0);
   useEffect(()=>{
     let active=true;
     examRequest<Record<string,Entry>>("/progress/"+subject.id+(cursor?"?before="+cursor:""))
       .then(data=>{
         if(!active)return;
         const rows=Object.values(data);
-        set(old=>[...rows,...old]);
+        set(old=>[...rows,...old.filter(existing=>!rows.some(row=>row.id===existing.id))]);
         next(rows.length===50?Math.min(...Object.keys(data).map(Number)):undefined);
       }).catch(()=>{if(active)fail(true)}).finally(()=>{if(active)wait(false)});
     return ()=>{active=false};
-  },[subject.id,cursor]);
+  },[subject.id,cursor,request]);
   const records=all.filter(a=>(!year||a.year===+year)&&(!mode||a.mode===mode)&&(!date||Date.parse(a.date)>=Date.parse(date+"T00:00:00+05:30")));
   const papers=records.filter(r=>r.paper&&!r.pending&&r.possible>0);
   const sets=groups(papers,key);
   const observations=records.flatMap(a=>a.items.filter(q=>q.awarded!==null).map(q=>({...q,session:a.id,year:a.year})));
   const timed=observations.filter(q=>q.time!==null);
   const points=groups(observations.filter(q=>q.topic),q=>String(q.chapter??q.topic));
+  const hasFilters=Boolean(year||mode||date);
+  const empty=!records.length||tab===1&&!records.some(a=>a.paper)||tab===2&&!points.length||tab===3&&!observations.some(q=>!correct(q));
+  function clearFilters(){pick("");type("");since("")}
   const open=(id:number)=>review(id).catch(()=>fail(true));
   const title=(a:Entry)=>[a.year,modes[a.mode],a.ai?(si?"AI ඇස්තමේන්තුව":"AI estimate"):""].filter(Boolean).join(" · ");
   const history=(a:Entry)=><button className="timeline" key={a.id} onClick={()=>open(a.id)}>
     <strong>{title(a)}</strong><time>{new Date(a.date).toLocaleDateString(si?"si-LK":"en-GB",{timeZone:"Asia/Colombo"})}</time>
     <span>{timerLabel(a.seconds)}</span><b>{a.pending?(si?"අසම්පූර්ණ":"Partial")+(a.possible?" · "+a.earned+" / "+a.possible:""):a.earned+" / "+a.possible} ↗</b></button>;
   const distribution=si?["නිවැරදි","වැරදි","මඟ හැරුණු"]:["Correct","Incorrect","Skipped"];
-  return <section className="report-page">
-    <p>{si?subject.name_si:subject.name_en}</p>
-    <h2 className="page-title">{si?"ප්‍රගතිය":"Progress"}</h2>
+  return <section className="report-page progress-desk">
+    <header className="progress-hero"><div>
+      <p>{si?subject.name_si:subject.name_en}</p><h2 className="page-title">{si?"ප්‍රගතිය":"Progress"}</h2>
+    </div><Sketch art={9}/></header>
     <LessonInsights si={si} subject={subject}/>
-    <div className="segments">{tabs.map((t,i)=><button key={t} aria-pressed={i===tab} onClick={()=>show(i)}>{t}</button>)}</div>
-    <div className="report-tools">
+    <div className="progress-controls">
+    <div className="segments" aria-label={si?"ප්‍රගති දර්ශන":"Progress views"}>{tabs.map((t,i)=><button key={t} aria-pressed={i===tab} onClick={()=>show(i)}>{t}</button>)}</div>
+    <div className="report-tools progress-filters">
       <select aria-label={si?"වර්ෂය":"Year"} value={year} onChange={e=>pick(e.target.value)}>
         <option value="">{si?"සියලු වර්ෂ":"All years"}</option>
         {[...new Set(all.map(a=>a.year))].filter(Boolean).map(y=><option key={y}>{y}</option>)}
@@ -103,30 +113,38 @@ export function ProgressDesk({language,subject,go,review}:{language:Language;sub
         {Object.keys(modes).map(m=><option key={m} value={m}>{modes[m]}</option>)}
       </select>
       <label>{si?"සිට":"From"} <input type="date" value={date} onChange={e=>since(e.target.value)}/></label>
+      {hasFilters&&<button className="secondary" onClick={clearFilters}>{si?"පෙරහන් ඉවත් කරන්න":"Clear filters"}</button>}
     </div>
-    {failed && <p role="alert">{si?"නැවත උත්සාහ කරන්න":"Could not open report. Reload to retry."}</p>}
-    {busy && <progress/>}
+    </div>
+    {failed && <div className="catalogue-message" role="alert">{si?"ප්‍රගතිය ලබාගත නොහැක.":"Could not load this report."}
+      <button className="secondary" onClick={()=>{fail(false);wait(true);retry(n=>n+1);}}>{si?"නැවත උත්සාහ කරන්න":"Try again"}</button>
+    </div>}
+    {busy && <progress aria-label={si?"ප්‍රගතිය ලබාගනිමින්":"Loading progress"}/>}
     {more && <p>{si?"පූරණය කළ වාර පමණි":"Totals cover loaded attempts only."}</p>}
     {more && <button className="secondary" disabled={busy} onClick={()=>{wait(true);load(more)}}>{si?"පෙර වාර":"Load earlier attempts"}</button>}
-    {!busy&&!failed&&(!records.length||tab===1&&!records.some(a=>a.paper)||tab===2&&!points.length||tab===3&&!observations.some(q=>!correct(q)))&&
-      <p>{si?"ගැළපෙන ප්‍රතිඵල නැත":"No matching results yet."}</p>}
+    {!busy&&!failed&&empty&&<section className="progress-empty">
+      <Sketch art={8}/><div><h3>{si?"ගැළපෙන ප්‍රතිඵල නැත":"No matching results yet."}</h3>
+        {!hasFilters&&<button className="secondary" onClick={()=>go(`/subjects/${subject.slug}/papers`)}>{si?"පත්‍ර පුහුණුව අරින්න":"Open Paper Practice"} <ArrowUpRight size={15} aria-hidden="true"/></button>}
+      </div>
+    </section>}
     {tab===0 && !!records.length && <>
-      <div className="score-band"><strong>{papers.length} {si?"ඇගයූ පත්‍ර":"graded papers"}</strong>
-        <span>{timerLabel(records.reduce((s,r)=>s+r.seconds,0))} {si?"මුළු කාලය":"total time"}</span>
-        {!!timed.length&&<span>{Math.round(timed.reduce((s,q)=>s+Number(q.time),0)/timed.length)} s / {si?"ප්‍රශ්නය":"question"}</span>}
+      <div className="progress-metrics">
+        <div><ClipboardCheck size={21} aria-hidden="true"/><span>{si?"ඇගයූ පත්‍ර":"Graded papers"}</span><strong>{papers.length}</strong></div>
+        <div><Clock3 size={21} aria-hidden="true"/><span>{si?"මුළු කාලය":"Total time"}</span><strong>{timerLabel(records.reduce((s,r)=>s+r.seconds,0))}</strong></div>
+        {!!timed.length&&<div><Target size={21} aria-hidden="true"/><span>{si?"ප්‍රශ්නයකට තත්පර":"Seconds per question"}</span><strong>{Math.round(timed.reduce((s,q)=>s+Number(q.time),0)/timed.length)}</strong></div>}
       </div>
       <div className="report-grid">
-        {!!observations.length && <Chart title={si?"පිළිතුරු":"Answers"} rows={distribution.map((name,i)=>({name,value:observations.filter(q=>(q.skipped?2:correct(q)?0:1)===i).length}))}/>}
-        <Chart title={si?"කාලය (මිනිත්තු)":"Minutes per attempt"} rows={records.map(a=>({name:"#"+a.id,value:+(a.seconds/60).toFixed(1)}))}/>
-        {groups(papers,a=>a.mode+"-"+a.possible+"-"+a.ai).map(g=><Chart key={g[0].id} title={modes[g[0].mode]+" · %"} rows={g.map(a=>({name:a.year+" #"+a.id,value:Math.round(100*a.earned/a.possible)}))}/>)}
+        {!!observations.length && <Chart si={si} title={si?"පිළිතුරු":"Answers"} rows={distribution.map((name,i)=>({name,value:observations.filter(q=>(q.skipped?2:correct(q)?0:1)===i).length}))}/>}
+        <Chart si={si} title={si?"කාලය (මිනිත්තු)":"Minutes per attempt"} rows={records.map(a=>({name:"#"+a.id,value:+(a.seconds/60).toFixed(1)}))}/>
+        {groups(papers,a=>a.mode+"-"+a.possible+"-"+a.ai).map(g=><Chart si={si} key={g[0].id} title={modes[g[0].mode]+" · %"} rows={g.map(a=>({name:a.year+" #"+a.id,value:Math.round(100*a.earned/a.possible)}))}/>)}
       </div>
       {timed.sort((a,b)=>Number(b.time)-Number(a.time)).slice(0,3).map(q=><p key={q.session+"-"+q.id}>{si?"දිගුම කාලය":"Most time"} · #{q.session} Q{q.number} · {q.time}s</p>)}
     </>}
     {tab===1&&records.filter(a=>a.paper&&a.pending).map(history)}
-    {tab===1&&sets.map(g=><section key={g[0].id}>
+    {tab===1&&sets.map(g=><section className="report-paper-set" key={g[0].id}>
       <h3>{title(g[0])} · {si?"සාමාන්‍ය":"Mean"} {+(g.reduce((s,a)=>s+a.earned,0)/g.length).toFixed(2)} · {si?"හොඳම":"Best"} {Math.max(...g.map(a=>a.earned))}/{g[0].possible}</h3>
       {g.map(history)}
-      {g.length>1&&<><Chart line title={title(g[0])} rows={g.map((a,i)=>({name:"#"+(i+1),value:a.earned}))}/>
+      {g.length>1&&<><Chart si={si} line title={title(g[0])} rows={g.map((a,i)=>({name:"#"+(i+1),value:a.earned}))}/>
         <Comparison key={g.map(a=>a.id).join()} list={g} si={si}/></>}
     </section>)}
     {tab===2&&points.sort((a,b)=>(a[0].grade??99)-(b[0].grade??99)).map(g=>{
