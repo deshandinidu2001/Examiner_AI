@@ -7,7 +7,7 @@ from sqlalchemy import create_engine, select
 from sqlalchemy.orm import Session
 
 from app.db.config import DatabaseSettings
-from app.ingest.studio_ai import Draft
+from app.ingest.studio_ai import Draft, lesson_language
 from app.ingest.studio_build import draft_path
 from app.models import Lesson, LessonQuestion, McqOption, Question, RubricPoint, TextbookChunk
 from app.schemas.learning import LessonContent
@@ -35,14 +35,17 @@ def install(db, row):
     subject = db.get(Document, source.document_id).subject_id
     current = lesson_questions(db, row.id, subject)
     seen = [q.text.lower() for q in current]
-    count = sum(q.type == "mcq" for q in current)
+    language = lesson_language(row.title, row.language)
+    count = sum(
+        q.type == "mcq" and lesson_language(q.text or "", "mixed") == language for q in current
+    )
 
     def create(stem, page, answer, kind):
         key = len(seen) + 1
         item = Question(
             subject_id=subject,
             number=key,
-            language="en",
+            language=language,
             type=kind,
             source="generated",
             source_pdf_page=page,
@@ -64,6 +67,7 @@ def install(db, row):
             q.page not in chunks
             or not q.stem.strip()
             or not q.why.strip()
+            or lesson_language(q.stem, "mixed") != language
             or any(not choice.strip() for choice in q.options)
             or q.page
             not in (
@@ -90,9 +94,11 @@ def install(db, row):
         count += 1
     page = row.content["references"][0]["pdf_page"]
     if (
-        sum(q.type != "mcq" for q in current) < 2
+        sum(q.type != "mcq" and lesson_language(q.text or "", "mixed") == language for q in current)
+        < 2
         and draft.written
         and draft.solution
+        and lesson_language(draft.written, "mixed") == language
         and draft.written.lower() not in seen
         and page in chunks
     ):

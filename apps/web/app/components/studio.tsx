@@ -6,6 +6,7 @@ import {lessonMaterials} from "../lib/studio-content";
 import {StudioAudio} from "./studio-audio";
 import {StudioDeck} from "./studio-deck";
 import {StudioCards} from "./studio-cards";
+import {StudioQuiz} from "./studio-quiz";
 
 export type Review={interval:number;due:number;favourite:boolean};
 export type State={saved:string[];memo:string;slide:number;audio:number;cards:Record<string,Review>};
@@ -71,7 +72,8 @@ export function Studio({lesson,si,start,onSource}:{lesson:LessonDetail;si:boolea
  <div className="studio-pane" key={tool}>
  {tool===5&&<MapView lesson={lesson} close={()=>dialog.current?.close()} start={start}/>}
  {tool===4&&<Notes key={state.memo} lesson={lesson} text={state.memo} update={memo=>save({memo})} si={si}/>}
- {tool===3&&<Drill path={"/lessons/"+lesson.id+"/drill"} start={start} si={si}/>}
+ {tool===3&&<StudioQuiz path={"/lessons/"+lesson.id+"/drill"} materials={materials} timed={lesson.mcqs>0||lesson.written>0}
+   start={start} si={si} onSource={showSource}/>}
  {tool===2&&<StudioCards materials={materials} si={si} cards={state.cards} save={cards=>save({cards})} onSource={showSource}/>}
  {tool===1&&<StudioDeck materials={materials} si={si} initial={state.slide} store={slide=>save({slide})} onSource={showSource}/>}
  {tool===0&&<StudioAudio materials={materials} si={si} initial={state.audio} store={audio=>save({audio})} onSource={showSource}/>}
@@ -79,27 +81,6 @@ export function Studio({lesson,si,start,onSource}:{lesson:LessonDetail;si:boolea
  </div></div>
  </dialog>
  </>
-}
-
-
-type Question={id:number;stem:string;why:string;page:number;options:{id:number;text:string;correct:boolean}[]};
-function Drill({path,start,si}:{path:string;start:()=>void;si:boolean}){
- const [items,load]=useState<Question[]>();
- const [index,advance]=useState(0);
- const [answers,record]=useState<Record<number,number>>({});
- useEffect(()=>{api(path).then(r=>r.ok?r.json():[]).then(load).catch(()=>load([]))},[path]);
- const item=items?.[index];
- const missed=items?.filter(q=>!q.options.some(o=>o.id===answers[q.id]&&o.correct))??[];
- return <section>
- <button className="primary" onClick={start}>{si?"කාලය සහිත පුහුණුව":"Timed check · save score"}</button>
- {item?<><p>{si?"පුහුණුව":"Self-test"} · {index+1} / {items?.length}</p><h3>{item.stem}</h3>
- {item.options.map(o=><button key={o.id} className="secondary drill-option" disabled={!!answers[item.id]}
- onClick={()=>record({...answers,[item.id]:o.id})}>{answers[item.id]?(o.correct?"✓ ":o.id===answers[item.id]?"✗ ":""):""}{o.text}</button>)}
- {answers[item.id]&&<div role="status"><p>{item.why} · PDF {item.page}</p>
- <button className="primary" onClick={()=>advance(index+1)}>{si?"ඊළඟ":"Next"} →</button></div>}</>
- :items?.length?<><h3>{items.length-missed.length} / {items.length}</h3>
- {missed.length>0&&<button className="secondary" onClick={()=>{load(missed);advance(0);record({})}}>Retry mistakes</button>}</>:null}
- </section>
 }
 
 

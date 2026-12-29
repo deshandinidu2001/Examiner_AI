@@ -10,7 +10,7 @@ from sqlalchemy.orm import Session
 
 from app.db.config import DatabaseSettings
 from app.ingest.blocks import image_region, paragraphs
-from app.ingest.studio_ai import generate
+from app.ingest.studio_ai import generate, lesson_language
 from app.llm.gemini import GeminiError
 from app.models import Document, DocumentPage, Lesson, Subject
 from app.routers.auth import textbook_file
@@ -69,6 +69,7 @@ def build(engine, key, ai, regenerate=False):
             row.content = prepare(db, row)
         path = draft_path(row)
         title = row.title
+        language = lesson_language(row.title, row.language)
         source = {b["page"]: " ".join(b["paragraphs"]) for b in row.content.get("blocks", [])}
         if not source:
             source = {
@@ -79,7 +80,7 @@ def build(engine, key, ai, regenerate=False):
         db.commit()
     if ai and (regenerate or not path.exists()):
         result = generate(
-            {k: v[: max(550, 13500 // len(source))] for k, v in source.items()}, title
+            {k: v[: max(550, 13500 // len(source))] for k, v in source.items()}, title, language
         )
         if not result.questions:
             raise ValueError("No validated items")
