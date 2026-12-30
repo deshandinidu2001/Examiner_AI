@@ -268,7 +268,7 @@ test("a student can set up, flag, and submit a timed MCQ", async ({ page }) => {
   await page.getByRole("button", { name: "Open textbook page · Water textbook (Page 7)" }).click();
   const viewer = page.getByRole("dialog", { name: "Water textbook" });
   await expect(viewer.getByRole("status")).toHaveText("Page 2 / 2");
-  await expect(viewer.locator("canvas")).toBeVisible();
+  await expect(viewer.locator('[data-pdf-page="2"] canvas')).toBeInViewport();
 });
 
 test("MCQ practice puts answers beside the original PDF and follows the selected question", async ({ page }) => {
@@ -808,7 +808,7 @@ test("learn lessons saves and reopens a note on a narrow phone", async ({ page }
   await page.reload();
   await expect(page.getByText("ජලය පිරිසිදු ටැංකියක රැස් කරන්න.")).toBeVisible();
   await page.getByRole("button", { name: /ජලය .*Page 7/ }).click();
-  await expect(page.getByRole("dialog").locator("canvas")).toBeVisible();
+  await expect(page.getByRole("dialog").locator('[data-pdf-page="2"] canvas')).toBeInViewport();
   await page.keyboard.press("Escape");
   await page.getByRole("button", { name: "සිංහල", exact: true }).click();
   await expect(page.getByRole("heading", { name: "ප්‍රධාන න්‍යාය" })).toBeVisible();
@@ -865,7 +865,7 @@ test("textbook notes link original assets and switch chapters from the mobile ou
   await expect(page.getByRole("img", { name: "ජල චක්‍රයේ රූපය" })).toBeVisible();
   await expect(page.getByRole("table", { name: "ජල ප්‍රමාණය" }).getByRole("cell", { name: "20" })).toBeVisible();
   await page.getByRole("button", { name: "Open textbook page 2", exact: true }).click();
-  await expect(page.getByRole("dialog").locator("canvas")).toBeVisible();
+  await expect(page.getByRole("dialog").locator('[data-pdf-page="2"] canvas')).toBeInViewport();
   await page.keyboard.press("Escape");
   await expect.poll(() => page.evaluate(() => sessionStorage.getItem("chapter-71"))).toBe("2");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(390);

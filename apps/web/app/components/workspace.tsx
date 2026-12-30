@@ -79,7 +79,7 @@ function TextbookDialog({ source, language, onClose }: {
       </div>
       <div className="viewer-body">
         <PdfPane key={`${source.document_id}/${source.pdf_page}`} citation={source}
-          language={language} question={source.question} />
+          language={language} question={source.question} continuous={!source.question} />
       </div>
     </dialog>
   );

@@ -6,6 +6,7 @@ import type { PDFDocumentProxy } from "pdfjs-dist";
 import { Document, Page, pdfjs } from "react-pdf";
 import { api } from "../lib/api";
 import type { PaperRegion, TextbookReference } from "../lib/exam";
+import { PdfScroll } from "./pdf-scroll";
 
 pdfjs.GlobalWorkerOptions.workerSrc = new URL(
   "pdfjs-dist/build/pdf.worker.min.mjs",
@@ -23,21 +24,22 @@ const copy = {
   en: {
     unavailable: "The document is unavailable.", loading: "Opening document…",
     previous: "Previous page", next: "Next page", page: "Page", fitWidth: "Fit width",
-    fullPage: "Full page", focus: "Focus question", question: "Question",
+    fullPage: "Full page", focus: "Focus question", question: "Question", scroll: "PDF pages",
   },
   si: {
     unavailable: "ලේඛනය ලබාගත නොහැක.", loading: "පිටුව විවෘත කරමින්…",
     previous: "පෙර පිටුව", next: "ඊළඟ පිටුව", page: "පිටුව", fitWidth: "පළලට ගළපන්න",
-    fullPage: "සම්පූර්ණ පිටුව", focus: "ප්‍රශ්නය පමණක්", question: "ප්‍රශ්නය",
+    fullPage: "සම්පූර්ණ පිටුව", focus: "ප්‍රශ්නය පමණක්", question: "ප්‍රශ්නය", scroll: "PDF පිටු",
   },
 };
 
-export function PdfPane({ citation, language, anchor, question, originalRequest = 0 }: {
+export function PdfPane({ citation, language, anchor, question, originalRequest = 0, continuous = false }: {
   citation: TextbookReference;
   language: "en" | "si";
   anchor?: number;
   question?: { number: number; regions?: PaperRegion[] | null };
   originalRequest?: number;
+  continuous?: boolean;
 }) {
   const [finding,find]=useState(false);
   const [searching,search]=useState(false);
@@ -51,6 +53,7 @@ export function PdfPane({ citation, language, anchor, question, originalRequest 
   const [pageSize, setPageSize] = useState<{ page: number; ratio: number }>();
   const [pageError, setPageError] = useState<number>();
   const [fitWidth, setFitWidth] = useState(false);
+  const [visiblePage, setVisiblePage] = useState(citation.pdf_page);
   const [selection, setSelection] = useState({
     anchor, source: citation.pdf_page, page: citation.pdf_page, full: false, originalRequest,
   });
@@ -65,7 +68,8 @@ export function PdfPane({ citation, language, anchor, question, originalRequest 
     setSelection({ anchor, source: citation.pdf_page, page: citation.pdf_page, full, originalRequest });
   }
   const pages = pdf?.numPages ?? 0;
-  const page = Math.min(Math.max(changedSource || openOriginal ? citation.pdf_page : selection.page, 1), pages || 1);
+  const page = Math.min(Math.max(continuous ? visiblePage
+    : changedSource || openOriginal ? citation.pdf_page : selection.page, 1), pages || 1);
   const sourceRegions = page === citation.pdf_page ? question?.regions ?? [] : [];
   const regions = full ? [] : sourceRegions;
   const focus = regions.length > 0;
@@ -104,7 +108,7 @@ export function PdfPane({ citation, language, anchor, question, originalRequest 
   }, []);
 
   useEffect(() => {
-    if (!pdf) return;
+    if (!pdf || continuous) return;
     let active = true;
     pdf.getPage(page).then((item) => {
       if (!active) return;
@@ -113,11 +117,11 @@ export function PdfPane({ citation, language, anchor, question, originalRequest 
       setPageError(undefined);
     }).catch(() => { if (active) setPageError(page); });
     return () => { active = false; };
-  }, [pdf, page]);
+  }, [continuous, pdf, page]);
 
   useEffect(() => {
-    if (stage.current) stage.current.scrollTop = 0;
-  }, [page, anchor, focus, originalRequest]);
+    if (!continuous && stage.current) stage.current.scrollTop = 0;
+  }, [continuous, page, anchor, focus, originalRequest]);
 
   useEffect(() => {
     const viewport = stage.current;
@@ -194,13 +198,18 @@ export function PdfPane({ citation, language, anchor, question, originalRequest 
       <button className="secondary" disabled={searching}>{searching?"…":language==="si"?"ඊළඟ":"Find next"}</button>
       {missing&&<small>{language==="si"?"පෙළ හමු නොවීය":"No searchable match"}</small>}
     </form>}
-    <div ref={stage} className="document-stage" data-fit-width={fitWidth} data-question-focus={focus}>
+    <div ref={stage} className="document-stage" data-fit-width={fitWidth} data-question-focus={focus}
+      data-continuous={continuous} role={continuous ? "region" : undefined}
+      aria-label={continuous ? t.scroll : undefined} tabIndex={continuous ? 0 : undefined}>
       {failed && <p role="alert">{t.unavailable}</p>}
       {!failed && !file && <p role="status">{t.loading}</p>}
       {file && <Document file={file} options={pdfOptions} suspense={false}
         loading={t.loading} error={t.unavailable} onLoadSuccess={setPdf}>
         {pageError === page && <p role="alert">{t.unavailable}</p>}
-        {pageWidth > 0 && (focus ? <div className="document-regions">
+        {continuous && pages > 0 && box.width > 0 && box.height > 0 &&
+          <PdfScroll stage={stage} total={pages} jump={selection} width={box.width} height={box.height}
+            zoom={zoom} fitWidth={fitWidth} onPage={setVisiblePage} loading={t.loading} unavailable={t.unavailable} />}
+        {!continuous && pageWidth > 0 && (focus ? <div className="document-regions">
           {regions.map(({ left, top, right, bottom }) => <div className="document-region" key={`${left}-${top}`} style={{
             width: pageWidth * (right - left) / 1000, height: pageHeight * (bottom - top) / 1000,
           }}>
