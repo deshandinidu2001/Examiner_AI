@@ -933,6 +933,57 @@ test("study planner persists task completion and opens revision views", async ({
   await expect(page.getByText("1 MCQs · 1 written")).toBeVisible();
 });
 
+test("study workspaces fill the same gutters on desktop and mobile", async ({ page }) => {
+  await fixtureApi(page);
+  const book = { id: 71, document_id: 11, grade: 10, chapter: "1", position: 1,
+    title: "වැසි ජලය රැස් කිරීම", description: "ජලය හා වගාව", language: "si" };
+  const content = {
+    sections: [], references: [], notes: {}, examples: [], key_theory: [],
+    reader: [{ page: 1, title: book.title, needs_review: false,
+      items: [{ kind: "paragraph", text: "වැසි ජලය ටැංකියකට යොමු කරන්න." }] }],
+  };
+  const routes: Record<string, object | null> = {
+    "/api/lessons": [book],
+    "/api/lessons/71": { ...book, mcqs: 0, written: 0, content },
+    "/api/lessons/71/studio": { saved: [], cards: {}, slide: 0, audio: 0, memo: "" },
+    "/api/lessons/71/progress": { reading: "in_progress", checks: [] },
+    "/api/lessons/saved": [],
+    "/api/lessons/insights": [{ id: book.id, title: book.title, completed: false, saved: [], checks: 0 }],
+    "/api/library": [{ id: 11, subject_id: 2, kind: "textbook", year: null, title: book.title, language: "si" }],
+    "/api/progress/2": {},
+    "/api/study-plan": null,
+  };
+  await page.route("**/api/**", route => {
+    const path = new URL(route.request().url()).pathname;
+    return Object.hasOwn(routes, path) ? route.fulfill({ json: routes[path] }) : route.fallback();
+  });
+  for (const width of [1920, 360]) {
+    await page.setViewportSize({ width, height: 880 });
+    for (const [path, section, visible] of [
+      ["/subjects/science/lessons", ".learning-page", ".chapter-shelves"],
+      ["/subjects/science/lessons/71", ".learning-page.open-book", ".lesson-spread"],
+      ["/subjects/science/library", ".library", ".library-grid"],
+      ["/subjects/science/progress", ".progress-desk", ".progress-lesson-card"],
+      ["/study-plan", ".planner-desk", ".planner-hero"],
+    ]) {
+      await page.goto(path);
+      const content = page.locator(section);
+      await expect(content.locator(visible)).toBeVisible();
+      expect(await content.evaluate(element => {
+        const main = element.closest("main")!;
+        const bounds = main.getBoundingClientRect();
+        const panel = element.getBoundingClientRect();
+        const inset = parseFloat(getComputedStyle(main).paddingInlineStart);
+        return Math.max(
+          Math.abs(panel.left - bounds.left - inset),
+          Math.abs(bounds.right - panel.right - inset),
+          document.documentElement.scrollWidth - document.documentElement.clientWidth,
+        );
+      }), path).toBeLessThanOrEqual(1);
+    }
+  }
+});
+
 test("all core subjects fit on desktop and mobile and Mathematics opens a written full paper", async ({ page }) => {
   await fixtureApi(page);
   const subjects = [

@@ -16,6 +16,8 @@ Studio uses the lesson language for study content and the account language for c
 
 My Study Plan shows the weekly calendar, daily targets, activity cards, revision and study preferences. Progress shows reading coverage, quick checks, answer accuracy, time, and paper comparisons. The charts show actual attempt data and offer a text view of their values.
 
+Learn Lessons, the chapter reader, Library, Progress, and My Study Plan follow the same page gutters. On smaller screens the reading and dashboard panels stack. In the PDF dialog, scroll with the mouse wheel, trackpad, or touch. The page counter follows your position. Use Fit width to enlarge the document, or enter a page number to jump to it.
+
 Run `npm --prefix apps/web test`, `npm --prefix apps/web run test:e2e`, and `python -m pytest --run-postgres` from the repository root. The browser suite covers Studio tools, annotation persistence, Sinhala questions, lesson sources, plan completion and progress filters. Browser speech playback depends on the voice packages installed on the device.
 
 Four Sinhala chapter packs have authored Studio content. Other lessons use filtered textbook and editorial material from the chapter. The catalogue can have fewer flashcards or map branches where the chapter's extraction does not supply clear concepts.

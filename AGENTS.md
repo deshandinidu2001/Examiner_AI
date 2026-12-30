@@ -549,3 +549,5 @@ repairs and the browser and API verification commands.
 Study workspace panels share the same outer edges. The reading column expands with the
 display while selectable text keeps a comfortable line length and the side rails stack on phones.
 The full PDF dialog scrolls through nearby rendered pages and keeps its toolbar in view.
+The browser suite checks shared gutters at 1920 px and 360 px and exercises mouse-wheel scrolling,
+page jumps, text search, and portrait and landscape PDF fitting.

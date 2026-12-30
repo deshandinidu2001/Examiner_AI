@@ -44,6 +44,16 @@ test("the library fits portrait and landscape PDF pages in the available viewpor
   const canvas = (number: number) => stage.locator(`[data-pdf-page="${number}"] canvas`);
   await expect(canvas(1)).toBeVisible({ timeout: 15000 });
   await expect.poll(() => canvasFits(stage, 1)).toBe(true);
+  const closeButton = dialog.getByRole("button", { name: "Close textbook" });
+  const toolbarTop = (await closeButton.boundingBox())!.y;
+  await stage.hover();
+  await page.mouse.wheel(0, 1000);
+  await expect(dialog.getByRole("status")).toHaveText("Page 2 / 2");
+  await expect(canvas(2)).toBeInViewport();
+  expect((await closeButton.boundingBox())!.y).toBe(toolbarTop);
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  await page.mouse.wheel(0, -1000);
+  await expect(dialog.getByRole("status")).toHaveText("Page 1 / 2");
   await dialog.getByRole("button", { name: "Fit width" }).click();
   await expect.poll(() => canvas(1).evaluate(element => element.clientHeight > (element.closest(".document-stage")?.clientHeight ?? Infinity))).toBe(true);
   await dialog.getByRole("button", { name: "Fit width" }).click();
