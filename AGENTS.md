@@ -561,3 +561,5 @@ page jumps, text search, and portrait and landscape PDF fitting.
 
 Mark Recovery opens beneath the original marking points for a written answer. It saves
 the latest successful rewrite as practice and compares it point by point.
+The readiness check scores six original questions per core subject on the server and
+uses missed chapter results to prioritize the first reading task in the study planner.

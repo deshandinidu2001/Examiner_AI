@@ -49,7 +49,9 @@ async function proxy(request: NextRequest, context: Context) {
     || (method === "GET" && /^\/sessions\/\d+\/booklet\/(?:scheme|questions)$/.test(path))
     || (method === "POST" && /^\/sessions\/\d+\/booklet\/review$/.test(path));
   const recovery = (method === "GET" || method === "POST") && /^\/sessions\/\d+\/recovery\/\d+$/.test(path);
-  if (!notesFigure && !bookletRoute && !recovery && !routes[method]?.test(path)) {
+  const readiness = (method === "GET" && path === "/readiness")
+    || ((method === "GET" || method === "POST") && /^\/readiness\/\d+$/.test(path));
+  if (!notesFigure && !bookletRoute && !recovery && !readiness && !routes[method]?.test(path)) {
     return Response.json({ detail: "Route unavailable." }, { status: 404 });
   }
   const origin = request.headers.get("origin");

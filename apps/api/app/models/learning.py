@@ -89,3 +89,14 @@ class StudioState(Base):
         ForeignKey("lessons.id", ondelete="CASCADE"), primary_key=True
     )
     data: Mapped[dict] = mapped_column(JSONB)
+
+
+class ReadinessAttempt(Base):
+    __tablename__ = "readiness_attempts"
+
+    user_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True
+    )
+    subject_id: Mapped[int] = mapped_column(ForeignKey("subjects.id"), primary_key=True)
+    submitted_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+    topics: Mapped[list[dict]] = mapped_column(JSONB)

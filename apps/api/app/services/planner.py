@@ -1,6 +1,6 @@
 from collections import defaultdict
 from collections.abc import Iterable
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from datetime import date, datetime, timedelta
 
 from fastapi import HTTPException
@@ -23,6 +23,7 @@ from app.models import (
 )
 from app.schemas.planner import PlanCalendar, PlannedTask, PlanPreferences, PlanSchedule, calendar
 from app.services.learning import published_lessons
+from app.services.readiness import readiness_focus
 from app.services.revision import revision_queue, sync_revision
 from app.services.weekly import weekly_content
 
@@ -143,9 +144,12 @@ def lesson_tasks(
         for key, kind in rows:
             counts[key][0 if kind == "mcq" else 1] += 1
     tasks = []
+    focus = readiness_focus(db, owner, {slug for _, slug in lessons})
     for lesson, slug in lessons:
         href = f"/subjects/{slug}/lessons/{lesson.id}"
         blocks = [] if lesson.id in completed else reading_blocks(lesson, href)
+        if blocks and (slug, lesson.grade, lesson.chapter) in focus:
+            blocks[0] = replace(blocks[0], priority=18, reason="readiness")
         tasks.extend(blocks)
         if lesson.id in counts:
             mcqs, written = counts[lesson.id]
