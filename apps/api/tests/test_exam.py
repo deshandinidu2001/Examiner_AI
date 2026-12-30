@@ -524,6 +524,56 @@ def test_evidence_feedback_is_saved_once_for_a_submitted_essay(exam_context) -> 
         assert client.post(f"{path}/grade").json() == document
     finally:
         del app.dependency_overrides[grading_service]
+
+
+@pytest.mark.integration
+def test_rewrite_uses_saved_rubric_and_does_not_change_exam_marks(
+    exam_context, postgres_engine, monkeypatch,
+) -> None:
+    client, papers, _ = exam_context
+    calls = []
+
+    class FakeLLM:
+        def request(self, system, prompt, schema, *, max_output):
+            assert "වැසි ජලය" in prompt
+            calls.append(prompt)
+            return schema.model_validate({
+                "points": [{"position": 1, "met": True, "evidence": "වැසි ජලය"}],
+            })
+
+    monkeypatch.setitem(app.dependency_overrides, grading_service, lambda: EssayGrader(FakeLLM()))
+    record = client.post("/sessions", json={
+        "paper_id": papers["essay"], "mode": "essay", "question_count": 1,
+    }).json()
+    question_id = record["questions"][0]["id"]
+    path = f"/sessions/{record['id']}"
+    recovery = f"{path}/recovery/{question_id}"
+    assert client.put(f"{path}/answers/{question_id}", json={"answer_text": "ජලය ඇත."}).is_success
+    assert client.get(recovery).status_code == 404
+    assert client.post(f"{path}/submit").is_success
+    assert client.get(recovery).status_code == 404
+    original = client.post(f"{path}/grade").json()
+    assert original["earned_marks"] == "0.00"
+    assert client.get(recovery).json()["rewrite"] is None
+    with Session(postgres_engine) as db, db.begin():
+        point = db.scalar(select(RubricPoint).where(RubricPoint.question_id == question_id))
+        point.text = "Changed after the original grade"
+    change = {"answer": "වැසි ජලය රැස් කළ හැකිය.", "model": "local"}
+    response = client.post(recovery, json=change)
+    assert response.is_success, response.text
+    saved = response.json()
+    assert saved["original"]["answer"] == "ජලය ඇත."
+    assert saved["rewrite"]["feedback"]["awarded"] == "1.00"
+    assert client.get(recovery).json() == saved
+    assert client.post(recovery, json=change).json() == saved
+    assert len(calls) == 2
+    assert client.get(f"{path}/result").json() == original
+    assert client.post(recovery, json={"answer": "  "}).status_code == 422
+    monkeypatch.setitem(app.dependency_overrides, current_user, lambda: User(id=999))
+    assert client.get(recovery).status_code == 404
+    assert client.post(recovery, json=change).status_code == 404
+
+
 @pytest.mark.integration
 def test_verified_model_set_to_result(exam_context, postgres_engine):
     from app.models import TextbookChunk

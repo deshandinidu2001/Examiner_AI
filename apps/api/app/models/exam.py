@@ -138,3 +138,13 @@ class Grade(Base):
     possible_marks: Mapped[Decimal] = mapped_column(Numeric(7, 2))
     feedback: Mapped[dict[str, object] | None] = mapped_column(JSONB(none_as_null=True))
     graded_at: Mapped[datetime] = mapped_column(DateTime(timezone=True), server_default=func.now())
+
+
+class MarkRecovery(Base):
+    __tablename__ = "mark_recoveries"
+
+    grade_id: Mapped[int] = mapped_column(
+        ForeignKey("grades.id", ondelete="CASCADE"), primary_key=True
+    )
+    answer: Mapped[str] = mapped_column(Text)
+    feedback: Mapped[dict] = mapped_column(JSONB)

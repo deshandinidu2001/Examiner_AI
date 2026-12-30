@@ -1,10 +1,12 @@
 from functools import cache
 from pathlib import Path as FilePath
 from typing import Annotated, Literal
+from unicodedata import normalize
 
 from fastapi import APIRouter, Depends, File, HTTPException, Path, UploadFile
-from pydantic import BaseModel
-from sqlalchemy import select
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import func, select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.exc import SQLAlchemyError
 from sqlalchemy.orm import Session
 from starlette.concurrency import run_in_threadpool
@@ -12,9 +14,11 @@ from starlette.concurrency import run_in_threadpool
 from app.core.telemetry import timed
 from app.exam.engine import lock_exam
 from app.grading.attempts import grade_attempt
-from app.grading.essay import EssayGrader, GradingUnavailable, Location
+from app.grading.essay import Criterion, EssayGrader, GradingUnavailable, Location
 from app.grading.handwriting import MAX_BYTES, ImageRejected, Transcription, transcribe
+from app.grading.recovery import LOCK_NAMESPACE, RecoveryScore, RecoveryView, recovery_case
 from app.grading.review import TextbookReview, locate_answer, locate_mcq_topic, scanned_context
+from app.guardrails.policy import redact
 from app.ingest.bge_m3 import EmbeddingError
 from app.ingest.mcq import ParsedQuestion, grounded_question, parse_question, question_blocks
 from app.ingest.ocr import OcrEngine, OcrError, Tesseract
@@ -22,6 +26,7 @@ from app.llm.gateway import gateway, gemini_gateway, llm_actor
 from app.llm.gemini import ModelChoice
 from app.llm.local import LocalModelError
 from app.models import Document, DocumentPage, Paper, Subject, Topic
+from app.models.exam import MarkRecovery
 from app.routers.auth import pdf_file
 from app.routers.exam import Actor, Clock, Store
 from app.routers.study import StudySettings, choose_model, study_model_choices, study_service
@@ -199,6 +204,62 @@ def grade_submission(
             return grade_attempt(engine, session_id, actor.id, service)
     except (GradingUnavailable, LocalModelError, OSError) as exc:
         raise HTTPException(503, "Essay grading is unavailable. Try again.") from exc
+
+
+class RewriteAnswer(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    answer: str = Field(min_length=1, max_length=8000)
+    model: ModelChoice | None = None
+
+
+@router.get("/sessions/{session_id}/recovery/{question_id}")
+def read_recovery(
+    session_id: RecordId, question_id: RecordId, engine: Store, actor: Actor,
+) -> RecoveryView:
+    with Session(engine) as db:
+        return recovery_case(db, session_id, question_id, actor.id).view
+
+
+@router.post("/sessions/{session_id}/recovery/{question_id}")
+def grade_rewrite(
+    session_id: RecordId, question_id: RecordId, change: RewriteAnswer, engine: Store, actor: Actor,
+    service: Annotated[EssayGrader, Depends(grading_service)],
+) -> RecoveryView:
+    answer = normalize("NFC", change.answer)
+    with Session(engine) as db:
+        case = recovery_case(db, session_id, question_id, actor.id)
+    with engine.connect() as lease:
+        locked = lease.scalar(select(func.pg_try_advisory_lock(LOCK_NAMESPACE, case.grade_id)))
+        lease.rollback()
+        if not locked:
+            raise HTTPException(409, "This rewrite is already being marked.")
+        try:
+            with Session(engine) as db:
+                case = recovery_case(db, session_id, question_id, actor.id)
+            if case.view.rewrite and case.view.rewrite.answer == answer:
+                return case.view
+            baseline = case.view.original.feedback
+            rubric = [
+                Criterion(point.position, point.text, point.possible) for point in baseline.points
+            ]
+            try:
+                with llm_actor(actor.id):
+                    judge = EssayGrader(choose_model(change.model, service.judge))
+                    feedback = judge.grade(
+                        case.view.question, redact(answer), rubric, baseline.possible, case.subject,
+                    )
+            except (GradingUnavailable, LocalModelError, OSError) as exc:
+                raise HTTPException(503, "Rewrite grading is unavailable. Try again.") from exc
+            feedback.model_answer = baseline.model_answer
+            values = {"answer": answer, "feedback": feedback.model_dump(mode="json")}
+            with Session(engine) as db, db.begin():
+                db.execute(insert(MarkRecovery).values(grade_id=case.grade_id, **values)
+                           .on_conflict_do_update(index_elements=["grade_id"], set_=values))
+            return case.view.model_copy(update={
+                "rewrite": RecoveryScore(answer=answer, feedback=feedback),
+            })
+        finally:
+            lease.execute(select(func.pg_advisory_unlock(LOCK_NAMESPACE, case.grade_id)))
 
 
 @router.post("/sessions/{session_id}/answers/{question_id}/handwriting")

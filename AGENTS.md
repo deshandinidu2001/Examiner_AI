@@ -551,3 +551,10 @@ display while selectable text keeps a comfortable line length and the side rails
 The full PDF dialog scrolls through nearby rendered pages and keeps its toolbar in view.
 The browser suite checks shared gutters at 1920 px and 360 px and exercises mouse-wheel scrolling,
 page jumps, text search, and portrait and landscape PDF fitting.
+
+### Mark Recovery and O/L Readiness Check
+
+1. Grade saved rewrites against the original written-answer rubric and keep the exam result intact.
+2. Add the Mark Recovery comparison to written results.
+3. Score short, original readiness checks and prioritize suitable chapters in the study planner.
+4. Add the student readiness flow and verify both features.
