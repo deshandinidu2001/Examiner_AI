@@ -16,12 +16,13 @@
 .planner-metrics small { font-size: .76rem; }
 .planner-metrics progress { grid-column: 1 / -1; width: 100%; height: 7px; accent-color: #44795e; margin-top: 7px; }
 .planner-layout { display: block; margin-top: 12px; }
-.planner-layout[data-planned="true"] { display: grid; grid-template-columns: minmax(0, 1fr) minmax(245px, 29%); gap: 12px; align-items: start; }
+.planner-layout[data-planned="true"] { display: grid; grid-template-columns: minmax(0, 1fr) clamp(245px, 27%, 23rem); gap: 12px; align-items: start; }
 .planner-layout > div, .planner-layout aside { min-width: 0; }
 .planner-agenda, .planner-side > section, .planner-side > details {
   border: 1px solid var(--border); border-radius: 14px; background: var(--surface); padding: clamp(12px, 2vw, 20px);
 }
 .planner-agenda .plan-tools { align-items: center; }
+.planner-timeline > li strong { overflow-wrap: anywhere; }
 .planner-reschedule { display: inline-flex; align-items: center; gap: 6px; }
 .planner-timeline { display: grid; gap: 6px; }
 .planner-timeline > li { margin: 0; padding: 9px; border: 1px solid var(--border); border-radius: 10px; background: #fdfcf9; }
@@ -56,7 +57,7 @@
 .progress-hero p { color: var(--muted); }
 .progress-hero .sketch { margin: 0; width: clamp(70px, 14vw, 150px); flex: none; }
 .progress-lesson-card, .progress-metrics { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 180px), 1fr)); align-items: center; gap: 9px; margin-block: 12px; }
-.progress-lesson-card { padding: 9px; background: #f0f4ee; border-radius: 13px; border: 1px solid #dce8de; }
+.progress-lesson-card { grid-template-columns: repeat(2, minmax(0, 1fr)) auto; align-items: stretch; padding: 9px; background: #f0f4ee; border-radius: 13px; border: 1px solid #dce8de; }
 .progress-lesson-card > div, .progress-metrics > div {
   display: grid; grid-template-columns: auto minmax(0, 1fr); align-content: start; gap: 5px 10px;
   padding: 12px; border: 1px solid var(--border); border-radius: 9px; background: white;
@@ -67,7 +68,7 @@
 .progress-lesson-card span, .progress-metrics span { color: var(--muted); font-size: .88rem; }
 .progress-lesson-card strong, .progress-metrics strong { grid-column: 2; font: 650 clamp(1.2rem, 3vw, 1.85rem)/1.2 var(--sans); }
 .progress-lesson-card progress { grid-column: 1 / -1; width: 100%; height: 8px; accent-color: #44795e; }
-.progress-lesson-card a { display: inline-flex; gap: 6px; align-items: center; justify-self: start; }
+.progress-lesson-card a { display: inline-flex; gap: 6px; align-items: center; align-self: center; justify-self: start; }
 .progress-controls { padding: 9px; margin-block: 10px; border-radius: 11px; border: 1px solid var(--border); background: var(--surface); }
 .progress-controls .report-tools { margin: 8px 0 0; padding-top: 8px; border-top: 1px solid var(--border); }
 .progress-controls .segments { gap: 4px; }
@@ -81,11 +82,13 @@
 .report-chart-data dl > div { display: flex; justify-content: space-between; max-width: 220px; padding-block: 3px; border-bottom: 1px solid var(--border); }
 .report-paper-set { background: #f4f2f8; padding: 12px; border-radius: 13px; margin-block: 12px; }
 .progress-desk .timeline { margin: 7px 0; border: 1px solid var(--border); padding: 10px; border-radius: 9px; background: white; }
+@media (max-width: 600px) {
+  .progress-lesson-card { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .progress-lesson-card > a { grid-column: 1 / -1; }
+}
 @media (max-width: 430px) {
   .progress-hero { min-height: 105px; }
   .progress-hero .page-title { font-size: clamp(1.5rem, 7vw, 2.2rem); }
-  .progress-lesson-card { grid-template-columns: repeat(2, minmax(0, 1fr)); }
-  .progress-lesson-card > a { grid-column: 1 / -1; }
   .progress-lesson-card > div { padding: 8px; gap: 4px; }
   .progress-lesson-card span { font-size: .76rem; overflow-wrap: anywhere; }
 }

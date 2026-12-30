@@ -83,20 +83,22 @@ export function LibraryDesk({ language, subjects, initialSubject, onOpen }: {
         <button type="button" aria-pressed={kind === "paper"} onClick={() => setKind("paper")}>{t.paper}</button>
         <button aria-pressed={kind==="scheme"} onClick={()=>setKind("scheme")}>{si?"ලකුණු යෝජනා":"Marking schemes"}</button>
       </div>
-      {kind==="paper" && <select className="secondary" aria-label={si?"වර්ෂය":"Year"} value={year} onChange={e=>setYear(e.target.value)}>
-        <option value="">{si?"සියලු වර්ෂ":"All years"}</option>
-        {[...new Set(documents?.filter(d=>d.kind==="paper"&&(!subject||d.subject_id===Number(subject))).map(d=>d.year))].filter((y): y is number => y !== null).sort((a,b)=>b-a).map(y=><option key={y}>{y}</option>)}
-      </select>}
-      {kind!=="scheme" && <select className="secondary" value={medium} onChange={e=>setMedium(e.target.value)} aria-label={si?"භාෂාව":"Language"}>
-        <option value="">{si?"සියලු භාෂා":"All languages"}</option>
-        <option value="si">{t.si}</option><option value="en">{t.en}</option><option value="mixed">{t.mixed}</option>
-      </select>}
-      <label className="compact-select">{t.subject}
-        <select value={subject} onChange={(event) => setSubject(event.target.value)}>
-          {!initialSubject && <option value="">{t.all}</option>}
-          {subjects.map((item) => <option key={item.id} value={item.id}>{names.get(item.id)}</option>)}
-        </select>
-      </label>
+      <div className="library-selects">
+        {kind==="paper" && <select className="secondary" aria-label={si?"වර්ෂය":"Year"} value={year} onChange={e=>setYear(e.target.value)}>
+          <option value="">{si?"සියලු වර්ෂ":"All years"}</option>
+          {[...new Set(documents?.filter(d=>d.kind==="paper"&&(!subject||d.subject_id===Number(subject))).map(d=>d.year))].filter((y): y is number => y !== null).sort((a,b)=>b-a).map(y=><option key={y}>{y}</option>)}
+        </select>}
+        {kind!=="scheme" && <select className="secondary" value={medium} onChange={e=>setMedium(e.target.value)} aria-label={si?"භාෂාව":"Language"}>
+          <option value="">{si?"සියලු භාෂා":"All languages"}</option>
+          <option value="si">{t.si}</option><option value="en">{t.en}</option><option value="mixed">{t.mixed}</option>
+        </select>}
+        <label className="compact-select">{t.subject}
+          <select value={subject} onChange={(event) => setSubject(event.target.value)}>
+            {!initialSubject && <option value="">{t.all}</option>}
+            {subjects.map((item) => <option key={item.id} value={item.id}>{names.get(item.id)}</option>)}
+          </select>
+        </label>
+      </div>
     </div>
     {failed && <div className="library-status">
       <p role="alert">{t.failed}</p>

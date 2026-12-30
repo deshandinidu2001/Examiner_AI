@@ -1,21 +1,32 @@
+.lesson-catalogue-heading {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px 18px;
+}
+.lesson-catalogue-heading .page-title { margin: 0; }
+.chapter-shelves { grid-template-columns: repeat(auto-fill, minmax(min(100%, 17rem), 1fr)); }
+
 .has-chapter-notes .learning-heading {
   margin-block-end: clamp(16px, 3vw, 28px);
   padding-block-end: 14px;
 }
 
 .has-chapter-notes .learning-heading h1 {
-  max-inline-size: 26ch;
+  max-inline-size: 40ch;
   overflow-wrap: anywhere;
   line-height: 1.22;
 }
 
 .open-book.has-chapter-notes .lesson-spread {
-  grid-template-columns: minmax(0, 1fr) clamp(205px, 20vw, 285px);
-  gap: clamp(16px, 2.3vw, 36px);
+  grid-template-columns: minmax(0, 1fr) clamp(205px, 19vw, 310px);
+  gap: clamp(14px, 1.5vw, 28px);
 }
 
 .chapter-notes {
-  grid-template-columns: clamp(150px, 16vw, 235px) minmax(0, 1fr);
+  grid-template-columns: clamp(150px, 13vw, 240px) minmax(0, 1fr);
+  gap: clamp(14px, 1.5vw, 28px);
 }
 
 .reader-toolbar {
@@ -67,7 +78,7 @@
 .notes-sheet, .notes-text h3 { scroll-margin-block-start: 124px; }
 .notes-sheet-header h2 { flex: 1 1 10rem; }
 .notes-source { flex: 0 0 auto; }
-.notes-source-page { margin-inline: auto; max-inline-size: 47rem; }
+.notes-source-page { margin: 0; }
 .notes-source-page .notes-figure-placeholder { max-height: none; }
 .notes-source-page .lesson-figure {
   inline-size: 100%;
@@ -76,7 +87,7 @@
   margin: 0;
   border-radius: 6px;
 }
-.notes-text { max-inline-size: 72ch; margin-inline: auto; }
+.notes-text { max-inline-size: 72ch; }
 .notes-text .lesson-figure { max-block-size: none; }
 .notes-text .notes-table-scroll td { min-inline-size: 4rem; }
 .lesson-margin { min-inline-size: 0; }

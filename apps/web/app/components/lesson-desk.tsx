@@ -238,14 +238,16 @@ export function LessonDesk({ subject, language, lessonId, noteVariant, go, onSou
   const chapters = [...new Set(filtered.map(item => item.chapter))];
 
   return <section className={lesson ? `learning-page open-book${reader.length ? " has-chapter-notes" : ""}` : "learning-page"}>
-    {!lesson && <header className="learning-heading"><h1 className="page-title">{t.title}</h1></header>}
+    {!lesson && <header className="learning-heading lesson-catalogue-heading">
+      <h1 className="page-title">{t.title}</h1>
+      {catalogue && <button className="secondary" aria-expanded={noteList}
+        onClick={() => showNoteList(value => !value)}>{t.saved}</button>}
+    </header>}
     {status === "loading" && <p role="status">{t.loading}</p>}
     {status === "missing" && <p role="status">{t.missing}</p>}
     {status === "failed" && <div className="catalogue-message" role="alert">{t.failed}
       <button className="secondary" onClick={() => { setStatus("loading"); setReload(n => n + 1); }}>{t.retry}</button></div>}
     {noteError && <p className="error" role="alert">{t.noteError}</p>}
-    {catalogue && <button className="secondary" aria-expanded={noteList}
-      onClick={() => showNoteList(value => !value)}>{t.saved}</button>}
     {noteList && <section className="lesson-shelf"><h2>{t.saved}</h2>
       {saved.length ? saved.map(item => <button className="lesson-row"
         key={item.id + item.variant} onClick={() => go(base + "/" + item.id + "/" + item.variant)}>

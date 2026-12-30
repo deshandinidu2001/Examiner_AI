@@ -545,3 +545,6 @@ repairs and the browser and API verification commands.
 2. Adapt the reading columns, chapter and Library cards, and dashboard panels to their available width.
 3. Support continuous scrolling in the textbook and paper dialog.
 4. Verify aligned desktop and mobile layouts and PDF navigation.
+
+Study workspace panels share the same outer edges. The reading column expands with the
+display while selectable text keeps a comfortable line length and the side rails stack on phones.
