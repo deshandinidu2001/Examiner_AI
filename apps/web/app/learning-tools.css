@@ -1,0 +1,33 @@
+.recovery-panel {
+  margin-block-start: 18px;
+  padding: clamp(12px, 2.1vw, 22px);
+  border: 1px solid var(--border);
+  border-radius: 14px;
+  background: var(--paper);
+}
+.recovery-panel > summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  color: var(--accent-ink);
+  font-weight: 690;
+  cursor: pointer;
+}
+.recovery-panel > summary::after { content: "+"; margin-inline-start: auto; }
+.recovery-panel[open] > summary::after { content: "−"; }
+.recovery-panel > :not(summary) { margin-block-start: 12px; }
+.recovery-question { font-weight: 650; }
+.recovery-comparison { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 17rem), 1fr)); gap: 10px; }
+.recovery-comparison section { min-width: 0; padding: 12px; border-radius: 10px; background: var(--surface); }
+.recovery-comparison section + section { background: var(--sage); }
+.recovery-comparison h4 { display: flex; justify-content: space-between; flex-wrap: wrap; gap: 6px; }
+.recovery-comparison p { white-space: pre-wrap; }
+.recovery-panel :is(p,blockquote) { overflow-wrap: anywhere; }
+.recovery-panel .recovery-delta { color: var(--accent-ink); font-weight: 650; }
+.recovery-criteria ul { display: grid; gap: 6px; }
+.recovery-criteria li { margin: 0; background: var(--butter); }
+.recovery-criteria blockquote span { font-weight: 630; }
+.recovery-form { display: grid; gap: 8px; }
+.recovery-form label { display: grid; gap: 6px; }
+.recovery-form textarea { min-width: 0; }
+.recovery-form button { justify-self: start; }

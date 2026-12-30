@@ -123,7 +123,7 @@ export type McqReview = {
 
 export type GeneratedQuestion = TextbookReference & { question_id: number };
 
-type EssayFeedback = {
+export type EssayFeedback = {
   model_answer: string;
   points: {
     position: number;

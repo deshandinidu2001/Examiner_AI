@@ -331,6 +331,43 @@ test("an essay opens its original paper beside the editor", async ({ page }) => 
   expect(box.x + box.width).toBeLessThan(field.x);
 });
 
+test("Mark Recovery compares a saved Sinhala rewrite with the original written result", async ({ page }) => {
+  await fixtureApi(page, true);
+  await page.setViewportSize({ width: 360, height: 800 });
+  const label = "වැසි ජලය රැස් කිරීම";
+  const point = { position: 1, text: label, awarded: "0", possible: "1", evidence: null, location: null };
+  const original = {
+    answer: "ජලය අවශ්‍යයි.",
+    feedback: { awarded: "0", possible: "1", points: [point], model_answer: label },
+  };
+  await page.route("**/api/sessions/25/submit", route => route.fulfill({ json: {
+    session_id: 25, attempt_id: 12, earned_marks: "0", possible_marks: "1", pending: false,
+    questions: [{ question_id: 1, position: 1, awarded: "0", possible: "1", time_spent: 15,
+      selected_option_id: null, correct_option_id: null, feedback: { essay: original.feedback } }],
+    topics: [],
+  } }));
+  const rewritten = "වැසි ජලය රැස් කිරීම සඳහා ටැංකියක් භාවිත කරයි.";
+  await page.route("**/api/sessions/25/recovery/1", route => {
+    const posting = route.request().method() === "POST";
+    if (posting) expect(route.request().postDataJSON().answer).toBe(rewritten);
+    return route.fulfill({ json: { question: "ජලය රැස් කරන්නේ කෙසේද?",
+      original, rewrite: posting ? { answer: rewritten, feedback: { ...original.feedback, awarded: "1",
+        points: [{ ...point, awarded: "1", evidence: label }] } } : null } });
+  });
+  await openPaper(page);
+  await startPaper(page, "Essay");
+  await page.getByRole("button", { name: "Submit practice" }).click();
+  await page.getByRole("button", { name: "Confirm submission" }).click();
+  await page.getByText("Mark Recovery", { exact: true }).click();
+  const compare = page.locator(".recovery-panel");
+  await expect(compare.getByText(original.answer)).toBeVisible();
+  await compare.getByRole("textbox", { name: "Your rewrite" }).fill(rewritten);
+  await compare.getByRole("button", { name: "Check rewrite" }).click();
+  await expect(compare.getByRole("status")).toHaveText("Recovered marks +1");
+  await expect(compare.getByText("Before 0 / 1 · After 1 / 1")).toBeVisible();
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+});
+
 test("Science Part II loads numbered answer spaces and opens the original page", async ({ page }) => {
   await fixtureApi(page, true);
   const now = new Date();

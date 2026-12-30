@@ -558,3 +558,6 @@ page jumps, text search, and portrait and landscape PDF fitting.
 2. Add the Mark Recovery comparison to written results.
 3. Score short, original readiness checks and prioritize suitable chapters in the study planner.
 4. Add the student readiness flow and verify both features.
+
+Mark Recovery opens beneath the original marking points for a written answer. It saves
+the latest successful rewrite as practice and compares it point by point.

@@ -10,6 +10,7 @@ import type { ModelSelection } from "./model-picker";
 import { PaperBrowser } from "./paper-browser";
 import { TopicBrowser } from "./topic-browser";
 import { bookletCopy } from "./booklet-copy";
+import { MarkRecovery } from "./mark-recovery";
 
 const AnswerBooklet = dynamic(() => import("./answer-booklet").then((m) => m.AnswerBooklet), { ssr: false });
 const BookletResult = dynamic(() => import("./answer-booklet").then((m) => m.BookletResult), { ssr: false });
@@ -205,6 +206,10 @@ function Results({ start, go, result, copy: t, busy, failed, grade, reset, onSou
             </li>
           ))}</ul>
           <h4>{t.reference}</h4><p className="model-answer">{essay.model_answer}</p>
+          {!!result.session_id && !!question.question_id && question.awarded !== null &&
+            Number(question.awarded) < Number(question.possible) && <MarkRecovery
+              key={`${result.session_id}/${question.question_id}`} session={result.session_id}
+              question={question.question_id} language={language} model={model} />}
         </section>;
       })}
       {failed && <p role="alert" className="error">{t.failedGrade}</p>}
