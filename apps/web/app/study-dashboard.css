@@ -1,4 +1,3 @@
-.planner-desk { width: min(100%, 1210px); }
 .planner-hero {
   display: flex; align-items: center; justify-content: space-between; gap: 16px;
   min-height: 150px; padding: clamp(15px, 3.5vw, 34px);
@@ -51,7 +50,6 @@
   .planner-timeline > li > div { flex-basis: 74%; }
 }
 
-.report-page.progress-desk { max-width: 1210px; padding-inline: 0; }
 .progress-hero { display: flex; min-height: 142px; align-items: center; justify-content: space-between; gap: 12px;
   padding: clamp(13px, 3vw, 29px); background: #e9f0ea; border: 1px solid #dce8de; border-radius: 16px; }
 .progress-hero .page-title { margin: 3px 0 0; }

@@ -246,6 +246,15 @@ button:disabled { opacity: .65; cursor: default; }
 }
 .workspace-main { min-width: 0; }
 .workspace-main:not(.workspace-study) { padding: var(--gutter); }
+.workspace-main:is(.workspace-lessons, .workspace-library, .workspace-progress, .workspace-study-plan) {
+  padding-block: clamp(18px, 2.4vw, 38px) clamp(32px, 5vw, 64px);
+}
+.workspace-main > :is(.learning-page, .library, .progress-desk) {
+  width: 100%;
+  max-width: 120rem;
+  margin: 0 auto;
+  padding: 0;
+}
 .study-layout {
   display: grid;
   grid-template-columns: minmax(0,1fr);
@@ -882,7 +891,7 @@ button:disabled { opacity: .65; cursor: default; }
 .report-page meter{width:45%;height:22px}
 .report-card button{margin-left:10px}
 .report-card .muted{font-size:.85rem}
-.admin-desk,.library{max-width:1100px;margin:auto;padding:24px 12px}
+.admin-desk{max-width:1100px;margin:auto;padding:24px 12px}
 .admin-desk [hidden]{display:none}
 .admin-desk .admin-grid{max-width:680px;margin:auto;width:100%}
 .admin-grid .panel,.admin-uploads{border-radius:22px}
@@ -946,7 +955,6 @@ button:disabled { opacity: .65; cursor: default; }
   .booklet-layout .quiz-paper.word-question { max-height: 58dvh; }
 }
 
-.learning-page { width: min(100%, 1140px); margin-inline: auto; padding: clamp(16px, 4vw, 56px); }
 .learning-heading { border-bottom: 1px solid var(--border); padding-bottom: 22px; margin-bottom: 24px; }
 .learning-heading .page-title { margin-block: 6px 10px; font-size: clamp(2.15rem, 5vw, 4rem); }
 .learning-heading p { color: var(--muted); max-width: 65ch; }
@@ -1066,7 +1074,6 @@ button:disabled { opacity: .65; cursor: default; }
 .chapter-shelves .lesson-row{flex-wrap:wrap}
 .chapter-shelves .lesson-row span:first-child{flex-basis:100%}
 
-.open-book{width:min(100%,1560px);padding-block:18px}
 .open-book .lesson-spread{grid-template-columns:minmax(0,2.2fr) minmax(315px,1fr)}
 .open-book article{min-width:0;padding:clamp(14px,3vw,42px);background:white;border:1px solid var(--border);border-radius:24px}
 .chapter-reader progress{width:100%;accent-color:var(--accent);height:7px}

@@ -538,3 +538,10 @@ Studio keeps source pages as references. Flashcards cover named concepts, and ma
 those concepts under the chapter's headings or reviewed themes.
 The [Studio workflow guide](docs/studio-redesign.md) describes the source-checked Sinhala
 repairs and the browser and API verification commands.
+
+### Study workspace alignment and PDF scrolling
+
+1. Align Learn Lessons, the chapter reader, Library, Progress, and My Study Plan to the same workspace gutters.
+2. Adapt the reading columns, chapter and Library cards, and dashboard panels to their available width.
+3. Support continuous scrolling in the textbook and paper dialog.
+4. Verify aligned desktop and mobile layouts and PDF navigation.
