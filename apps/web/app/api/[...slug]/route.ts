@@ -47,7 +47,9 @@ async function proxy(request: NextRequest, context: Context) {
   const booklet = /^\/sessions\/\d+\/booklet$/;
   const bookletRoute = ((method === "GET" || method === "PUT") && booklet.test(path))
     || (method === "GET" && /^\/sessions\/\d+\/booklet\/(?:scheme|questions)$/.test(path))
-    || (method === "POST" && /^\/sessions\/\d+\/booklet\/review$/.test(path));
+    || (method === "POST" && /^\/sessions\/\d+\/booklet\/review$/.test(path))
+    || ((method === "GET" || method === "POST")
+      && /^\/sessions\/\d+\/booklet\/recovery\/\d+(?:\/scan\/\d+)?$/.test(path));
   const recovery = (method === "GET" || method === "POST") && /^\/sessions\/\d+\/recovery\/\d+$/.test(path);
   const readiness = (method === "GET" && path === "/readiness")
     || ((method === "GET" || method === "POST") && /^\/readiness\/\d+$/.test(path));

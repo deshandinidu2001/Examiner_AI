@@ -148,3 +148,13 @@ class MarkRecovery(Base):
     )
     answer: Mapped[str] = mapped_column(Text)
     feedback: Mapped[dict] = mapped_column(JSONB)
+
+
+class BookletRecovery(Base):
+    __tablename__ = "booklet_recoveries"
+
+    session_id: Mapped[int] = mapped_column(
+        ForeignKey("exam_sessions.id", ondelete="CASCADE"), primary_key=True
+    )
+    number: Mapped[int] = mapped_column(primary_key=True)
+    data: Mapped[dict] = mapped_column(JSONB)

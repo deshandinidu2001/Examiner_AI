@@ -1,23 +1,34 @@
 from decimal import Decimal
 from hashlib import file_digest
 from pathlib import Path
-from typing import Literal
+from typing import Annotated, Literal
 
-from fastapi import APIRouter, HTTPException
+from fastapi import APIRouter, Depends, HTTPException, Response
 from fastapi.responses import FileResponse
-from sqlalchemy import select
+from pydantic import BaseModel, ConfigDict, Field
+from sqlalchemy import func, select
+from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from app.exam.engine import RunningExam, lock_exam
 from app.exam.science_2025 import PAPER_SHA
 from app.exam.science_essay import EssayQuestion, essay_questions
 from app.grading.booklet import review_script
+from app.grading.booklet_recovery import BookletComparison, booklet_case, scans
+from app.grading.essay import Criterion, EssayGrader, GradingUnavailable
+from app.grading.handwriting import ImageRejected, Transcription, transcribe
+from app.grading.recovery import RecoveryScore
+from app.guardrails.policy import redact
+from app.ingest.ocr import OcrEngine, OcrError
 from app.llm.gateway import gemini_gateway, llm_actor
-from app.llm.gemini import GeminiModel
+from app.llm.gemini import GeminiModel, ModelChoice
 from app.llm.local import LocalModelError
 from app.models import Attempt, Document, ExamSession, Paper
+from app.models.exam import BookletRecovery
 from app.routers.auth import textbook_file
 from app.routers.exam import Actor, Clock, Store
+from app.routers.grading import RecordId, grading_service, handwriting_engine
+from app.routers.study import choose_model
 from app.schemas.booklet import Script
 from app.schemas.exam import ExamResult
 
@@ -145,3 +156,96 @@ def review(
             db.flush()
             db.refresh(attempt)
         return exam.result()
+
+
+class BookletRewrite(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    transcript: str = Field(min_length=1, max_length=8000)
+    answer: str = Field(min_length=1, max_length=8000)
+    model: ModelChoice | None = None
+
+
+@router.get("/recovery/{number}")
+def read_recovery(
+    session_id: RecordId, number: RecordId, engine: Store, actor: Actor,
+) -> BookletComparison:
+    with Session(engine) as db:
+        return booklet_case(lock_exam(db, session_id, actor.id), number)
+
+
+def scan_image(db: Session, session_id: int, actor: int, number: int, page: int) -> bytes:
+    exam = lock_exam(db, session_id, actor)
+    booklet_case(exam, number)
+    images = scans(exam)
+    if not 1 <= page <= len(images):
+        raise HTTPException(404, "Answer scan not found.")
+    return images[page - 1]
+
+
+@router.get("/recovery/{number}/scan/{page}")
+def show_scan(
+    session_id: RecordId, number: RecordId, page: RecordId, engine: Store, actor: Actor,
+) -> Response:
+    with Session(engine) as db:
+        image = scan_image(db, session_id, actor.id, number, page)
+    return Response(image, media_type="image/jpeg", headers={"Cache-Control": "private, no-store"})
+
+
+@router.post("/recovery/{number}/scan/{page}")
+def scan_text(
+    session_id: RecordId, number: RecordId, page: RecordId, engine: Store, actor: Actor,
+    ocr: Annotated[OcrEngine, Depends(handwriting_engine)],
+) -> Transcription:
+    with Session(engine) as db:
+        image = scan_image(db, session_id, actor.id, number, page)
+    try:
+        return transcribe(image, "image/jpeg", ocr)
+    except (ImageRejected, OcrError) as exc:
+        raise HTTPException(422, "Could not read the scan. Enter your transcription.") from exc
+
+
+@router.post("/recovery/{number}")
+def compare_rewrite(
+    session_id: RecordId, number: RecordId, change: BookletRewrite, engine: Store, actor: Actor,
+    service: Annotated[EssayGrader, Depends(grading_service)],
+) -> BookletComparison:
+    with Session(engine) as db:
+        exam = lock_exam(db, session_id, actor.id)
+        case = booklet_case(exam, number)
+        subject = exam.record.booklet["subject"]
+    with engine.connect() as lease:
+        key = (417300 + number % 100, session_id)
+        locked = lease.scalar(select(func.pg_try_advisory_lock(*key)))
+        lease.rollback()
+        if not locked:
+            raise HTTPException(409, "This rewrite is already being marked.")
+        try:
+            with Session(engine) as db:
+                case = booklet_case(lock_exam(db, session_id, actor.id), number)
+            rubric = [Criterion(i, p.text, p.marks) for i, p in enumerate(case.rubric, 1)]
+            cap = sum((p.marks for p in rubric), Decimal())
+            if case.original and case.rewrite and (
+                case.original.answer == change.transcript and case.rewrite.answer == change.answer
+            ):
+                return case
+            with llm_actor(actor.id):
+                judge = EssayGrader(choose_model(change.model, service.judge))
+                def grade(answer: str) -> RecoveryScore:
+                    return RecoveryScore(
+                        answer=answer,
+                        feedback=judge.grade(case.prompt, redact(answer), rubric, cap, subject),
+                    )
+                case.original = (case.original if case.original and
+                                 case.original.answer == change.transcript
+                                 else grade(change.transcript))
+                case.rewrite = grade(change.answer)
+            values = {"data": case.model_dump(mode="json")}
+            with Session(engine) as db, db.begin():
+                db.execute(insert(BookletRecovery).values(
+                    session_id=session_id, number=number, **values,
+                ).on_conflict_do_update(index_elements=["session_id", "number"], set_=values))
+            return case
+        except (GradingUnavailable, LocalModelError, OSError) as exc:
+            raise HTTPException(503, "Rewrite grading is unavailable. Try again.") from exc
+        finally:
+            lease.execute(select(func.pg_advisory_unlock(*key)))

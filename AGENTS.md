@@ -34,6 +34,8 @@ Step 0 used file names, sizes, and extensions. Classification below follows name
 
 ## Architecture
 
+- The second assessment release brings booklet Mark Recovery, unseen skill retests, subject-specific drills, History map practice, offline revision, and Grade 10/11 term practice with ICT. Booklet recovery checks the original paper and marking scheme before offering an independent comparison of a confirmed transcript and rewrite.
+
 - Learn Lessons and My Study Plan reuse the chapter index, exam marking services and textbook viewer. The planner retains completed tasks when rebalancing and schedules daily revision from missed MCQs. The [workflow guide](docs/learning-workflows.md) covers the student routes, publishing and pilot readiness.
 
 - Science 2025 Part II opens an authenticated Word question pane with figures and tables beside the numbered answer booklet. The original-paper viewer opens on the selected question's page. Unfilled template labels are skipped in essay review and existing free-form drafts stay editable.
