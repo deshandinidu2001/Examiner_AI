@@ -1,5 +1,12 @@
 # Learn Lessons and My Study Plan
 
+## Readiness and Mark Recovery
+
+- Open **O/L Readiness Check** from the account menu or My Study Plan. Each core subject has six original questions across three Grade 10 or Grade 11 topics. English Language uses English questions. The other subjects use Sinhala questions and the controls follow the account language.
+- The result shows scores for the sampled topics and links to suggested first-week lessons and past-paper practice. The latest result for each subject is saved. My Study Plan prioritizes the first reading task for missed topics when students open or reschedule a plan for those subjects.
+- In written results, open **Mark Recovery** below the marking points for an answer that lost marks. Write a new answer and select **Check rewrite**. The latest scored rewrite is saved, and the comparison uses the original point values and original rubric text. This applies to graded individual written answers with stored marking points.
+- Run `python -m pytest --run-postgres -k "rewrite or readiness"` and `npm --prefix apps/web run test:e2e -- -g "Mark Recovery|O/L readiness"` to check both flows. The tests use original fixtures and a simulated grading provider.
+
 This plan extends the signed-in Examiner AI workspace for Grade 10 and Grade 11 O/L students. A student opens a textbook-linked lesson, saves a revision note, tries a quick check, and sees the result inform later revision. The tables below record the integration points and delivery sequence.
 
 ## Existing routes and services

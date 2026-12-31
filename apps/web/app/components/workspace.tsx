@@ -17,6 +17,7 @@ import dynamic from "next/dynamic";
 import { LibraryDesk, type ViewerSource } from "./library-desk";
 import { StudyDesk } from "./study-desk";
 import { StudyPlanner } from "./study-planner";
+import { ReadinessDesk } from "./readiness-desk";
 import { LessonDesk } from "./lesson-desk";
 import { AdminDesk } from "./admin-desk";
 import type { StudyModels } from "./model-picker";
@@ -26,6 +27,7 @@ const demo = process.env.NEXT_PUBLIC_EXAMINER_DEMO === "true";
 const ProgressDesk=dynamic(()=>import("./progress-desk").then(m=>m.ProgressDesk),{ssr:false});
 const copy = {
   en: {
+    readiness: "O/L Readiness Check",
     "study-plan": "My Study Plan", lessons: "Learn Lessons", papers: "Paper Practice", mcqs: "MCQ Practice", missing: "This subject is unavailable.",
     subjects: "Subjects", tagline: "An open book for your next exam.",
     login: "Sign in", register: "Create account", email: "Email address", password: "Password",
@@ -41,6 +43,7 @@ const copy = {
     unavailable: "The service is unavailable. Try again shortly.",
   },
   si: {
+    readiness: "සාමාන්‍ය පෙළ සූදානම",
     "study-plan": "මගේ අධ්‍යයන සැලැස්ම", lessons: "පාඩම් ඉගෙන ගන්න", papers: "ප්‍රශ්න පත්‍ර පුහුණුව", mcqs: "බහුවරණ ප්‍රශ්න පුහුණුව", missing: "මෙම විෂය ලබාගත නොහැක.",
     subjects: "විෂයයන්", tagline: "ඔබේ ඊළඟ විභාගයට සූදානම් වන්න.",
     login: "පිවිසෙන්න", register: "ගිණුමක් සාදන්න", email: "විද්‍යුත් තැපැල් ලිපිනය",
@@ -322,7 +325,8 @@ export function Workspace() {
       ) : (
         <>
           {view !== "practice" && <AppHeader key={pathname} account={account} language={language} onChange={setLanguage}
-            back={back} onPlan={() => navigate("/study-plan")} notice={demo ? t.demo : undefined} onAdmin={() => navigate("/admin")}
+            back={back} onPlan={() => navigate("/study-plan")} notice={demo ? t.demo : undefined}
+            onReadiness={() => navigate("/readiness")} onAdmin={() => navigate("/admin")}
             signOut={signOut} error={error} />}
           <main className={`workspace-main workspace-${section}`}>
             {route?.slug && !subject && catalogue === "ready" && <p role="alert">{t.missing}</p>}
@@ -347,6 +351,7 @@ export function Workspace() {
                 if (examDesk.current) navigate("/practice");
               }} />}
             {section === "study-plan" && <StudyPlanner language={language} subjects={subjects} pathname={pathname} openExam={openExam} />}
+            {section === "readiness" && <ReadinessDesk language={language} subjects={subjects} />}
             {section === "lessons" && subject && <LessonDesk key={pathname} subject={subject}
               lessonId={lessonId} noteVariant={depth === 6 ? pathname.split("/")[5] : undefined} language={language} go={navigate} onSource={setSource} openExam={openExam} />}
             {section === "study" && <StudyDesk key={pathname} lessonId={lessonId} accountId={account.id} language={language}

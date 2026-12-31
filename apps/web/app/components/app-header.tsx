@@ -1,10 +1,10 @@
-import { ArrowLeft, ChevronDown, LogOut, Settings2, UserRound } from "lucide-react";
+import { ArrowLeft, ChevronDown, Compass, LogOut, Settings2, UserRound } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { Account, Language } from "../lib/api";
 
 const labels = {
-  en: { language: "Language", account: "Account", signOut: "Sign out", admin: "Admin" },
-  si: { language: "භාෂාව", account: "ගිණුම", signOut: "ඉවත් වන්න", admin: "පරිපාලනය" },
+  en: { language: "Language", account: "Account", signOut: "Sign out", admin: "Admin", readiness: "O/L Readiness Check" },
+  si: { language: "භාෂාව", account: "ගිණුම", signOut: "ඉවත් වන්න", admin: "පරිපාලනය", readiness: "සාමාන්‍ය පෙළ සූදානම" },
 };
 
 type LanguageProps = {
@@ -36,12 +36,13 @@ type AccountProps = {
   account: Account;
   language: Language;
   notice?: string;
+  onReadiness: () => void;
   onAdmin: () => void;
   signOut: () => Promise<void>;
   error: string;
 };
 
-function AccountMenu({ account, language, notice, onAdmin, signOut, error }: AccountProps) {
+function AccountMenu({ account, language, notice, onReadiness, onAdmin, signOut, error }: AccountProps) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const container = useRef<HTMLDivElement>(null);
@@ -78,6 +79,9 @@ function AccountMenu({ account, language, notice, onAdmin, signOut, error }: Acc
         <bdi>{account.email}</bdi>
         {notice && <p>{notice}</p>}
       </div>
+      <button type="button" onClick={() => { setOpen(false); onReadiness(); }}>
+        <Compass size={18} aria-hidden="true" />{t.readiness}
+      </button>
       {account.role === "admin" && <button type="button" onClick={() => {
         setOpen(false);
         onAdmin();

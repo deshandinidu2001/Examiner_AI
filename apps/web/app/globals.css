@@ -246,7 +246,7 @@ button:disabled { opacity: .65; cursor: default; }
 }
 .workspace-main { min-width: 0; }
 .workspace-main:not(.workspace-study) { padding: var(--gutter); }
-.workspace-main:is(.workspace-lessons, .workspace-library, .workspace-progress, .workspace-study-plan) {
+.workspace-main:is(.workspace-lessons, .workspace-library, .workspace-progress, .workspace-study-plan, .workspace-readiness) {
   padding-block: clamp(18px, 2.4vw, 38px) clamp(32px, 5vw, 64px);
 }
 .workspace-main > :is(.learning-page, .library, .progress-desk) {

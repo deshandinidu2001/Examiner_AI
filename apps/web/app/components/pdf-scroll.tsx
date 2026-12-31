@@ -19,6 +19,7 @@ export function PdfScroll({ stage, total, jump, width, height, zoom, fitWidth, o
   const list = useRef<HTMLDivElement>(null);
   const active = useRef(initialPage);
   const previousJump = useRef<typeof jump>(undefined);
+  const measuredViewport = useRef({ width: 0, height: 0 });
   const [ratios, setRatios] = useState<Record<number, number>>({});
   const [nearby, setNearby] = useState(() => new Set([initialPage]));
   const pages = useMemo(() => Array.from({ length: total }, (_, index) => index + 1), [total]);
@@ -29,6 +30,7 @@ export function PdfScroll({ stage, total, jump, width, height, zoom, fitWidth, o
     const page = requested ? Math.max(1, Math.min(total, jump.page)) : active.current;
     const frame = list.current?.children[page - 1];
     if (!viewport || !frame) return;
+    measuredViewport.current = { width: viewport.clientWidth, height: viewport.clientHeight };
     const padding = parseFloat(getComputedStyle(viewport).paddingBlockStart);
     viewport.scrollTo({ top: viewport.scrollTop + frame.getBoundingClientRect().top - viewport.getBoundingClientRect().top - padding });
     active.current = page;
@@ -57,6 +59,9 @@ export function PdfScroll({ stage, total, jump, width, height, zoom, fitWidth, o
       if (pending) return;
       pending = requestAnimationFrame(() => {
         pending = 0;
+        // Resizing can clamp scrollTop before the updated page geometry is applied.
+        const { width, height } = measuredViewport.current;
+        if (viewport.clientWidth !== width || viewport.clientHeight !== height) return;
         const edge = viewport.getBoundingClientRect().top + 16;
         let low = 0;
         let high = frames.length - 1;

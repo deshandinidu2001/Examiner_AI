@@ -203,6 +203,8 @@ test("contextual header supports keyboard, language, account actions and sign-ou
   await expect(header.getByText("exam@example.org")).toBeVisible();
   await expect(header.getByRole("button", { name: "Admin", exact: true })).toHaveCount(0);
   await page.keyboard.press("Tab");
+  await expect(header.getByRole("button", { name: "O/L Readiness Check" })).toBeFocused();
+  await page.keyboard.press("Tab");
   await expect(header.getByRole("button", { name: "Sign out" })).toBeFocused();
   await page.keyboard.press("Escape");
   await expect(account).toBeFocused();
@@ -968,6 +970,55 @@ test("study planner persists task completion and opens revision views", async ({
   await page.getByRole("link", { name: "My Study Plan" }).click();
   await page.getByRole("link", { name: "Weekly revision" }).click();
   await expect(page.getByText("1 MCQs · 1 written")).toBeVisible();
+});
+
+test("O/L readiness check saves answers and links the first study week", async ({ page }) => {
+  await fixtureApi(page);
+  await page.setViewportSize({ width: 360, height: 800 });
+  const result = {
+    correct: 4, total: 6,
+    topics: [
+      { grade: 10, chapter: "3", title: "පදාර්ථයේ ව්‍යුහය", correct: 0, total: 2 },
+      { grade: 10, chapter: "6", title: "ශාක හා සත්ත්ව සෛල", correct: 2, total: 2 },
+      { grade: 11, chapter: "10", title: "විදුලි ජවය හා ශක්තිය", correct: 2, total: 2 },
+    ],
+    week: [{ day: 1, kind: "lesson", title: "පදාර්ථයේ ව්‍යුහය", href: "/subjects/science/lessons/71" },
+      { day: 5, kind: "practice", title: null, href: "/subjects/science/papers" }],
+  };
+  let saved = false;
+  await page.route("**/api/readiness", route => route.fulfill({ json: [2] }));
+  await page.route("**/api/readiness/2", route => {
+    if (route.request().method() === "POST") {
+      expect(route.request().postDataJSON()).toEqual({ version: 1, answers: [0, 0, 0, 0, 0, 0] });
+      saved = true;
+      return route.fulfill({ json: result });
+    }
+    return route.fulfill({ json: { language: "si", version: 1, result: saved ? result : null,
+      items: Array.from({ length: 6 }, (_, i) => ({ stem: `පරමාණු ප්‍රශ්නය ${i + 1}`,
+        choices: ["ප්‍රෝටෝන", "නියුට්‍රෝන", "ඉලෙක්ට්‍රෝන", "අයන"] })) } });
+  });
+  await page.route("**/api/study-plan", route => route.fulfill({ json: null }));
+  await page.goto("/");
+  await page.getByRole("button", { name: "Account" }).click();
+  await page.getByRole("button", { name: "O/L Readiness Check" }).click();
+  await page.getByRole("button", { name: "Science", exact: true }).click();
+  await page.getByRole("button", { name: "Start check" }).click();
+  await expect(page.getByRole("button", { name: "Next question" })).toBeDisabled();
+  for (let index = 1; index <= 6; index++) {
+    await expect(page.getByRole("status")).toHaveText(`Question ${index} of 6`);
+    await page.getByRole("radio", { name: "ප්‍රෝටෝන", exact: true }).check();
+    await page.getByRole("button", { name: index === 6 ? "See my results" : "Next question" }).click();
+  }
+  await expect(page.getByText("4 / 6", { exact: true })).toBeVisible();
+  await expect(page.getByRole("link", { name: "පදාර්ථයේ ව්‍යුහය" }))
+    .toHaveAttribute("href", "/subjects/science/lessons/71");
+  expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBe(360);
+  await page.reload();
+  await page.getByRole("button", { name: "Science", exact: true }).click();
+  await expect(page.getByText("4 / 6", { exact: true })).toBeVisible();
+  await page.getByRole("link", { name: "Open My Study Plan" }).click();
+  await expect(page).toHaveURL(/\/study-plan$/);
+  await expect(page.getByRole("link", { name: "Take the O/L Readiness Check" })).toBeVisible();
 });
 
 test("study workspaces fill the same gutters on desktop and mobile", async ({ page }) => {

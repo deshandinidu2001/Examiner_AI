@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { CalendarDays, Check, ArrowUpRight, BookOpen, ClipboardCheck, RefreshCw, Clock3, CalendarCheck, Layers, Timer } from "lucide-react";
+import { CalendarDays, Check, ArrowUpRight, BookOpen, ClipboardCheck, RefreshCw, Clock3, CalendarCheck, Compass, Layers, Timer } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { api, apiJson, type Language, type Subject } from "../lib/api";
 import { Sketch } from "./choice";
@@ -15,7 +15,8 @@ const copy = {
     done: "Mark done", complete: "Done", reschedule: "Reschedule", settings: "Study preferences",
     empty: "No tasks scheduled.", activity: "Open activity", duration: "min",
     reason: { unassessed: "Read lesson", practice: "Quick check", timed: "Timed MCQ paper",
-      mistake: "Review mistakes", weekly: "Weekly review" },
+      mistake: "Review mistakes", weekly: "Weekly review", readiness: "Readiness priority" },
+    readiness: "Take the O/L Readiness Check",
     title: "My Study Plan", exam: "Exam date", subjects: "Subjects", weekdays: "Study days",
     minutes: "Minutes per study day", timezone: "Time zone", save: "Save plan", loading: "Loading plan…",
     failed: "Couldn’t load your plan.", retry: "Try again",
@@ -40,7 +41,8 @@ const copy = {
     reschedule: "නැවත සැලසුම් කරන්න", settings: "අධ්‍යයන සැකසුම්", empty: "සැලසුම් කළ වැඩ නැත.",
     activity: "ක්‍රියාකාරකම අරින්න", duration: "මි.",
     reason: { unassessed: "පාඩම කියවන්න", practice: "කෙටි පුහුණුව", timed: "බහුවරණ පත්‍රය",
-      mistake: "වැරදි සමාලෝචනය", weekly: "සති සමාලෝචනය" },
+      mistake: "වැරදි සමාලෝචනය", weekly: "සති සමාලෝචනය", readiness: "පළමුව කියවිය යුතු පාඩම" },
+    readiness: "සාමාන්‍ය පෙළ සූදානම පරීක්ෂා කරන්න",
     title: "මගේ අධ්‍යයන සැලැස්ම", exam: "විභාග දිනය", subjects: "විෂයයන්", weekdays: "අධ්‍යයන දින",
     minutes: "දිනකට මිනිත්තු", timezone: "වේලා කලාපය", save: "සැලැස්ම සුරකින්න", loading: "සැලැස්ම ලබාගනිමින්…",
     failed: "සැලැස්ම ලබාගත නොහැක.", retry: "නැවත උත්සාහ කරන්න",
@@ -212,7 +214,10 @@ function Planner({ language, subjects }: PlannerProps) {
   }
 
   return <section className="learning-page planner-desk">
-    <PlannerHeader title={t.title} art={7}>{plan ? <p><CalendarDays size={19} aria-hidden="true"/>{t.exam} <time dateTime={plan.preferences.exam_date}>{plan.preferences.exam_date}</time></p> : status==="ready" && <p>{t.setup}</p>}</PlannerHeader>
+    <PlannerHeader title={t.title} art={7}>
+      {plan ? <p><CalendarDays size={19} aria-hidden="true"/>{t.exam} <time dateTime={plan.preferences.exam_date}>{plan.preferences.exam_date}</time></p> : status==="ready" && <p>{t.setup}</p>}
+      <Link href="/readiness" className="secondary planner-readiness"><Compass size={17} aria-hidden="true"/>{t.readiness}</Link>
+    </PlannerHeader>
     {schedule && <div className="planner-metrics">
       <div><CalendarCheck size={20} aria-hidden="true"/><span>{t.tasksDone}</span><strong>{doneToday} / {todays.length}</strong>
         {todays.length>0&&<progress max={todays.length} value={doneToday} aria-label={t.tasksDone}/>}</div>
