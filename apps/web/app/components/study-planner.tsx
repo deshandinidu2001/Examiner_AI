@@ -1,5 +1,5 @@
 import Link from "next/link";
-import { ExamSprint } from "./exam-sprint";
+import { ExamSprint, WeeklyMock } from "./exam-sprint";
 import { CalendarDays, Check, ArrowUpRight, BookOpen, ClipboardCheck, RefreshCw, Clock3, CalendarCheck, Compass, Layers, Timer } from "lucide-react";
 import { useEffect, useState, type FormEvent } from "react";
 import { api, apiJson, type Language, type Subject } from "../lib/api";
@@ -220,6 +220,7 @@ function Planner({ language, subjects }: PlannerProps) {
       <Link href="/readiness" className="secondary planner-readiness"><Compass size={17} aria-hidden="true"/>{t.readiness}</Link>
     </PlannerHeader>
     <details className="class-report"><summary>{language === "si" ? "විභාග සූදානම් සැලැස්ම" : "Exam Sprint"}</summary><ExamSprint language={language} /></details>
+    <WeeklyMock language={language} openExam={openExam} />
     {schedule && <div className="planner-metrics">
       <div><CalendarCheck size={20} aria-hidden="true"/><span>{t.tasksDone}</span><strong>{doneToday} / {todays.length}</strong>
         {todays.length>0&&<progress max={todays.length} value={doneToday} aria-label={t.tasksDone}/>}</div>

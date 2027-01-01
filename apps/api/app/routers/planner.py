@@ -1,13 +1,26 @@
-from datetime import date, timedelta
+from datetime import date, datetime, timedelta
 from typing import Literal
+from zoneinfo import ZoneInfo
 
 from fastapi import APIRouter, BackgroundTasks, HTTPException
 from pydantic import BaseModel, ConfigDict
-from sqlalchemy import select
+from sqlalchemy import exists, func, select
 from sqlalchemy.dialects.postgresql import insert
-from sqlalchemy.orm import Session
+from sqlalchemy.orm import Session, aliased
 
-from app.models import StudyPlan, StudyTask, Subject
+from app.exam.engine import eligibility, lock_exam
+from app.models import (
+    Attempt,
+    ExamSession,
+    Grade,
+    LessonQuestion,
+    Question,
+    SessionAnswer,
+    StudyPlan,
+    StudyTask,
+    Subject,
+    User,
+)
 from app.routers.exam import Actor, Clock, Schedule, Store
 from app.schemas.exam import ExamView
 from app.schemas.planner import (
@@ -160,6 +173,87 @@ def start_weekly(
         if not items:
             raise HTTPException(409, "No reviewed questions are available for this week.")
         exam = learning_exam(db, user.id, items[0].subject_id, now, items, "weekly")
+        view = exam.public_view(now)
+    background.add_task(queue, view.id, view.deadline_at)
+    return view
+
+
+def unused_questions(owner: int):
+    seen = aliased(Question)
+    return ~exists(
+        select(seen.id).join(SessionAnswer, seen.id == SessionAnswer.question_id)
+        .join(ExamSession, ExamSession.id == SessionAnswer.session_id)
+        .where(ExamSession.user_id == owner,
+               func.lower(func.trim(seen.text)) == func.lower(func.trim(Question.text)))
+    )
+
+
+@router.post("/mock", status_code=201)
+def timed_mock(
+    engine: Store, user: Actor, now: Clock, background: BackgroundTasks, queue: Schedule,
+) -> ExamView:
+    with Session(engine) as db, db.begin():
+        require_plus(db, user.id, now)
+        db.scalar(select(User.id).where(User.id == user.id).with_for_update())
+        plan = calendar(PlanPreferences.model_validate(saved_plan(db, user.id)), now)
+        monday = plan.today - timedelta(days=plan.today.weekday())
+        start = datetime.combine(monday, datetime.min.time(), ZoneInfo(plan.preferences.timezone))
+        existing = db.scalar(select(ExamSession.id).where(
+            ExamSession.user_id == user.id, ExamSession.activity == "mock",
+            ExamSession.started_at >= start,
+        ).order_by(ExamSession.id.desc()).limit(1))
+        if existing:
+            exam = lock_exam(db, existing, user.id)
+            exam.synchronize(now)
+            return exam.public_view(now)
+        _, reviewed = weekly_content(db, user.id, plan)
+        seed_ids = {q.id for q in reviewed}
+        bank = select(Question).where(
+            Question.subject_id.in_(plan.preferences.subject_ids), unused_questions(user.id),
+        ).order_by(Question.id.in_(seed_ids).desc(), Question.id)
+        items = list(db.scalars(bank.where(eligibility("mcq")).limit(12)))
+        written = db.scalar(bank.where(eligibility("essay")).limit(1))
+        if written:
+            items.append(written)
+        if not items:
+            raise HTTPException(409, "No unseen reviewed questions are available this week.")
+        exam = learning_exam(db, user.id, items[0].subject_id, now, items, "mock")
+        view = exam.public_view(now)
+    background.add_task(queue, view.id, view.deadline_at)
+    return view
+
+
+@router.post("/retest/{session_id}/{question_id}", status_code=201)
+def skill_retest(
+    session_id: int, question_id: int, engine: Store, user: Actor, now: Clock,
+    background: BackgroundTasks, queue: Schedule,
+) -> ExamView:
+    with Session(engine) as db, db.begin():
+        require_plus(db, user.id, now)
+        db.scalar(select(User.id).where(User.id == user.id).with_for_update())
+        previous = db.scalar(select(Question).join(SessionAnswer).join(Grade).join(Attempt)
+                             .join(ExamSession, Attempt.session_id == ExamSession.id).where(
+            ExamSession.id == session_id, SessionAnswer.session_id == session_id,
+            ExamSession.user_id == user.id, Question.id == question_id,
+            Grade.awarded_marks < Grade.possible_marks,
+        ))
+        if previous is None:
+            raise HTTPException(404, "A missed question could not be found.")
+        if previous.topic_id is not None:
+            skill = Question.topic_id == previous.topic_id
+        else:
+            lessons = select(LessonQuestion.lesson_id).where(
+                LessonQuestion.question_id == question_id,
+            )
+            skill = exists().where(LessonQuestion.question_id == Question.id,
+                                   LessonQuestion.lesson_id.in_(lessons))
+        candidate = db.scalar(select(Question).where(
+            Question.subject_id == previous.subject_id, Question.language == previous.language,
+            eligibility("mcq"), skill, unused_questions(user.id),
+        ).order_by(Question.id).limit(1))
+        if candidate is None:
+            raise HTTPException(409, "No unseen keyed question is available for this skill yet.")
+        exam = learning_exam(db, user.id, previous.subject_id, now, [candidate], "retest")
         view = exam.public_view(now)
     background.add_task(queue, view.id, view.deadline_at)
     return view

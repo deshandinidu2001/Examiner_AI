@@ -100,7 +100,8 @@ function TextbookLink({ source, copy: t, onSource }: {
   </div>;
 }
 
-function Results({ start, go, result, copy: t, busy, failed, grade, reset, onSource, language, selection, onReview }: {
+function Results({ start, go, result, copy: t, busy, failed, grade, reset, onSource, language, selection, onReview, retest }: {
+  retest: (session: number, question: number) => Promise<void>;
   start:(setup:object)=>Promise<void>;go:(path:string)=>void;
   result: ExamResult;
   copy: ExamCopy;
@@ -123,6 +124,7 @@ function Results({ start, go, result, copy: t, busy, failed, grade, reset, onSou
   );
   const si=language==="si";
   const [filter,setFilter]=useState(0);
+  const [retestError, setRetestError] = useState("");
   const labels=si?["සියල්ල","නිවැරදි","වැරදි","මඟ හැරුණු","සලකුණු කළ"]:["All","Correct","Incorrect","Skipped","Flagged"];
   function group(q:ExamResult["questions"][number]){
     if(!q.correct_option_id && !q.correct_option_ids?.length) return 0;
@@ -189,6 +191,13 @@ function Results({ start, go, result, copy: t, busy, failed, grade, reset, onSou
             copy={t} onSource={onSource}/>}
           {!result.activity && !!group(q) && result.subject_id && <button disabled={busy} className="retry-item" onClick={()=>start({mode:"mcq",source:"mixed",subject_id:result.subject_id,retry_id:q.question_id})}>
             {si?"නැවත උත්සාහ කරන්න":"Retry question"}</button>}
+          {result.session_id && q.question_id && q.awarded !== null && Number(q.awarded) < Number(q.possible) &&
+            <button type="button" className="secondary" disabled={busy} onClick={() => {
+              setRetestError("");
+              void retest(result.session_id!, q.question_id!).catch(reason => setRetestError(si
+                ? "මෙම කුසලතාව සඳහා වෙනත් ප්‍රශ්නයක් ලබාගත නොහැක."
+                : reason instanceof Error ? reason.message : "Retest unavailable."));
+            }}>{si ? "මෙම කුසලතාවට නව ප්‍රශ්නයක්" : "Try a new question for this skill"}</button>}
         </article>)}
         {result.slug && <button className="secondary" onClick={()=>go("/subjects/"+result.slug+"/mcqs")}>{si?"පාඩම් පුහුණුව":"Practise by topic"}</button>}
       </>}
@@ -213,6 +222,7 @@ function Results({ start, go, result, copy: t, busy, failed, grade, reset, onSou
         </section>;
       })}
       {failed && <p role="alert" className="error">{t.failedGrade}</p>}
+      {retestError && <p role="alert" className="error">{retestError}</p>}
       <div className="quiz-actions">
         {result.pending && <button className="primary" type="button" disabled={busy} onClick={grade}>{busy ? t.grading : t.grade}</button>}
       </div>
@@ -428,6 +438,17 @@ export function ExamDesk({
     <button className="primary" onClick={()=>go("/")}>{language==="si"?"විෂයක් තෝරන්න":"Choose a subject"}</button>
   </section> : null;
   if (result) return <Results start={start} go={go} result={result} copy={t} busy={busy} failed={error} reset={()=>reset()} onSource={onSource}
+    retest={async (session, question) => {
+      if (mutating.current) return;
+      mutating.current = true;
+      setBusy(true);
+      try {
+        const record = await examRequest<ExamView>(`/study-plan/retest/${session}/${question}`, "POST");
+        reset(false);
+        localStorage.setItem(storageKey, String(record.id));
+        await adopt(record);
+      } finally { mutating.current = false; setBusy(false); }
+    }}
     language={language} selection={modelSelection}
     onReview={(next) => setResult((current) => current?.session_id === next.session_id ? next : current)}
     grade={() => { if (exam) void run(async () => {

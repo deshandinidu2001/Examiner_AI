@@ -306,7 +306,8 @@ The [17-commit rollout](docs/subscriptions-and-tuition.md) incorporates the pend
 | 9 | Configurable PayHere checkout, verified notifications, and cancellation | done |
 | 10 | Bilingual student subscription and receipts | done |
 | 11 | Thirty- and sixty-day Exam Sprint | done |
-| 12–17 | Mock exams, skill packs, reports, offline revision, and release verification | planned |
+| 12 | Timed weekly mock and unseen follow-up by skill | done |
+| 13–17 | Skill packs, reports, offline revision, and release verification | planned |
 
 ## Decisions
 

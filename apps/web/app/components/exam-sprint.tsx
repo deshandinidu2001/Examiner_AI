@@ -33,3 +33,20 @@ export function ExamSprint({ language }: { language: Language }) {
     </>}
   </section>;
 }
+
+export function WeeklyMock({ language, openExam }: { language: Language; openExam: (id: number) => Promise<void> }) {
+  const si = language === "si";
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState("");
+  async function start() {
+    setBusy(true);
+    setError("");
+    try { await openExam((await examRequest<{ id: number }>("/study-plan/mock", "POST")).id); }
+    catch (reason) { setError(si ? "ආදර්ශ පත්‍රය ලබාගත නොහැක." : reason instanceof Error ? reason.message : "Mock unavailable."); }
+    finally { setBusy(false); }
+  }
+  return <section className="class-report"><h2>{si ? "සතිපතා ආදර්ශ පත්‍රය" : "Weekly timed mock"}</h2>
+    <button className="secondary" type="button" disabled={busy} onClick={() => void start()}>{si ? "ආදර්ශ පත්‍රය විවෘත කරන්න" : "Open weekly mock"}</button>
+    {error && <p role="alert">{error} <Link href="/subscription">Plus</Link></p>}
+  </section>;
+}

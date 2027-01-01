@@ -13,7 +13,7 @@
 | 9 | Add subscription checkout, renewal events, receipts, and cancellation with provider configuration and idempotent event handling. | Done |
 | 10 | Show the student's plan, grading allowance, renewal, receipts, and cancellation status in a bilingual subscription workspace. | Done |
 | 11 | Add a 30-day or 60-day Exam Sprint based on exam date, time available, and weak topics. | Done |
-| 12 | Add weekly reviewed mock sets with feedback and follow-up questions that test the same skill with a different question. | Planned |
+| 12 | Add weekly reviewed mock sets with feedback and follow-up questions that test the same skill with a different question. | Done |
 | 13 | Publish Mathematics method, Science diagram, and interactive 3D History map practice with scoring and a free sample. | Planned |
 | 14 | Show a weekly progress report with weak topics and next actions. Give the student control over exporting it for a parent or tutor. | Planned |
 | 15 | Package reviewed notes, flashcards, and quizzes for offline revision. Validate and deduplicate results on reconnect. | Planned |
