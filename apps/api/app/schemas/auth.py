@@ -2,6 +2,9 @@ from typing import Literal
 
 from pydantic import BaseModel, ConfigDict, EmailStr, Field
 
+StaffPortal = Literal["teacher", "admin"]
+AccountRole = Literal["student", "teacher", "admin"]
+
 
 class Credentials(BaseModel):
     model_config = ConfigDict(extra="forbid")
@@ -19,7 +22,7 @@ class Account(BaseModel):
     id: int
     email: EmailStr
     preferred_language: Literal["en", "si"]
-    role: Literal["student", "admin"]
+    role: AccountRole
 
 
 class SessionToken(BaseModel):

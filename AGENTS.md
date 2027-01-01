@@ -34,6 +34,8 @@ Step 0 used file names, sizes, and extensions. Classification below follows name
 
 ## Architecture
 
+- Tuition teachers use a dedicated account role and sign-in session. Staff sessions have portal-specific refresh cookies and are checked against the account's current role. Existing content operators keep their sign-in during the transition to the separate console. See the [subscription and tuition rollout](docs/subscriptions-and-tuition.md).
+
 - The second assessment release brings booklet Mark Recovery, unseen skill retests, subject-specific drills, History map practice, offline revision, and Grade 10/11 term practice with ICT. Booklet recovery checks the original paper and marking scheme before offering an independent comparison of a confirmed transcript and rewrite. Students can read an uploaded scan into the transcription field, edit it, and print a saved comparison for teacher review.
 
 - Learn Lessons and My Study Plan reuse the chapter index, exam marking services and textbook viewer. The planner retains completed tasks when rebalancing and schedules daily revision from missed MCQs. The [workflow guide](docs/learning-workflows.md) covers the student routes, publishing and pilot readiness.
@@ -158,6 +160,7 @@ Run from the repository root in PowerShell. The [Docker demo](README.md#run-the-
 | Seed the demo | `docker compose --env-file .env.demo -f compose.prod.yml run --rm migrate` |
 | Query the study API | Send `POST /ask` with `question`, optional `subject`, and optional `language`. See [setup](docs/local-development.md#ask-a-textbook-question). |
 | Configure local accounts | Set `AUTH_JWT_SECRET` in the ignored `.env`, apply Alembic head, and open the web app. See [account setup](docs/local-development.md#configure-accounts). |
+| Provision a tuition teacher | Apply Alembic head, then run `.\.venv\Scripts\python.exe -m app.teacher_account 'teacher@example.com' --language si` from an interactive terminal. |
 | Inventory and register documents | `.\.venv\Scripts\python.exe -X utf8 -m app.ingest.inventory` |
 | Run extraction and OCR | `.\.venv\Scripts\python.exe -X utf8 -m app.ingest.extract` after `alembic upgrade head` and `tesseract --list-langs` |
 | Build the textbook index | `.\.venv\Scripts\python.exe -X utf8 -m app.ingest.index_textbooks` after migration and [model setup](docs/local-development.md#index-extracted-textbooks) |
@@ -285,6 +288,15 @@ This sequence supersedes the pending navigation plan. Commits 42 and 43 provide 
 | 9 | Grade 10 and 11 term work and ICT | planned |
 | 10 | Term practice catalogue and student navigation | planned |
 | 11 | End-to-end verification | planned |
+
+### Student subscriptions and tuition workspace
+
+The [17-commit rollout](docs/subscriptions-and-tuition.md) incorporates the pending unseen-question, skill-drill, and offline revision work. Grade 10 and 11 term work and ICT remain in the assessment and revision registry.
+
+| Step | Feature | Status |
+| --- | --- | --- |
+| 1 | Teacher role, provisioning, and portal-specific authentication | done |
+| 2–17 | Staff portals, tuition workflows, student subscriptions, learning benefits, and release verification | planned |
 
 ## Decisions
 

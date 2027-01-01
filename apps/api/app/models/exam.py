@@ -25,7 +25,7 @@ class User(Base):
     __tablename__ = "users"
     __table_args__ = (
         CheckConstraint("preferred_language IN ('si', 'en')", name="preferred_language"),
-        CheckConstraint("role IN ('student', 'admin')", name="role"),
+        CheckConstraint("role IN ('student', 'teacher', 'admin')", name="role"),
     )
 
     id: Mapped[int] = mapped_column(primary_key=True)

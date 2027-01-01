@@ -1,7 +1,7 @@
 from pathlib import Path
 from typing import Annotated
 
-from fastapi import APIRouter, Cookie, Depends, HTTPException, Response
+from fastapi import APIRouter, Cookie, Depends, HTTPException, Request, Response
 from fastapi.responses import FileResponse
 from sqlalchemy import Engine, Select, func, select
 from sqlalchemy.exc import IntegrityError
@@ -10,16 +10,19 @@ from sqlalchemy.orm import Session
 from app.models import Document, RefreshToken, Subject, User
 from app.schemas.auth import (
     Account,
+    AccountRole,
     Credentials,
     DocumentInfo,
     LibraryDocument,
     Registration,
     SessionToken,
+    StaffPortal,
     SubjectInfo,
 )
 from app.services.auth import (
     COOKIE,
     HASHER,
+    SESSION_COOKIES,
     AuthSettings,
     access_token,
     administrator,
@@ -29,6 +32,7 @@ from app.services.auth import (
     digest,
     dummy_hash,
     issue_refresh,
+    portal_access,
     rotate_refresh,
     unauthenticated,
 )
@@ -41,11 +45,11 @@ RefreshCookie = Annotated[str | None, Cookie(alias=COOKIE, max_length=128)]
 
 
 def signed_session(
-    response: Response, user: User, refresh: str, settings: AuthSettings
+    response: Response, user: User, refresh: str, settings: AuthSettings, portal: AccountRole,
 ) -> SessionToken:
     response.headers["Cache-Control"] = "no-store"
     response.set_cookie(
-        COOKIE,
+        SESSION_COOKIES[portal],
         refresh,
         max_age=settings.auth_refresh_days * 86400,
         httponly=True,
@@ -74,7 +78,8 @@ def register(
             )
             session.add(user)
             session.flush()
-            return signed_session(response, user, issue_refresh(session, user, settings), settings)
+            refresh = issue_refresh(session, user, settings, "student")
+            return signed_session(response, user, refresh, settings, "student")
     except IntegrityError as exc:
         raise HTTPException(409, "An account already uses that email address.") from exc
 
@@ -83,12 +88,34 @@ def register(
 def login(
     form: Credentials, response: Response, engine: EngineDependency, settings: SettingsDependency
 ) -> SessionToken:
+    return sign_in(form, response, engine, settings, "student")
+
+
+def sign_in(
+    form: Credentials,
+    response: Response,
+    engine: Engine,
+    settings: AuthSettings,
+    portal: AccountRole,
+) -> SessionToken:
     with Session(engine) as session, session.begin():
         user = session.scalar(select(User).where(func.lower(User.email) == form.email.casefold()))
         verified = HASHER.verify(form.password, user.password_hash if user else dummy_hash())
-        if not verified or user is None:
+        if not verified or user is None or not portal_access(user, portal):
             raise unauthenticated()
-        return signed_session(response, user, issue_refresh(session, user, settings), settings)
+        return signed_session(response, user, issue_refresh(session, user, settings, portal),
+                              settings, portal)
+
+
+@router.post("/auth/{portal}/login")
+def staff_login(
+    portal: StaffPortal,
+    form: Credentials,
+    response: Response,
+    engine: EngineDependency,
+    settings: SettingsDependency,
+) -> SessionToken:
+    return sign_in(form, response, engine, settings, portal)
 
 
 @router.post("/auth/refresh")
@@ -98,27 +125,76 @@ def refresh(
     settings: SettingsDependency,
     cookie: RefreshCookie = None,
 ) -> SessionToken:
-    if not cookie:
+    return refresh_session(response, engine, settings, cookie, "student")
+
+
+def refresh_session(
+    response: Response,
+    engine: Engine,
+    settings: AuthSettings,
+    raw: str | None,
+    portal: AccountRole,
+) -> SessionToken:
+    if not raw or len(raw) > 128:
         raise unauthenticated()
     with Session(engine) as session, session.begin():
-        user, rotated = rotate_refresh(session, cookie, settings)
-        return signed_session(response, user, rotated, settings)
+        user, rotated = rotate_refresh(session, raw, settings, portal)
+        return signed_session(response, user, rotated, settings, portal)
+
+
+@router.post("/auth/{portal}/refresh")
+def staff_refresh(
+    portal: StaffPortal,
+    request: Request,
+    response: Response,
+    engine: EngineDependency,
+    settings: SettingsDependency,
+) -> SessionToken:
+    return refresh_session(response, engine, settings,
+                           request.cookies.get(SESSION_COOKIES[portal]), portal)
 
 
 @router.post("/auth/logout", status_code=204, response_class=Response)
 def logout(
     engine: EngineDependency, settings: SettingsDependency, cookie: RefreshCookie = None
 ) -> Response:
-    if cookie:
+    return end_session(engine, settings, cookie, "student")
+
+
+def end_session(
+    engine: Engine,
+    settings: AuthSettings,
+    raw: str | None,
+    portal: AccountRole,
+) -> Response:
+    if raw and len(raw) <= 128:
         with Session(engine) as session, session.begin():
-            stored = session.get(RefreshToken, digest(cookie))
+            stored = session.scalar(
+                select(RefreshToken).where(
+                    RefreshToken.digest == digest(raw), RefreshToken.portal == portal,
+                ).with_for_update()
+            )
             if stored:
                 session.delete(stored)
     response = Response(status_code=204)
     response.delete_cookie(
-        COOKIE, httponly=True, secure=settings.auth_secure_cookie, samesite="lax"
+        SESSION_COOKIES[portal], httponly=True, secure=settings.auth_secure_cookie, samesite="lax"
     )
     return response
+
+
+@router.post("/auth/{portal}/logout", status_code=204, response_class=Response)
+def staff_logout(
+    portal: StaffPortal, request: Request, engine: EngineDependency, settings: SettingsDependency,
+) -> Response:
+    return end_session(engine, settings, request.cookies.get(SESSION_COOKIES[portal]), portal)
+
+
+@router.get("/auth/{portal}/me")
+def staff_profile(portal: StaffPortal, user: AccountDependency) -> Account:
+    if user.role != portal:
+        raise HTTPException(403, "This account does not have access to this workspace.")
+    return Account.model_validate(user)
 
 
 @router.get("/auth/me")

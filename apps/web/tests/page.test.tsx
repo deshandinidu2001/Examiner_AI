@@ -25,6 +25,27 @@ test("the same-origin proxy accepts the browser host when Next uses an internal 
   assert.equal((await POST(request("http://localhost:9999"), route)).status, 403);
 });
 
+test("the proxy forwards only the supported staff authentication routes", async context => {
+  const cookie = "examiner_teacher_refresh=synthetic; Path=/; HttpOnly; SameSite=lax";
+  context.mock.method(globalThis, "fetch", async (url: URL, init: RequestInit) => {
+    assert.equal(url.pathname, "/auth/teacher/refresh");
+    assert.equal(new Headers(init.headers).get("cookie"), "examiner_teacher_refresh=fixture");
+    return Response.json({ account: { role: "teacher" } }, { headers: { "Set-Cookie": cookie } });
+  });
+  const post = (portal: string, action: string) => {
+    const slug = ["auth", portal, action];
+    return POST(new NextRequest(`http://localhost:8480/api/${slug.join("/")}`, {
+      method: "POST", headers: { Cookie: "examiner_teacher_refresh=fixture" },
+    }), { params: Promise.resolve({ slug }) });
+  };
+
+  const response = await post("teacher", "refresh");
+  assert.equal(response.status, 200);
+  assert.deepEqual(response.headers.getSetCookie(), [cookie]);
+  assert.equal((await post("teacher", "register")).status, 404);
+  assert.equal((await post("staff", "refresh")).status, 404);
+});
+
 test("the proxy forwards the lecture topic subject filter and bearer token", async (context) => {
   context.mock.method(globalThis, "fetch", async (url: URL, init: RequestInit) => {
     assert.equal(url.pathname, "/exam/lecture-topics");

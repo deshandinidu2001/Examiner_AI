@@ -16,8 +16,14 @@ from sqlalchemy.orm import Session
 
 from app.db.config import DatabaseSettings
 from app.models import DailyUsage, RefreshToken, User
+from app.schemas.auth import AccountRole
 
 COOKIE = "examiner_refresh"
+SESSION_COOKIES = {
+    "student": COOKIE,
+    "teacher": "examiner_teacher_refresh",
+    "admin": "examiner_admin_refresh",
+}
 ISSUER = "examiner-ai"
 AUDIENCE = "examiner-api"
 HASHER = PasswordHash.recommended()
@@ -103,29 +109,41 @@ def digest(raw: str) -> str:
     return sha256(raw.encode("utf-8")).hexdigest()
 
 
-def issue_refresh(session: Session, user: User, settings: AuthSettings) -> str:
+def portal_access(user: User, portal: AccountRole) -> bool:
+    # Existing operators can use the old workspace until the new console replaces it.
+    return user.role == portal or (portal == "student" and user.role == "admin")
+
+
+def issue_refresh(
+    session: Session, user: User, settings: AuthSettings, portal: AccountRole,
+) -> str:
     raw = token_urlsafe(48)
     session.add(
         RefreshToken(
             digest=digest(raw),
             user_id=user.id,
+            portal=portal,
             expires_at=datetime.now(UTC) + timedelta(days=settings.auth_refresh_days),
         )
     )
     return raw
 
 
-def rotate_refresh(session: Session, raw: str, settings: AuthSettings) -> tuple[User, str]:
+def rotate_refresh(
+    session: Session, raw: str, settings: AuthSettings, portal: AccountRole,
+) -> tuple[User, str]:
     record = session.scalar(
-        select(RefreshToken).where(RefreshToken.digest == digest(raw)).with_for_update()
+        select(RefreshToken).where(
+            RefreshToken.digest == digest(raw), RefreshToken.portal == portal,
+        ).with_for_update()
     )
     if record is None or record.expires_at <= datetime.now(UTC):
         raise unauthenticated()
     user = session.get(User, record.user_id)
-    if user is None:
+    if user is None or not portal_access(user, portal):
         raise unauthenticated()
     session.delete(record)
-    return user, issue_refresh(session, user, settings)
+    return user, issue_refresh(session, user, settings, portal)
 
 
 def current_user(

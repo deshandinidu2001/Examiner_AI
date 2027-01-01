@@ -3,7 +3,7 @@ export type Account = {
   id: number;
   email: string;
   preferred_language: Language;
-  role: "student" | "admin";
+  role: "student" | "teacher" | "admin";
 };
 export type AccountSession = { account: Account; access_token: string; expires_in: number };
 export type Subject = { id: number; slug: string; name_en: string; name_si: string };
