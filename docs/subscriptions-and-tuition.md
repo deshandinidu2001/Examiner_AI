@@ -10,7 +10,7 @@
 | 6 | Show teachers completion and commonly missed marking points for their own assignments. Aggregate only reviewed responses. | Done |
 | 7 | Let a teacher turn a common mistake into homework with an instruction, due date, and related practice. | Done |
 | 8 | Add Free and Plus entitlements and a grading-credit ledger. Reserve during grading and charge only for a completed grading operation. | Done |
-| 9 | Add subscription checkout, renewal events, receipts, and cancellation with provider configuration and idempotent event handling. | Planned |
+| 9 | Add subscription checkout, renewal events, receipts, and cancellation with provider configuration and idempotent event handling. | Done |
 | 10 | Show the student's plan, grading allowance, renewal, receipts, and cancellation status in a bilingual subscription workspace. | Planned |
 | 11 | Add a 30-day or 60-day Exam Sprint based on exam date, time available, and weak topics. | Planned |
 | 12 | Add weekly reviewed mock sets with feedback and follow-up questions that test the same skill with a different question. | Planned |
@@ -37,3 +37,7 @@ Open `/teacher/login` for teachers and `/admin/login` for operators. To verify t
 .\.venv\Scripts\python.exe -m pytest --run-postgres apps/api/tests/test_auth.py
 npm.cmd --prefix apps/web test
 ```
+
+## PayHere configuration
+
+Set the merchant and app credentials, the public HTTPS app URL, and the approved monthly LKR amount through the environment. Checkout stays unavailable until these values are configured. Set `BILLING_SANDBOX=true` for provider testing. The app verifies the form notification and confirms the payment against the Merchant API before enabling Plus. Provider payment IDs deduplicate receipts. [Recurring API](https://support.payhere.lk/api-&-mobile-sdk/recurring-api) · [Subscription Manager API](https://support.payhere.lk/api-&-mobile-sdk/subscription-manager-api)

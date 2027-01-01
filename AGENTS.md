@@ -303,7 +303,8 @@ The [17-commit rollout](docs/subscriptions-and-tuition.md) incorporates the pend
 | 6 | Teacher-owned aggregate class results | done |
 | 7 | Homework based on class marking feedback | done |
 | 8 | Free and Plus entitlements and successful grading credits | done |
-| 9–17 | Subscription checkout, learning benefits, and release verification | planned |
+| 9 | Configurable PayHere checkout, verified notifications, and cancellation | done |
+| 10–17 | Student billing UI, learning benefits, and release verification | planned |
 
 ## Decisions
 
