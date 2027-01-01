@@ -9,7 +9,7 @@
 | 5 | Let teachers assign reviewed papers and due dates. Give students an assignments page and link their submitted attempts to the assignment. | Done |
 | 6 | Show teachers completion and commonly missed marking points for their own assignments. Aggregate only reviewed responses. | Done |
 | 7 | Let a teacher turn a common mistake into homework with an instruction, due date, and related practice. | Done |
-| 8 | Add Free and Plus entitlements and a grading-credit ledger. Reserve during grading and charge only for a completed grading operation. | Planned |
+| 8 | Add Free and Plus entitlements and a grading-credit ledger. Reserve during grading and charge only for a completed grading operation. | Done |
 | 9 | Add subscription checkout, renewal events, receipts, and cancellation with provider configuration and idempotent event handling. | Planned |
 | 10 | Show the student's plan, grading allowance, renewal, receipts, and cancellation status in a bilingual subscription workspace. | Planned |
 | 11 | Add a 30-day or 60-day Exam Sprint based on exam date, time available, and weak topics. | Planned |

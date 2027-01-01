@@ -31,6 +31,7 @@ from app.routers.auth import pdf_file
 from app.routers.exam import Actor, Clock, Store
 from app.routers.study import StudySettings, choose_model, study_model_choices, study_service
 from app.schemas.exam import ExamResult, OptionInfo
+from app.services.billing import charge_credit, grading_credit
 from app.services.demo import DemoModel, enabled
 
 router = APIRouter()
@@ -242,19 +243,22 @@ def grade_rewrite(
             rubric = [
                 Criterion(point.position, point.text, point.possible) for point in baseline.points
             ]
-            try:
-                with llm_actor(actor.id):
-                    judge = EssayGrader(choose_model(change.model, service.judge))
-                    feedback = judge.grade(
-                        case.view.question, redact(answer), rubric, baseline.possible, case.subject,
-                    )
-            except (GradingUnavailable, LocalModelError, OSError) as exc:
-                raise HTTPException(503, "Rewrite grading is unavailable. Try again.") from exc
-            feedback.model_answer = baseline.model_answer
-            values = {"answer": answer, "feedback": feedback.model_dump(mode="json")}
-            with Session(engine) as db, db.begin():
-                db.execute(insert(MarkRecovery).values(grade_id=case.grade_id, **values)
-                           .on_conflict_do_update(index_elements=["grade_id"], set_=values))
+            with grading_credit(engine, actor.id, f"rewrite:{case.grade_id}", answer) as credit:
+                try:
+                    with llm_actor(actor.id):
+                        judge = EssayGrader(choose_model(change.model, service.judge))
+                        feedback = judge.grade(
+                            case.view.question, redact(answer), rubric, baseline.possible,
+                            case.subject,
+                        )
+                except (GradingUnavailable, LocalModelError, OSError) as exc:
+                    raise HTTPException(503, "Rewrite grading is unavailable. Try again.") from exc
+                feedback.model_answer = baseline.model_answer
+                values = {"answer": answer, "feedback": feedback.model_dump(mode="json")}
+                with Session(engine) as db, db.begin():
+                    db.execute(insert(MarkRecovery).values(grade_id=case.grade_id, **values)
+                               .on_conflict_do_update(index_elements=["grade_id"], set_=values))
+                    charge_credit(db, actor.id, credit)
             return case.view.model_copy(update={
                 "rewrite": RecoveryScore(answer=answer, feedback=feedback),
             })

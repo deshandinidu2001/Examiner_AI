@@ -302,7 +302,8 @@ The [17-commit rollout](docs/subscriptions-and-tuition.md) incorporates the pend
 | 5 | Class assignments linked to owned timed exam attempts | done |
 | 6 | Teacher-owned aggregate class results | done |
 | 7 | Homework based on class marking feedback | done |
-| 8–17 | Student subscriptions, learning benefits, and release verification | planned |
+| 8 | Free and Plus entitlements and successful grading credits | done |
+| 9–17 | Subscription checkout, learning benefits, and release verification | planned |
 
 ## Decisions
 

@@ -31,6 +31,7 @@ from app.routers.grading import RecordId, grading_service, handwriting_engine
 from app.routers.study import choose_model
 from app.schemas.booklet import Script
 from app.schemas.exam import ExamResult
+from app.services.billing import charge_credit, grading_credit
 
 router = APIRouter(prefix="/sessions/{session_id}/booklet")
 
@@ -228,22 +229,25 @@ def compare_rewrite(
                 case.original.answer == change.transcript and case.rewrite.answer == change.answer
             ):
                 return case
-            with llm_actor(actor.id):
-                judge = EssayGrader(choose_model(change.model, service.judge))
-                def grade(answer: str) -> RecoveryScore:
-                    return RecoveryScore(
-                        answer=answer,
-                        feedback=judge.grade(case.prompt, redact(answer), rubric, cap, subject),
-                    )
-                case.original = (case.original if case.original and
-                                 case.original.answer == change.transcript
-                                 else grade(change.transcript))
-                case.rewrite = grade(change.answer)
-            values = {"data": case.model_dump(mode="json")}
-            with Session(engine) as db, db.begin():
-                db.execute(insert(BookletRecovery).values(
-                    session_id=session_id, number=number, **values,
-                ).on_conflict_do_update(index_elements=["session_id", "number"], set_=values))
+            with grading_credit(engine, actor.id, f"booklet:{session_id}:{number}",
+                                change.transcript, change.answer) as credit:
+                with llm_actor(actor.id):
+                    judge = EssayGrader(choose_model(change.model, service.judge))
+                    def grade(answer: str) -> RecoveryScore:
+                        return RecoveryScore(
+                            answer=answer,
+                            feedback=judge.grade(case.prompt, redact(answer), rubric, cap, subject),
+                        )
+                    case.original = (case.original if case.original and
+                                     case.original.answer == change.transcript
+                                     else grade(change.transcript))
+                    case.rewrite = grade(change.answer)
+                values = {"data": case.model_dump(mode="json")}
+                with Session(engine) as db, db.begin():
+                    db.execute(insert(BookletRecovery).values(
+                        session_id=session_id, number=number, **values,
+                    ).on_conflict_do_update(index_elements=["session_id", "number"], set_=values))
+                    charge_credit(db, actor.id, credit)
             return case
         except (GradingUnavailable, LocalModelError, OSError) as exc:
             raise HTTPException(503, "Rewrite grading is unavailable. Try again.") from exc

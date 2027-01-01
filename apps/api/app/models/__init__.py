@@ -2,6 +2,7 @@
 
 from app.db.base import Base
 from app.models.auth import DailyUsage, RefreshToken
+from app.models.billing import GradingCredit, StudentSubscription
 from app.models.content import (
     Document,
     DocumentPage,
@@ -28,6 +29,7 @@ __all__ = [
     "DocumentPage",
     "ExamSession",
     "Grade",
+    "GradingCredit",
     "Lesson",
     "LessonQuestion",
     "LessonReading",
@@ -41,6 +43,7 @@ __all__ = [
     "SavedLessonNote",
     "SessionAnswer",
     "StudyPlan",
+    "StudentSubscription",
     "StudyTask",
     "Subject",
     "TextbookChunk",
