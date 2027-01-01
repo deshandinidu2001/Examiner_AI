@@ -16,7 +16,7 @@
 | 12 | Add weekly reviewed mock sets with feedback and follow-up questions that test the same skill with a different question. | Done |
 | 13 | Publish Mathematics method, Science diagram, and interactive 3D History map practice with scoring and a free sample. | Done |
 | 14 | Show a weekly progress report with weak topics and next actions. Give the student control over exporting it for a parent or tutor. | Done |
-| 15 | Package reviewed notes, flashcards, and quizzes for offline revision. Validate and deduplicate results on reconnect. | Planned |
+| 15 | Package reviewed notes, flashcards, and quizzes for offline revision. Validate and deduplicate results on reconnect. | Done |
 | 16 | Add the offline reader, quizzes, download and deletion controls, and sync status. | Planned |
 | 17 | Verify student, teacher, and operator journeys, including authorization, billing fixtures, mobile layouts, and offline reconnect. | Planned |
 

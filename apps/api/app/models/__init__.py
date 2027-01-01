@@ -16,6 +16,7 @@ from app.models.content import (
 )
 from app.models.exam import Attempt, ExamSession, Grade, SessionAnswer, User
 from app.models.learning import Lesson, LessonQuestion, LessonReading, SavedLessonNote
+from app.models.offline import OfflineAttempt, OfflinePack
 from app.models.planner import RevisionItem, StudyPlan, StudyTask
 from app.models.progress import TopicProfile
 from app.models.tuition import TuitionClass, TuitionMembership
@@ -35,6 +36,8 @@ __all__ = [
     "LessonReading",
     "LlmUsage",
     "McqOption",
+    "OfflineAttempt",
+    "OfflinePack",
     "Paper",
     "Question",
     "RefreshToken",
