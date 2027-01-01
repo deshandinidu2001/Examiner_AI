@@ -1,4 +1,8 @@
+from datetime import date, timedelta
+from typing import Literal
+
 from fastapi import APIRouter, BackgroundTasks, HTTPException
+from pydantic import BaseModel, ConfigDict
 from sqlalchemy import select
 from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
@@ -9,17 +13,51 @@ from app.schemas.exam import ExamView
 from app.schemas.planner import (
     DueQuestion,
     PlanCalendar,
+    PlannedTask,
     PlanPreferences,
     PlanSchedule,
     WeeklyReview,
     calendar,
 )
+from app.services.billing import require_plus
 from app.services.learning import learning_exam, published_lessons
 from app.services.planner import regenerate, saved_plan
 from app.services.revision import revision_queue, sync_revision
 from app.services.weekly import weekly_content
 
 router = APIRouter(prefix="/study-plan", tags=["study plan"])
+
+
+class SprintRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    days: Literal[30, 60]
+
+
+class SprintPlan(BaseModel):
+    first_day: date
+    last_day: date
+    exam_date: date
+    daily_minutes: int
+    minutes: int
+    unscheduled: int
+    tasks: list[PlannedTask]
+
+
+@router.post("/sprint")
+def exam_sprint(change: SprintRequest, engine: Store, user: Actor, now: Clock) -> SprintPlan:
+    with Session(engine) as db, db.begin():
+        require_plus(db, user.id, now)
+        plan = regenerate(db, user.id, now)
+        last = min(plan.today + timedelta(days=change.days - 1), plan.preferences.exam_date)
+        tasks = sorted((t for t in plan.tasks if t.scheduled_for
+                        and plan.today <= t.scheduled_for <= last),
+                       key=lambda t: (t.scheduled_for, t.completed_at is not None, t.key))
+        return SprintPlan(first_day=plan.today, last_day=max(last, plan.today),
+                          exam_date=plan.preferences.exam_date,
+                          daily_minutes=plan.preferences.daily_minutes,
+                          minutes=sum(t.minutes for t in tasks if not t.completed_at),
+                          unscheduled=sum(not t.scheduled_for and not t.completed_at
+                                          for t in plan.tasks), tasks=tasks)
 
 
 @router.get("")
