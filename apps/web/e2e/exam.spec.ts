@@ -419,6 +419,14 @@ test("Part II keeps only chosen answers, tables, drawings, map labels and scanne
   await fixtureApi(page, true);
   const info = { subject: "history", start_page: 1, scheme_start: 1, count: 9, pages: { 7: 2 }, maps: [1] };
   let script: unknown = null;
+  const original = "වැව් ඉදි කළහ.";
+  const rewrite = "වගාව සඳහා ජලය රැස් කිරීමට වැව් ඉදි කළහ.";
+  const criterion = "Explain why reservoirs were built.";
+  const comparison = { prompt: "What were the reservoirs used for?", scheme_page: 2,
+    scanned_pages: 2, rubric: [{ text: criterion, marks: "1.00" }], original: null, rewrite: null };
+  const score = (answer: string, awarded: string, evidence: string | null) => ({ answer, feedback: {
+    awarded, possible: "1.00", points: [{ position: 1, text: criterion, awarded, possible: "1.00", evidence }],
+  } });
   const now = Date.now();
   const session = {
     id: 35, booklet: info, mode: "essay", status: "active", current_position: 1, questions: [],
@@ -438,6 +446,18 @@ test("Part II keeps only chosen answers, tables, drawings, map labels and scanne
       return route.fulfill({ contentType: "application/json", body: JSON.stringify(script) });
     }
     if (path.endsWith("/scheme")) return route.fulfill({ contentType: "application/pdf", body: sourcePdf() });
+    if (path.endsWith("/recovery/7")) {
+      if (req.method() === "GET") return route.fulfill({ json: comparison });
+      expect(req.postDataJSON()).toMatchObject({ transcript: original, answer: rewrite });
+      return route.fulfill({ json: { ...comparison, original: score(original, "0.00", null),
+        rewrite: score(rewrite, "1.00", "වගාව සඳහා ජලය රැස් කිරීමට") } });
+    }
+    if (path.endsWith("/recovery/7/scan/2") && req.method() === "POST") {
+      return route.fulfill({ json: { text: "වැව් ඉදු කළහ.", confidence: 0.65 } });
+    }
+    if (/\/recovery\/7\/scan\/[12]$/.test(path)) {
+      return route.fulfill({ contentType: "image/svg+xml", body: '<svg xmlns="http://www.w3.org/2000/svg" width="40" height="40"><rect width="40" height="40" fill="white"/></svg>' });
+    }
     if (path.endsWith("/submit") || path.endsWith("/review")) {
       const review = path.endsWith("/review") ? { note: "Only question seven reviewed", questions: [
         { number: 7, scheme_page: 2, awarded: 3, possible: 4, feedback: "Give another reason." },
@@ -488,6 +508,20 @@ test("Part II keeps only chosen answers, tables, drawings, map labels and scanne
   await click("Submit practice");
   await expect(page.getByText("0 / 0 marks")).toHaveCount(0);
   await click("Review with Gemini");
+  await expect(page.getByText("3 / 4 marks")).toBeVisible();
+  const recovery = page.locator(".recovery-panel");
+  await recovery.locator("summary").click();
+  await recovery.getByRole("combobox", { name: "Submitted scan", exact: true }).selectOption("2");
+  await expect(recovery.getByRole("img", { name: "Submitted scan" })).toBeVisible();
+  await recovery.getByRole("button", { name: "Read scan" }).click();
+  const transcription = recovery.getByRole("textbox", { name: "Confirmed original answer" });
+  await expect(transcription).toHaveValue("වැව් ඉදු කළහ.");
+  await transcription.fill(original);
+  await recovery.getByRole("textbox", { name: "Your rewrite" }).fill(rewrite);
+  await expect(recovery.getByRole("button", { name: "Compare answers" })).toBeDisabled();
+  await recovery.getByRole("checkbox").check();
+  await recovery.getByRole("button", { name: "Compare answers" }).click();
+  await expect(recovery.getByText("Practice comparison · Original 0 → Rewrite 1 / 1")).toBeVisible();
   await expect(page.getByText("3 / 4 marks")).toBeVisible();
   await click("Marking scheme · Page 2");
   await expect(page.locator("dialog [role=status]")).toHaveText("Page 2 / 2");

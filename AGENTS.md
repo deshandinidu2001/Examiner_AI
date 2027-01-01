@@ -34,7 +34,7 @@ Step 0 used file names, sizes, and extensions. Classification below follows name
 
 ## Architecture
 
-- The second assessment release brings booklet Mark Recovery, unseen skill retests, subject-specific drills, History map practice, offline revision, and Grade 10/11 term practice with ICT. Booklet recovery checks the original paper and marking scheme before offering an independent comparison of a confirmed transcript and rewrite.
+- The second assessment release brings booklet Mark Recovery, unseen skill retests, subject-specific drills, History map practice, offline revision, and Grade 10/11 term practice with ICT. Booklet recovery checks the original paper and marking scheme before offering an independent comparison of a confirmed transcript and rewrite. Students can read an uploaded scan into the transcription field, edit it, and print a saved comparison for teacher review.
 
 - Learn Lessons and My Study Plan reuse the chapter index, exam marking services and textbook viewer. The planner retains completed tasks when rebalancing and schedules daily revision from missed MCQs. The [workflow guide](docs/learning-workflows.md) covers the student routes, publishing and pilot readiness.
 
@@ -269,6 +269,22 @@ This sequence supersedes the pending navigation plan. Commits 42 and 43 provide 
 | 12 | Admin publication and reviewed Science pilot | done | 73 |
 | 13 | Full lesson and revision journey verification | done | 74 |
 | 14 | Study plan saves and four locally published Science lessons | done | 75 |
+
+### Assessment and revision expansion
+
+| Step | Feature | Status |
+| --- | --- | --- |
+| 1 | Booklet rubric matching and recovery storage | done |
+| 2 | Booklet scan correction and printable comparison | done |
+| 3 | Unseen questions targeting the skill to revise | planned |
+| 4 | Mathematics method and Science diagram scoring | planned |
+| 5 | 3D History map rendering and pin placement | planned |
+| 6 | Subject drill routes and scoring feedback | planned |
+| 7 | Offline revision pack data and synchronization | planned |
+| 8 | Offline study interface | planned |
+| 9 | Grade 10 and 11 term work and ICT | planned |
+| 10 | Term practice catalogue and student navigation | planned |
+| 11 | End-to-end verification | planned |
 
 ## Decisions
 

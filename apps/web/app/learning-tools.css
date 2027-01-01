@@ -31,6 +31,34 @@
 .recovery-form label { display: grid; gap: 6px; }
 .recovery-form textarea { min-width: 0; }
 .recovery-form button { justify-self: start; }
+.recovery-answer-fields {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(100%, 15rem), 1fr));
+  align-items: start;
+  gap: 12px;
+}
+.recovery-form .recovery-confirm, .recovery-scan-tools {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+}
+.recovery-form .recovery-confirm { flex-wrap: nowrap; align-items: baseline; }
+.recovery-scan-area { border-radius: 12px; padding: 12px; background: var(--surface); }
+.recovery-scan {
+  display: block;
+  max-width: 100%;
+  max-height: 24rem;
+  object-fit: contain;
+  margin-block-start: 10px;
+}
+.recovery-print { display: none; }
+@media print {
+  body:has(.recovery-print[data-active]) > :not(.recovery-print[data-active]) { display: none !important; }
+  .recovery-print[data-active] { display: block; background: white; color: black; padding: 12mm; }
+  .recovery-print p { white-space: pre-wrap; overflow-wrap: anywhere; }
+  .recovery-print li { break-inside: avoid; }
+}
 
 .planner-hero .planner-readiness {
   display: inline-flex;

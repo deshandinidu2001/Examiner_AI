@@ -14,6 +14,7 @@ import { api, type Language } from "../lib/api";
 import { examRequest, type Booklet, type EssayQuestion, type ExamResult, type TextbookReference } from "../lib/exam";
 import { handwrittenPages } from "../lib/booklet-media";
 import { bookletCopy } from "./booklet-copy";
+import { BookletRecovery } from "./booklet-recovery";
 import { examCopy } from "./exam-copy";
 import { DrawingPad } from "./drawing-pad";
 import { PdfPane } from "./pdf-pane";
@@ -397,6 +398,9 @@ export function BookletResult({ info, language, session, selection, onSource, on
         <button className="secondary" type="button" onClick={() => scheme(row.scheme_page)}>
           {t.scheme} · {examCopy[language].page} {row.scheme_page}
         </button>
+        {row.awarded < row.possible && <BookletRecovery session={session} number={row.number} language={language}
+          model={selection.options?.models.some(item => item.id === selection.value && item.available)
+            ? selection.value : model} />}
       </article>)}
       <p>{info.review.note}</p>
     </> : editor && (editor.isEmpty ? <p>{t.empty}</p> : !model ? <p>{t.unavailable}</p> : <>
