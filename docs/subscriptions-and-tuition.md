@@ -3,7 +3,7 @@
 | Step | Deliverable | Status |
 | --- | --- | --- |
 | 1 | Add a teacher role, dedicated account provisioning, and independent teacher and operator authentication sessions. | Done |
-| 2 | Build separate Sinhala and English staff sign-in pages with original education sketches, restrained animation, and reduced-motion support. | Planned |
+| 2 | Build separate Sinhala and English staff sign-in pages with original education sketches, restrained animation, and reduced-motion support. | Done |
 | 3 | Replace access to the student-side Admin panel with distinct teacher and platform operator workspaces. Put content operations in the operator console. | Planned |
 | 4 | Let teachers open classes and share, rotate, or close join codes. Let signed-in students join or leave classes. | Planned |
 | 5 | Let teachers assign reviewed papers and due dates. Give students an assignments page and link their submitted attempts to the assignment. | Planned |
@@ -31,7 +31,7 @@ Apply Alembic head. A platform operator can create a teacher account from a loca
 
 Teacher requests use `/auth/teacher/` for login, refresh, logout, and profile. Operator requests use `/auth/admin/`. Each uses a separate HttpOnly refresh cookie and only accepts refresh tokens issued for that portal. Teachers have access to their own tuition classes as those routes are added. Platform content tools stay under administrator authorization. During the UI transition, operators can also sign in through the existing workspace.
 
-The staff sign-in interfaces are scheduled for step 2. To verify the authentication boundary with original fixtures, run the following checks.
+Open `/teacher/login` for teachers and `/admin/login` for operators. To verify the authentication boundary with original fixtures, run the following checks.
 
 ```powershell
 .\.venv\Scripts\python.exe -m pytest --run-postgres apps/api/tests/test_auth.py

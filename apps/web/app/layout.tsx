@@ -6,6 +6,7 @@ import "./studio.css";
 import "./study-dashboard.css";
 import "./lesson-reader.css";
 import "./learning-tools.css";
+import "./staff.css";
 
 export const metadata: Metadata = {
   description: "Exam practice in Sinhala and English.",

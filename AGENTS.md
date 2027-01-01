@@ -296,7 +296,8 @@ The [17-commit rollout](docs/subscriptions-and-tuition.md) incorporates the pend
 | Step | Feature | Status |
 | --- | --- | --- |
 | 1 | Teacher role, provisioning, and portal-specific authentication | done |
-| 2–17 | Staff portals, tuition workflows, student subscriptions, learning benefits, and release verification | planned |
+| 2 | Illustrated teacher and operator sign-in | done |
+| 3–17 | Staff workspaces, tuition workflows, student subscriptions, learning benefits, and release verification | planned |
 
 ## Decisions
 
