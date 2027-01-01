@@ -4,6 +4,7 @@ import { useEffect, useState } from "react";
 import type { Language, Subject } from "../lib/api";
 import { AdminDesk } from "./admin-desk";
 import { StaffPortal, type StaffRequest } from "./staff-portal";
+import { TuitionDesk } from "./tuition-desk";
 
 function Console({ language, request }: { language: Language; request: StaffRequest }) {
   const [subjects, setSubjects] = useState<Subject[]>([]);
@@ -29,10 +30,16 @@ export function OperatorWorkspace() {
   return <StaffPortal role="admin" workspace={Console} />;
 }
 
-function TeacherHome({ language }: { language: Language }) {
-  return <section className="staff-content">
-    <h1>{language === "si" ? "මගේ පන්ති" : "My classes"}</h1>
-  </section>;
+function TeacherHome({ language, request }: { language: Language; request: StaffRequest }) {
+  const [subjects, setSubjects] = useState<Subject[]>([]);
+  useEffect(() => {
+    const controller = new AbortController();
+    void request("/subjects", { signal: controller.signal }).then(async response => {
+      if (response.ok && !controller.signal.aborted) setSubjects(await response.json());
+    }).catch(() => undefined);
+    return () => controller.abort();
+  }, [request]);
+  return <TuitionDesk language={language} request={request} subjects={subjects} teacher />;
 }
 
 export function TeacherWorkspace() {

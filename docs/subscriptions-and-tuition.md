@@ -5,7 +5,7 @@
 | 1 | Add a teacher role, dedicated account provisioning, and independent teacher and operator authentication sessions. | Done |
 | 2 | Build separate Sinhala and English staff sign-in pages with original education sketches, restrained animation, and reduced-motion support. | Done |
 | 3 | Replace access to the student-side Admin panel with distinct teacher and platform operator workspaces. Put content operations in the operator console. | Done |
-| 4 | Let teachers open classes and share, rotate, or close join codes. Let signed-in students join or leave classes. | Planned |
+| 4 | Let teachers open classes and share, rotate, or close join codes. Let signed-in students join or leave classes. | Done |
 | 5 | Let teachers assign reviewed papers and due dates. Give students an assignments page and link their submitted attempts to the assignment. | Planned |
 | 6 | Show teachers completion and commonly missed marking points for their own assignments. Aggregate only reviewed responses. | Planned |
 | 7 | Let a teacher turn a common mistake into homework with an instruction, due date, and related practice. | Planned |

@@ -4,6 +4,15 @@
 .staff-header > div, .staff-header > a { display: flex; align-items: center; gap: 10px; }
 .staff-content { width: min(100%, 1150px); margin: 32px auto; }
 .staff-content > h1 { font-size: clamp(1.8rem, 4vw, 3rem); margin-bottom: 20px; }
+.tuition-form, .tuition-actions { display: flex; flex-wrap: wrap; gap: 12px; align-items: end; }
+.tuition-form { padding: 18px; border-radius: 14px; border: 1px solid var(--border); background: var(--surface); margin-bottom: 16px; }
+.tuition-form label { display: grid; gap: 5px; min-width: min(100%, 13rem); }
+.tuition-rooms { display: grid; gap: 12px; }
+.tuition-rooms article { padding: 18px; border: 1px solid var(--border); border-radius: 14px; background: var(--paper); overflow-wrap: anywhere; }
+.tuition-rooms h2 button { padding-inline: 0; font-weight: 700; }
+.tuition-rooms p { margin-block: 6px 10px; }
+.tuition-rooms svg, .tuition-actions svg { display: inline-block; vertical-align: middle; }
+.tuition-actions code { letter-spacing: .08em; padding: .55rem; border-radius: 5px; background: var(--sage); }
 .staff-entry { width: min(100%, 1024px); margin: clamp(30px, 8vh, 100px) auto 0; display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, .88fr); overflow: clip; border: 1px solid #d9e3dc; border-radius: 30px 30px 30px 8px; background: #fff; }
 .staff-illustration { position: relative; display: grid; place-items: center; min-height: 490px; padding: clamp(22px, 6vw, 80px); background: #cfdfd4; perspective: 1000px; }
 .staff-admin .staff-illustration { background: #ded2f0; }

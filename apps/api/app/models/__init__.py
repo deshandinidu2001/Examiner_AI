@@ -17,6 +17,7 @@ from app.models.exam import Attempt, ExamSession, Grade, SessionAnswer, User
 from app.models.learning import Lesson, LessonQuestion, LessonReading, SavedLessonNote
 from app.models.planner import RevisionItem, StudyPlan, StudyTask
 from app.models.progress import TopicProfile
+from app.models.tuition import TuitionClass, TuitionMembership
 from app.models.usage import LlmUsage
 
 __all__ = [
@@ -45,5 +46,7 @@ __all__ = [
     "TextbookChunk",
     "Topic",
     "TopicProfile",
+    "TuitionClass",
+    "TuitionMembership",
     "User",
 ]

@@ -1,4 +1,5 @@
 import { ArrowLeft, ChevronDown, Compass, LogOut, UserRound } from "lucide-react";
+import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import type { Account, Language } from "../lib/api";
 
@@ -81,6 +82,7 @@ function AccountMenu({ account, language, notice, onReadiness, signOut, error }:
       <button type="button" onClick={() => { setOpen(false); onReadiness(); }}>
         <Compass size={18} aria-hidden="true" />{t.readiness}
       </button>
+      <Link href="/classes" onClick={() => setOpen(false)}>{language === "si" ? "මගේ පන්ති" : "My classes"}</Link>
       <button type="button" disabled={busy} onClick={async () => {
         setBusy(true);
         try { await signOut(); } finally { setBusy(false); }

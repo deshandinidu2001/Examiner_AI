@@ -20,6 +20,7 @@ from app.routers.practice import router as practice_router
 from app.routers.progress import router as progress_router
 from app.routers.readiness import router as readiness_router
 from app.routers.study import router as study_router
+from app.routers.tuition import router as tuition_router
 from app.routers.voice import router as voice_router
 
 
@@ -53,6 +54,7 @@ app.include_router(planner_router)
 app.include_router(progress_router)
 app.include_router(readiness_router)
 app.include_router(study_router)
+app.include_router(tuition_router)
 app.include_router(voice_router)
 
 
