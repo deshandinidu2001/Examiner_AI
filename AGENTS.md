@@ -301,7 +301,8 @@ The [17-commit rollout](docs/subscriptions-and-tuition.md) incorporates the pend
 | 4 | Class ownership, enrolment and join codes | done |
 | 5 | Class assignments linked to owned timed exam attempts | done |
 | 6 | Teacher-owned aggregate class results | done |
-| 7–17 | Homework, student subscriptions, learning benefits, and release verification | planned |
+| 7 | Homework based on class marking feedback | done |
+| 8–17 | Student subscriptions, learning benefits, and release verification | planned |
 
 ## Decisions
 

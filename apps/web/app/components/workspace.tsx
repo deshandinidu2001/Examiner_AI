@@ -22,6 +22,7 @@ import { LessonDesk } from "./lesson-desk";
 import Link from "next/link";
 import { TuitionDesk } from "./tuition-desk";
 import { ClassAssignments } from "./class-assignments";
+import { ClassHomework } from "./class-homework";
 import type { StudyModels } from "./model-picker";
 
 const PdfPane = dynamic(() => import("./pdf-pane").then(({ PdfPane }) => PdfPane), { ssr: false });
@@ -360,7 +361,10 @@ export function Workspace() {
             {section === "study-plan" && <StudyPlanner language={language} subjects={subjects} pathname={pathname} openExam={openExam} />}
             {section === "readiness" && <ReadinessDesk language={language} subjects={subjects} />}
             {section === "classes" && <TuitionDesk language={language} subjects={subjects} request={api}>
-              {room => <ClassAssignments key={room.id} room={room} language={language} request={api} openExam={openExam} />}
+              {room => <div key={room.id}>
+                <ClassAssignments room={room} language={language} request={api} openExam={openExam} />
+                <ClassHomework classId={room.id} language={language} request={api} />
+              </div>}
             </TuitionDesk>}
             {section === "lessons" && subject && <LessonDesk key={pathname} subject={subject}
               lessonId={lessonId} noteVariant={depth === 6 ? pathname.split("/")[5] : undefined} language={language} go={navigate} onSource={setSource} openExam={openExam} />}

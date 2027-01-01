@@ -56,6 +56,8 @@ async function proxy(request: NextRequest, context: Context) {
   const staffAuth = (method === "GET" && /^\/auth\/(?:teacher|admin)\/me$/.test(path))
     || (method === "POST" && /^\/auth\/(?:teacher|admin)\/(?:login|refresh|logout)$/.test(path));
   const tuition = ((method === "GET" || method === "POST") && path === "/tuition/classes")
+    || (method === "GET" && /^\/tuition\/classes\/\d+\/homework$/.test(path))
+    || (method === "POST" && /^\/tuition\/classes\/\d+\/(?:homework\/\d+|assignments\/\d+\/homework)$/.test(path))
     || (method === "GET" && /^\/tuition\/classes\/\d+\/assignments\/\d+\/report$/.test(path))
     || ((method === "GET" || method === "POST") && /^\/tuition\/classes\/\d+\/assignments$/.test(path))
     || (method === "POST" && /^\/tuition\/classes\/\d+\/assignments\/\d+\/start$/.test(path))

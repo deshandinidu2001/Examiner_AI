@@ -22,7 +22,7 @@ from app.models import (
     TuitionMembership,
     User,
 )
-from app.models.tuition import ClassAssignment, ClassAttempt
+from app.models.tuition import ClassAssignment, ClassAttempt, ClassHomework, HomeworkAnswer
 from app.routers.exam import Actor, Clock, Schedule, Store
 from app.schemas.exam import ExamView, Setup
 
@@ -293,3 +293,82 @@ def assignment_report(db: Session, task: ClassAssignment) -> ClassReport:
 def class_results(class_id: int, key: int, engine: Store, user: Actor) -> ClassReport:
     with Session(engine) as db:
         return assignment_report(db, owned_assignment(db, class_id, key, user))
+
+
+class HomeworkForm(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    question_id: PositiveInt
+    position: int = Field(ge=0, le=100)
+    instruction: str = Field(min_length=1, max_length=1600)
+    due_at: AwareDatetime
+
+
+class HomeworkCard(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+    id: int
+    focus: str
+    instruction: str
+    due_at: datetime
+    answer: str | None = None
+
+
+@router.post("/classes/{class_id}/assignments/{key}/homework", status_code=201)
+def set_homework(
+    class_id: int, key: int, change: HomeworkForm, engine: Store, user: Actor, now: Clock,
+) -> HomeworkCard:
+    with Session(engine) as db, db.begin():
+        task = owned_assignment(db, class_id, key, user)
+        selected = (change.question_id, change.position)
+        point = next((item for item in assignment_report(db, task).mistakes
+                      if (item.question_id, item.position) == selected), None)
+        if point is None or change.due_at <= now:
+            raise HTTPException(422, "Choose a missed point and a future due date.")
+        row = db.scalars(select(ClassHomework).where(
+            ClassHomework.assignment_id == key, ClassHomework.question_id == point.question_id,
+            ClassHomework.position == point.position,
+        )).one_or_none()
+        if row:
+            raise HTTPException(409, "This marking point already has a homework task.")
+        row = ClassHomework(assignment_id=key, question_id=point.question_id,
+                            position=point.position, focus=point.title, due_at=change.due_at,
+                            instruction=normalize("NFC", change.instruction))
+        db.add(row)
+        db.flush()
+        return HomeworkCard.model_validate(row)
+
+
+@router.get("/classes/{class_id}/homework")
+def list_homework(class_id: int, engine: Store, user: Actor) -> list[HomeworkCard]:
+    with Session(engine) as db:
+        if user.role == "teacher":
+            owned_class(db, class_id, user)
+        else:
+            membership(db, class_id, user)
+        query = select(ClassHomework, HomeworkAnswer.answer).join(ClassAssignment).outerjoin(
+            HomeworkAnswer, (HomeworkAnswer.homework_id == ClassHomework.id)
+            & (HomeworkAnswer.student_id == user.id),
+        ).where(ClassAssignment.class_id == class_id).order_by(ClassHomework.due_at)
+        return [HomeworkCard.model_validate(task).model_copy(update={"answer": answer})
+                for task, answer in db.execute(query)]
+
+
+class HomeworkSubmission(BaseModel):
+    model_config = ConfigDict(extra="forbid", str_strip_whitespace=True)
+    answer: str = Field(min_length=1, max_length=8000)
+
+
+@router.post("/classes/{class_id}/homework/{key}", status_code=204)
+def save_homework(
+    class_id: int, key: int, change: HomeworkSubmission, engine: Store, user: Actor, now: Clock,
+) -> None:
+    with Session(engine) as db, db.begin():
+        membership(db, class_id, user)
+        task = db.scalar(select(ClassHomework).join(ClassAssignment).where(
+            ClassHomework.id == key, ClassAssignment.class_id == class_id,
+        ))
+        if task is None or task.due_at <= now:
+            raise HTTPException(404, "Homework is unavailable or past its due date.")
+        answer = normalize("NFC", change.answer)
+        db.execute(insert(HomeworkAnswer).values(homework_id=key, student_id=user.id, answer=answer)
+                   .on_conflict_do_update(index_elements=["homework_id", "student_id"],
+                                          set_={"answer": answer}))
