@@ -1,4 +1,4 @@
-const globalViews = ["practice", "study-plan", "readiness", "classes"] as const;
+const globalViews = ["practice", "study-plan", "readiness", "classes", "subscription"] as const;
 export const activities = ["study", "papers", "mcqs", "progress", "library", "lessons"] as const;
 
 export type GlobalView = "subjects" | typeof globalViews[number];

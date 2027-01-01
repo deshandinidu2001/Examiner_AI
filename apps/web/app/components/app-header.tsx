@@ -83,6 +83,7 @@ function AccountMenu({ account, language, notice, onReadiness, signOut, error }:
         <Compass size={18} aria-hidden="true" />{t.readiness}
       </button>
       <Link href="/classes" onClick={() => setOpen(false)}>{language === "si" ? "මගේ පන්ති" : "My classes"}</Link>
+      <Link href="/subscription" onClick={() => setOpen(false)}>{language === "si" ? "මගේ දායකත්වය" : "My subscription"}</Link>
       <button type="button" disabled={busy} onClick={async () => {
         setBusy(true);
         try { await signOut(); } finally { setBusy(false); }

@@ -11,7 +11,7 @@
 | 7 | Let a teacher turn a common mistake into homework with an instruction, due date, and related practice. | Done |
 | 8 | Add Free and Plus entitlements and a grading-credit ledger. Reserve during grading and charge only for a completed grading operation. | Done |
 | 9 | Add subscription checkout, renewal events, receipts, and cancellation with provider configuration and idempotent event handling. | Done |
-| 10 | Show the student's plan, grading allowance, renewal, receipts, and cancellation status in a bilingual subscription workspace. | Planned |
+| 10 | Show the student's plan, grading allowance, renewal, receipts, and cancellation status in a bilingual subscription workspace. | Done |
 | 11 | Add a 30-day or 60-day Exam Sprint based on exam date, time available, and weak topics. | Planned |
 | 12 | Add weekly reviewed mock sets with feedback and follow-up questions that test the same skill with a different question. | Planned |
 | 13 | Publish Mathematics method, Science diagram, and interactive 3D History map practice with scoring and a free sample. | Planned |

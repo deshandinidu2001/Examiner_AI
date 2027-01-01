@@ -21,6 +21,13 @@
 .class-metrics { display: flex; flex-wrap: wrap; gap: 12px 28px; }
 .class-metrics dd { margin: 0; font-size: 1.45rem; font-weight: 700; }
 .class-report progress { width: min(14rem, 100%); display: block; }
+.subscription-hero { display: flex; align-items: center; justify-content: space-between; gap: 18px; padding: clamp(16px, 4vw, 38px); border-radius: 18px; background: var(--sage); }
+.subscription-hero h1 { font-size: clamp(2rem, 4vw, 3rem); }
+.subscription-hero .sketch { width: clamp(56px, 13vw, 118px); flex: none; margin: 0; }
+.subscription-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 19rem), 1fr)); gap: 14px; margin-top: 14px; }
+.subscription-grid > section { border: 1px solid var(--border); border-radius: 14px; background: var(--paper); padding: 18px; overflow-wrap: anywhere; }
+.subscription-grid h2 svg, .subscription-benefits svg { display: inline-block; vertical-align: middle; }
+.subscription-benefits { padding-inline: 0; list-style: none; }
 .staff-entry { width: min(100%, 1024px); margin: clamp(30px, 8vh, 100px) auto 0; display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, .88fr); overflow: clip; border: 1px solid #d9e3dc; border-radius: 30px 30px 30px 8px; background: #fff; }
 .staff-illustration { position: relative; display: grid; place-items: center; min-height: 490px; padding: clamp(22px, 6vw, 80px); background: #cfdfd4; perspective: 1000px; }
 .staff-admin .staff-illustration { background: #ded2f0; }
