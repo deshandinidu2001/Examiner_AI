@@ -110,8 +110,7 @@ def digest(raw: str) -> str:
 
 
 def portal_access(user: User, portal: AccountRole) -> bool:
-    # Existing operators can use the old workspace until the new console replaces it.
-    return user.role == portal or (portal == "student" and user.role == "admin")
+    return user.role == portal
 
 
 def issue_refresh(

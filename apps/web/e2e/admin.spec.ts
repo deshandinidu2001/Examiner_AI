@@ -12,7 +12,7 @@ test("an admin adds a subject, uploads a paper and key, and sees import results 
   await page.route("**/api/**", async (route) => {
     const request = route.request();
     const path = new URL(request.url()).pathname;
-    if (path === "/api/auth/refresh") return route.fulfill({ json: {
+    if (path === "/api/auth/admin/refresh") return route.fulfill({ json: {
       account: { id: 5, email: "admin@example.org", role: "admin", preferred_language: "en" },
       access_token: "original-admin-fixture", expires_in: 600,
     } });
@@ -57,10 +57,8 @@ test("an admin adds a subject, uploads a paper and key, and sees import results 
     return route.fulfill({ json: [] });
   });
 
-  await page.goto("/");
-  await page.getByRole("button", { name: "Account", exact: true }).click();
-  await page.getByRole("button", { name: "Admin", exact: true }).click();
-  await expect(page.getByRole("button", { name: "Account" })).toHaveAttribute("aria-expanded", "false");
+  await page.goto("/console");
+  await expect(page.getByRole("heading", { name: "Platform console" })).toBeVisible();
   await page.getByLabel("English name").fill(subject.name_en);
   await page.getByLabel("Sinhala name").fill(subject.name_si);
   await page.getByLabel("Subject slug").fill(subject.slug);
@@ -85,7 +83,6 @@ test("an admin adds a subject, uploads a paper and key, and sees import results 
     if (kind === "scheme") await expect(page.getByText("MCQs imported · 40 / 40")).toBeVisible();
     if (kind === "textbook") await expect(page.getByText("Textbook indexed and ready in the library.")).toBeVisible();
   }
-  await page.getByRole("banner").getByRole("button", { name: "Subjects", exact: true }).click();
-  await expect(page.getByRole("button", { name: subject.name_en })).toBeVisible();
+  await expect(page.getByRole("combobox", { name: "Subject", exact: true })).toHaveValue("33");
   expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(390);
 });

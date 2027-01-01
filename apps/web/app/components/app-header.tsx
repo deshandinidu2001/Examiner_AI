@@ -1,4 +1,4 @@
-import { ArrowLeft, ChevronDown, Compass, LogOut, Settings2, UserRound } from "lucide-react";
+import { ArrowLeft, ChevronDown, Compass, LogOut, UserRound } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { Account, Language } from "../lib/api";
 
@@ -37,12 +37,11 @@ type AccountProps = {
   language: Language;
   notice?: string;
   onReadiness: () => void;
-  onAdmin: () => void;
   signOut: () => Promise<void>;
   error: string;
 };
 
-function AccountMenu({ account, language, notice, onReadiness, onAdmin, signOut, error }: AccountProps) {
+function AccountMenu({ account, language, notice, onReadiness, signOut, error }: AccountProps) {
   const [open, setOpen] = useState(false);
   const [busy, setBusy] = useState(false);
   const container = useRef<HTMLDivElement>(null);
@@ -82,12 +81,6 @@ function AccountMenu({ account, language, notice, onReadiness, onAdmin, signOut,
       <button type="button" onClick={() => { setOpen(false); onReadiness(); }}>
         <Compass size={18} aria-hidden="true" />{t.readiness}
       </button>
-      {account.role === "admin" && <button type="button" onClick={() => {
-        setOpen(false);
-        onAdmin();
-      }}>
-        <Settings2 size={18} aria-hidden="true" />{t.admin}
-      </button>}
       <button type="button" disabled={busy} onClick={async () => {
         setBusy(true);
         try { await signOut(); } finally { setBusy(false); }

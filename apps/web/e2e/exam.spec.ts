@@ -656,8 +656,8 @@ test("subject routes select paper or topic setup and reject unavailable destinat
   await expect(page.getByRole("main").getByRole("alert")).toHaveText("This subject is unavailable.");
   await expect(page.getByRole("heading", { name: "Study desk" })).toHaveCount(0);
   await page.goto("/admin");
-  await expect(page).toHaveURL("/");
-  await expect(page.getByRole("heading", { name: "Choose a subject" })).toBeVisible();
+  await expect(page).toHaveURL("/console");
+  await expect(page.getByRole("heading", { name: "Subject and document admin" })).toHaveCount(0);
 });
 test("registration checks matching passwords and restores the selected language", async ({page}) => {
   await fixtureApi(page);

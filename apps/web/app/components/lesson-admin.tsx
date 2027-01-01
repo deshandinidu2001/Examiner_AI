@@ -1,5 +1,6 @@
 import { useEffect, useState, type FormEvent } from "react";
-import { api, apiJson, type Language, type Subject } from "../lib/api";
+import type { Language, Subject } from "../lib/api";
+import type { StaffRequest } from "./staff-portal";
 
 type Chapter = { id: number; document_id: number; chapter: string; name: string; grade: number };
 type Lesson = {
@@ -36,7 +37,9 @@ const copy = {
   },
 };
 
-export function LessonAdmin({ language, subjects }: { language: Language; subjects: Subject[] }) {
+export function LessonAdmin({ language, subjects, request: api }: {
+  language: Language; subjects: Subject[]; request: StaffRequest;
+}) {
   const t = copy[language];
   const [subjectId, setSubjectId] = useState("");
   const [chapters, setChapters] = useState<Chapter[]>();
@@ -57,13 +60,13 @@ export function LessonAdmin({ language, subjects }: { language: Language; subjec
       if (!controller.signal.aborted) { setChapters(books); setLessons(records); }
     }).catch(() => { if (!controller.signal.aborted) setError(t.failed); });
     return () => controller.abort();
-  }, [subjectId, revision, t.failed]);
+  }, [subjectId, revision, t.failed, api]);
 
   async function send(path: string, method: "POST" | "PUT", body: object) {
     setBusy(true);
     setError("");
     try {
-      const response = await apiJson(path, method, body);
+      const response = await api(path, { method, headers: { "Content-Type": "application/json" }, body: JSON.stringify(body) });
       const result = await response.json();
       if (!response.ok) throw new Error(typeof result.detail === "string" ? result.detail : t.failed);
       setEditing(result);

@@ -19,7 +19,7 @@ import { StudyDesk } from "./study-desk";
 import { StudyPlanner } from "./study-planner";
 import { ReadinessDesk } from "./readiness-desk";
 import { LessonDesk } from "./lesson-desk";
-import { AdminDesk } from "./admin-desk";
+import Link from "next/link";
 import type { StudyModels } from "./model-picker";
 
 const PdfPane = dynamic(() => import("./pdf-pane").then(({ PdfPane }) => PdfPane), { ssr: false });
@@ -111,7 +111,7 @@ export function Workspace() {
   const route = destination(pathname);
   const subject = route?.slug ? subjects.find((item) => item.slug === route.slug) : undefined;
   const subjectName = language === "si" ? subject?.name_si : subject?.name_en;
-  const invalid = !route || (route.view === "admin" && account?.role !== "admin");
+  const invalid = !route;
   const view = invalid || (route.slug && !subject) ? "subjects" : route.view;
   const section = view === "mcqs" || view === "papers" ? "practice" : view;
   const librarySubject = subject ? String(subject.id) : "";
@@ -319,6 +319,10 @@ export function Workspace() {
                   {create ? t.login : t.register}
                 </button>
               </div>
+              <div className="auth-switch staff-links">
+                <Link href="/teacher/login">{language === "si" ? "ගුරු පිවිසුම" : "Teacher sign-in"}</Link>
+                <Link href="/admin/login">{language === "si" ? "පරිපාලක පිවිසුම" : "Admin sign-in"}</Link>
+              </div>
             </div>
           </section>
         </main>
@@ -326,7 +330,7 @@ export function Workspace() {
         <>
           {view !== "practice" && <AppHeader key={pathname} account={account} language={language} onChange={setLanguage}
             back={back} onPlan={() => navigate("/study-plan")} notice={demo ? t.demo : undefined}
-            onReadiness={() => navigate("/readiness")} onAdmin={() => navigate("/admin")}
+            onReadiness={() => navigate("/readiness")}
             signOut={signOut} error={error} />}
           <main className={`workspace-main workspace-${section}`}>
             {route?.slug && !subject && catalogue === "ready" && <p role="alert">{t.missing}</p>}
@@ -367,14 +371,6 @@ export function Workspace() {
             </div>
             {section === "progress" && subject && <ProgressDesk key={subject.id} language={language} subject={subject} go={navigate}
               review={async id=>{await examDesk.current?.resume(id);navigate("/practice")}} />}
-            {account.role === "admin" && section==="admin" &&
-              <div>
-                <AdminDesk key={account.id} language={language} subjects={subjects}
-                  onSubject={(subject) => {
-                    setSubjects((current) => [...current.filter(({ id }) => id !== subject.id), subject]);
-                    setCatalogue("ready");
-                  }} />
-              </div>}
           </main>
         </>
       )}

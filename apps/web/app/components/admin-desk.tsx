@@ -2,7 +2,8 @@
 
 import { useEffect, useState, type FormEvent } from "react";
 import { LessonAdmin } from "./lesson-admin";
-import { api, type Language, type Subject } from "../lib/api";
+import type { Language, Subject } from "../lib/api";
+import type { StaffRequest } from "./staff-portal";
 
 type Kind = "paper" | "scheme" | "textbook";
 type Upload = { id: number; subject_id: number; kind: Kind; year: number | null; title: string; status: string };
@@ -66,10 +67,11 @@ function errorMessage(reason: unknown) {
   return reason instanceof Error ? reason.message : "";
 }
 
-export function AdminDesk({ language, subjects, onSubject }: {
+export function AdminDesk({ language, subjects, onSubject, request: api }: {
   language: Language;
   subjects: Subject[];
   onSubject: (subject: Subject) => void;
+  request: StaffRequest;
 }) {
   const t = copy[language];
   const [subjectId, setSubjectId] = useState("");
@@ -100,7 +102,7 @@ export function AdminDesk({ language, subjects, onSubject }: {
         if (!controller.signal.aborted) setListError(errorMessage(reason));
       });
     return () => controller.abort();
-  }, [refresh]);
+  }, [refresh, api]);
 
   useEffect(() => {
     if (!job) return;
@@ -135,7 +137,7 @@ export function AdminDesk({ language, subjects, onSubject }: {
     }
     void poll();
     return () => { controller.abort(); clearTimeout(timer); };
-  }, [job]);
+  }, [job, api]);
 
   async function createSubject(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -253,7 +255,7 @@ export function AdminDesk({ language, subjects, onSubject }: {
           </form>
         </section>
       </div>
-      {tab === 5 && <LessonAdmin language={language} subjects={subjects} />}
+      {tab === 5 && <LessonAdmin language={language} subjects={subjects} request={api} />}
       <section hidden={tab!==4} className="panel stack admin-uploads" aria-labelledby="admin-uploads-heading">
         <h2 id="admin-uploads-heading">{t.uploads}</h2>
         {listError !== null && <div>
