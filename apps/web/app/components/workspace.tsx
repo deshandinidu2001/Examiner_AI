@@ -24,6 +24,7 @@ import { TuitionDesk } from "./tuition-desk";
 import { ClassAssignments } from "./class-assignments";
 import { ClassHomework } from "./class-homework";
 import { SubscriptionDesk } from "./subscription-desk";
+import { SkillsDesk } from "./skills-desk";
 import type { StudyModels } from "./model-picker";
 
 const PdfPane = dynamic(() => import("./pdf-pane").then(({ PdfPane }) => PdfPane), { ssr: false });
@@ -34,6 +35,7 @@ const copy = {
     readiness: "O/L Readiness Check",
     classes: "My classes",
     subscription: "My subscription",
+    skills: "Skill practice",
     "study-plan": "My Study Plan", lessons: "Learn Lessons", papers: "Paper Practice", mcqs: "MCQ Practice", missing: "This subject is unavailable.",
     subjects: "Subjects", tagline: "An open book for your next exam.",
     login: "Sign in", register: "Create account", email: "Email address", password: "Password",
@@ -50,6 +52,7 @@ const copy = {
   },
   si: {
     readiness: "සාමාන්‍ය පෙළ සූදානම", classes: "මගේ පන්ති", subscription: "මගේ දායකත්වය",
+    skills: "කුසලතා පුහුණුව",
     "study-plan": "මගේ අධ්‍යයන සැලැස්ම", lessons: "පාඩම් ඉගෙන ගන්න", papers: "ප්‍රශ්න පත්‍ර පුහුණුව", mcqs: "බහුවරණ ප්‍රශ්න පුහුණුව", missing: "මෙම විෂය ලබාගත නොහැක.",
     subjects: "විෂයයන්", tagline: "ඔබේ ඊළඟ විභාගයට සූදානම් වන්න.",
     login: "පිවිසෙන්න", register: "ගිණුමක් සාදන්න", email: "විද්‍යුත් තැපැල් ලිපිනය",
@@ -363,6 +366,9 @@ export function Workspace() {
             {section === "study-plan" && <StudyPlanner language={language} subjects={subjects} pathname={pathname} openExam={openExam} />}
             {section === "readiness" && <ReadinessDesk language={language} subjects={subjects} />}
             {section === "subscription" && <SubscriptionDesk language={language} />}
+            {section === "skills" && <SkillsDesk language={language} />}
+            {section === "subject" && subject && ["history", "mathematics", "science"].includes(subject.slug) &&
+              <p className="staff-content"><Link className="secondary" href="/skills">{t.skills}</Link></p>}
             {section === "classes" && <TuitionDesk language={language} subjects={subjects} request={api}>
               {room => <div key={room.id}>
                 <ClassAssignments room={room} language={language} request={api} openExam={openExam} />

@@ -66,7 +66,8 @@ async function proxy(request: NextRequest, context: Context) {
   const billing = (method === "GET" && path === "/billing")
     || (method === "POST" && /^\/billing\/(?:checkout|notify|cancel)$/.test(path));
   const sprint = method === "POST" && /^\/study-plan\/(?:sprint|mock|retest\/\d+\/\d+)$/.test(path);
-  if (!sprint && !billing && !tuition && !staffAuth && !notesFigure && !bookletRoute && !recovery && !readiness
+  const skills = (method === "GET" || method === "POST") && /^\/skills\/(?:math|science|history)$/.test(path);
+  if (!skills && !sprint && !billing && !tuition && !staffAuth && !notesFigure && !bookletRoute && !recovery && !readiness
     && !routes[method]?.test(path)) {
     return Response.json({ detail: "Route unavailable." }, { status: 404 });
   }

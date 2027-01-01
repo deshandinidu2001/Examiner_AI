@@ -84,6 +84,7 @@ function AccountMenu({ account, language, notice, onReadiness, signOut, error }:
       </button>
       <Link href="/classes" onClick={() => setOpen(false)}>{language === "si" ? "මගේ පන්ති" : "My classes"}</Link>
       <Link href="/subscription" onClick={() => setOpen(false)}>{language === "si" ? "මගේ දායකත්වය" : "My subscription"}</Link>
+      <Link href="/skills" onClick={() => setOpen(false)}>{language === "si" ? "කුසලතා පුහුණුව" : "Skill practice"}</Link>
       <button type="button" disabled={busy} onClick={async () => {
         setBusy(true);
         try { await signOut(); } finally { setBusy(false); }

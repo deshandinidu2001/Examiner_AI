@@ -28,6 +28,13 @@
 .subscription-grid > section { border: 1px solid var(--border); border-radius: 14px; background: var(--paper); padding: 18px; overflow-wrap: anywhere; }
 .subscription-grid h2 svg, .subscription-benefits svg { display: inline-block; vertical-align: middle; }
 .subscription-benefits { padding-inline: 0; list-style: none; }
+.skill-card { display: grid; gap: 14px; }
+.history-map { width: min(100%, 520px); display: grid; gap: 8px; }
+.history-map canvas, .skill-diagram { border-radius: 14px; display: block; width: min(100%, 520px); height: auto; }
+.history-map canvas { cursor: crosshair; animation: map-in .45s ease both; }
+.history-map canvas:focus-visible { outline: 3px solid #f9ac42; outline-offset: 3px; }
+@keyframes map-in { from { opacity: 0; transform: translateY(9px); } to { opacity: 1; transform: none; } }
+@media (prefers-reduced-motion: reduce) { .history-map canvas { animation: none; } }
 .staff-entry { width: min(100%, 1024px); margin: clamp(30px, 8vh, 100px) auto 0; display: grid; grid-template-columns: minmax(0, 1.12fr) minmax(0, .88fr); overflow: clip; border: 1px solid #d9e3dc; border-radius: 30px 30px 30px 8px; background: #fff; }
 .staff-illustration { position: relative; display: grid; place-items: center; min-height: 490px; padding: clamp(22px, 6vw, 80px); background: #cfdfd4; perspective: 1000px; }
 .staff-admin .staff-illustration { background: #ded2f0; }
