@@ -65,7 +65,8 @@ async function proxy(request: NextRequest, context: Context) {
     || (method === "PUT" && /^\/tuition\/classes\/\d+\/code$/.test(path));
   const billing = (method === "GET" && path === "/billing")
     || (method === "POST" && /^\/billing\/(?:checkout|notify|cancel)$/.test(path));
-  const sprint = method === "POST" && /^\/study-plan\/(?:sprint|mock|retest\/\d+\/\d+)$/.test(path);
+  const sprint = (method === "GET" && path === "/study-plan/report")
+    || (method === "POST" && /^\/study-plan\/(?:sprint|mock|retest\/\d+\/\d+)$/.test(path));
   const skills = (method === "GET" || method === "POST") && /^\/skills\/(?:math|science|history)$/.test(path);
   if (!skills && !sprint && !billing && !tuition && !staffAuth && !notesFigure && !bookletRoute && !recovery && !readiness
     && !routes[method]?.test(path)) {

@@ -308,7 +308,8 @@ The [17-commit rollout](docs/subscriptions-and-tuition.md) incorporates the pend
 | 11 | Thirty- and sixty-day Exam Sprint | done |
 | 12 | Timed weekly mock and unseen follow-up by skill | done |
 | 13 | Maths methods, Science diagrams, and 3D History map marking | done |
-| 14–17 | Weekly reports, offline revision, and release verification | planned |
+| 14 | Weekly progress and student-controlled report export | done |
+| 15–17 | Offline revision and release verification | planned |
 
 ## Decisions
 

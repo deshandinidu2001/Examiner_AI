@@ -36,9 +36,17 @@ from app.services.billing import require_plus
 from app.services.learning import learning_exam, published_lessons
 from app.services.planner import regenerate, saved_plan
 from app.services.revision import revision_queue, sync_revision
+from app.services.study_report import StudyReport, weekly_report
 from app.services.weekly import weekly_content
 
 router = APIRouter(prefix="/study-plan", tags=["study plan"])
+
+
+@router.get("/report")
+def report(engine: Store, user: Actor, now: Clock) -> StudyReport:
+    with Session(engine) as db:
+        require_plus(db, user.id, now)
+        return weekly_report(db, user.id, now)
 
 
 class SprintRequest(BaseModel):
