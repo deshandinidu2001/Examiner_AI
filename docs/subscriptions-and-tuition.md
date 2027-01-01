@@ -7,7 +7,7 @@
 | 3 | Replace access to the student-side Admin panel with distinct teacher and platform operator workspaces. Put content operations in the operator console. | Done |
 | 4 | Let teachers open classes and share, rotate, or close join codes. Let signed-in students join or leave classes. | Done |
 | 5 | Let teachers assign reviewed papers and due dates. Give students an assignments page and link their submitted attempts to the assignment. | Done |
-| 6 | Show teachers completion and commonly missed marking points for their own assignments. Aggregate only reviewed responses. | Planned |
+| 6 | Show teachers completion and commonly missed marking points for their own assignments. Aggregate only reviewed responses. | Done |
 | 7 | Let a teacher turn a common mistake into homework with an instruction, due date, and related practice. | Planned |
 | 8 | Add Free and Plus entitlements and a grading-credit ledger. Reserve during grading and charge only for a completed grading operation. | Planned |
 | 9 | Add subscription checkout, renewal events, receipts, and cancellation with provider configuration and idempotent event handling. | Planned |

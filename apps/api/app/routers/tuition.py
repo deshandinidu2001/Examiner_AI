@@ -9,7 +9,19 @@ from sqlalchemy.dialects.postgresql import insert
 from sqlalchemy.orm import Session
 
 from app.exam.engine import eligible_questions, lock_exam, start_exam
-from app.models import ExamSession, Paper, Subject, TuitionClass, TuitionMembership, User
+from app.grading.essay import EssayGrade
+from app.models import (
+    Attempt,
+    ExamSession,
+    Grade,
+    Paper,
+    Question,
+    SessionAnswer,
+    Subject,
+    TuitionClass,
+    TuitionMembership,
+    User,
+)
 from app.models.tuition import ClassAssignment, ClassAttempt
 from app.routers.exam import Actor, Clock, Schedule, Store
 from app.schemas.exam import ExamView, Setup
@@ -218,3 +230,66 @@ def start_assignment(
         view = exam.public_view(now)
     background.add_task(queue, view.id, view.deadline_at)
     return view
+
+
+class ClassMistake(BaseModel):
+    question_id: int
+    position: int
+    number: int
+    part: str
+    title: str
+    missed: int = 0
+    reviewed: int = 0
+
+
+class ClassReport(BaseModel):
+    enrolled: int
+    started: int
+    submitted: int
+    mistakes: list[ClassMistake]
+
+
+def assignment_report(db: Session, task: ClassAssignment) -> ClassReport:
+    eligible = select(TuitionMembership.student_id).where(
+        TuitionMembership.class_id == task.class_id, TuitionMembership.left_at.is_(None),
+    )
+    sessions = select(ClassAttempt.session_id).where(
+        ClassAttempt.assignment_id == task.id, ClassAttempt.student_id.in_(eligible),
+    )
+    status = db.execute(select(ExamSession.status, func.count()).where(
+        ExamSession.id.in_(sessions),
+    ).group_by(ExamSession.status)).all()
+    rows = db.execute(
+        select(Grade, Question).join_from(Grade, Attempt).join_from(Grade, SessionAnswer)
+        .join_from(SessionAnswer, Question).where(Attempt.session_id.in_(sessions)),
+    )
+    collected: dict[tuple[int, int], ClassMistake] = {}
+    for grade, question in rows:
+        if question.type == "mcq":
+            points = [(0, question.text, grade.awarded_marks < grade.possible_marks)]
+        elif graded := (grade.feedback or {}).get("essay"):
+            points = [(point.position, point.text, point.awarded < point.possible)
+                      for point in EssayGrade.model_validate(graded).points]
+        else:
+            continue
+        for position, title, missed in points:
+            key = (question.id, position)
+            if key not in collected:
+                collected[key] = ClassMistake(question_id=question.id, number=question.number,
+                                               part=question.part, position=position, title=title)
+            collected[key].reviewed += 1
+            collected[key].missed += int(missed)
+    mistakes = sorted((point for point in collected.values() if point.missed),
+                      key=lambda p: (-p.missed, p.number, p.part, p.position))
+    return ClassReport(
+        enrolled=db.scalar(select(func.count()).select_from(eligible.subquery())) or 0,
+        started=sum(count for _, count in status),
+        submitted=sum(count for state, count in status if state in {"submitted", "expired"}),
+        mistakes=mistakes[:30],
+    )
+
+
+@router.get("/classes/{class_id}/assignments/{key}/report")
+def class_results(class_id: int, key: int, engine: Store, user: Actor) -> ClassReport:
+    with Session(engine) as db:
+        return assignment_report(db, owned_assignment(db, class_id, key, user))
