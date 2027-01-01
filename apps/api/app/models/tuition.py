@@ -26,3 +26,27 @@ class TuitionMembership(Base):
         ForeignKey("users.id", ondelete="CASCADE"), primary_key=True, index=True,
     )
     left_at: Mapped[datetime | None] = mapped_column(DateTime(timezone=True))
+
+
+class ClassAssignment(Base):
+    __tablename__ = "class_assignments"
+
+    id: Mapped[int] = mapped_column(primary_key=True)
+    class_id: Mapped[int] = mapped_column(ForeignKey("tuition_classes.id", ondelete="CASCADE"),
+                                         index=True)
+    paper_id: Mapped[int] = mapped_column(ForeignKey("papers.id"))
+    title: Mapped[str] = mapped_column(String(120))
+    due_at: Mapped[datetime] = mapped_column(DateTime(timezone=True))
+
+
+class ClassAttempt(Base):
+    __tablename__ = "class_attempts"
+
+    assignment_id: Mapped[int] = mapped_column(
+        ForeignKey("class_assignments.id", ondelete="CASCADE"), primary_key=True,
+    )
+    student_id: Mapped[int] = mapped_column(
+        ForeignKey("users.id", ondelete="CASCADE"), primary_key=True,
+    )
+    session_id: Mapped[int] = mapped_column(ForeignKey("exam_sessions.id", ondelete="CASCADE"),
+                                           unique=True)

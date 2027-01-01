@@ -5,6 +5,7 @@ import type { Language, Subject } from "../lib/api";
 import { AdminDesk } from "./admin-desk";
 import { StaffPortal, type StaffRequest } from "./staff-portal";
 import { TuitionDesk } from "./tuition-desk";
+import { ClassAssignments } from "./class-assignments";
 
 function Console({ language, request }: { language: Language; request: StaffRequest }) {
   const [subjects, setSubjects] = useState<Subject[]>([]);
@@ -39,7 +40,9 @@ function TeacherHome({ language, request }: { language: Language; request: Staff
     }).catch(() => undefined);
     return () => controller.abort();
   }, [request]);
-  return <TuitionDesk language={language} request={request} subjects={subjects} teacher />;
+  return <TuitionDesk language={language} request={request} subjects={subjects} teacher>
+    {room => <ClassAssignments key={room.id} room={room} language={language} request={request} />}
+  </TuitionDesk>;
 }
 
 export function TeacherWorkspace() {
