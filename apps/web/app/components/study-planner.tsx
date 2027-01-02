@@ -117,7 +117,7 @@ function PlannerHeader({ title, art, children }: { title: string; art: number; c
   return <header className="planner-hero"><div><h1 className="page-title">{title}</h1>{children}</div><Sketch art={art}/></header>;
 }
 
-function Planner({ language, subjects }: PlannerProps) {
+function Planner({ language, subjects, openExam }: PlannerProps) {
   const t = copy[language];
   const [settings, setSettings] = useState(initial);
   const [plan, setPlan] = useState<Calendar>();

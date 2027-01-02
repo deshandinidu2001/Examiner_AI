@@ -147,6 +147,63 @@ async function fixtureApi(
   return () => state;
 }
 
+test("a lesson pack opens offline and syncs an original quiz after reconnect", async ({ page, context }) => {
+  await fixtureApi(page);
+  const lesson = { id: 71, document_id: 11, grade: 10, title: "Water storage fixture", chapter: "Water",
+    language: "si", position: 1, description: "A clean tank protects stored water", mcqs: 1, written: 0,
+    content: { key_theory: [], notes: {}, examples: [], references: [{ pdf_page: 1, label: "Water" }],
+      sections: [{ title: "Tank", paragraphs: ["Use a clean tank."] }] } };
+  const packId = "f2c39ea7-f37a-4493-b69e-22479681a119";
+  let synced = 0;
+  await page.route(/\/api\/lessons\/71(?:[/?]|$)/, route => {
+    const path = new URL(route.request().url()).pathname;
+    if (path.endsWith("/progress")) return route.fulfill({ json: { reading: "in_progress", checks: [] } });
+    if (path.endsWith("/drill")) return route.fulfill({ json: [] });
+    if (path.endsWith("/studio")) return route.fulfill({ json: {} });
+    return route.fulfill({ json: lesson });
+  });
+  await page.route("**/api/offline/packs/71", route => route.fulfill({ status: 201, json: {
+    id: packId, lesson_id: lesson.id, title: lesson.title, owner: 1, language: "si",
+    expires_at: new Date(Date.now() + 86400000).toISOString(), notes: ["පිරිසිදු ටැංකියක් භාවිත කරන්න."],
+    questions: [{ prompt: "Which tank is suitable?", choices: { 21: "Clean tank", 22: "Broken tank" }, correct: [21] }],
+  } }));
+  await page.route("**/api/offline/sync", route => {
+    expect(route.request().headers().authorization).toBe("Bearer original-fixture-bearer");
+    expect(route.request().postDataJSON()).toMatchObject({ pack_id: packId, choices: [21] });
+    synced += 1;
+    return route.fulfill({ json: { correct: 1, total: 1 } });
+  });
+
+  await page.goto("/subjects/science/lessons/71");
+  await page.getByRole("button", { name: "Download for offline revision" }).click();
+  await page.getByRole("link", { name: "Open downloaded packs" }).click();
+  await expect(page.getByRole("heading", { name: lesson.title })).toBeVisible();
+  await context.setOffline(true);
+  await page.reload({ waitUntil: "domcontentloaded" });
+  await expect(page.getByText(/Offline · Quiz results/)).toBeVisible();
+  await page.getByText("Short notes", { exact: true }).click();
+  await expect(page.getByText("පිරිසිදු ටැංකියක් භාවිත කරන්න.")).toBeVisible();
+  await page.getByText("Flashcards", { exact: true }).click();
+  const cards = page.locator("details").filter({ has: page.locator("summary", { hasText: /^Flashcards$/ }) });
+  await cards.getByText("Which tank is suitable?").click();
+  await expect(cards.getByText("Clean tank")).toBeVisible();
+  await page.getByText("Quiz", { exact: true }).click();
+  await page.getByRole("radio", { name: "Clean tank", exact: true }).check();
+  await page.getByRole("button", { name: "Check answers" }).click();
+  await expect(page.locator("output")).toHaveText("1 / 1");
+  expect(synced).toBe(0);
+  await context.setOffline(false);
+  await expect(page.getByText("Quiz results synced")).toBeVisible();
+  expect(synced).toBe(1);
+  await page.evaluate(() => localStorage.setItem("examiner.offline.owner", "2"));
+  await page.reload();
+  await expect(page.getByText(/No packs for the signed-in account/)).toBeVisible();
+  await page.evaluate(() => localStorage.setItem("examiner.offline.owner", "1"));
+  await page.reload();
+  await page.getByRole("button", { name: "Delete download" }).click();
+  await expect(page.getByRole("heading", { name: lesson.title })).toHaveCount(0);
+});
+
 async function startPaper(page:Page, mode="MCQ") {
   await page.getByRole("button",{name:mode+" Paper",exact:true}).click();
   await page.getByRole("button",{name:/2025/}).click();
@@ -204,6 +261,10 @@ test("contextual header supports keyboard, language, account actions and sign-ou
   await expect(header.getByRole("button", { name: "Admin", exact: true })).toHaveCount(0);
   await page.keyboard.press("Tab");
   await expect(header.getByRole("button", { name: "O/L Readiness Check" })).toBeFocused();
+  for (const name of ["My classes", "My subscription", "Skill practice", "Offline revision"]) {
+    await page.keyboard.press("Tab");
+    await expect(header.getByRole("link", { name, exact: true })).toBeFocused();
+  }
   await page.keyboard.press("Tab");
   await expect(header.getByRole("button", { name: "Sign out" })).toBeFocused();
   await page.keyboard.press("Escape");

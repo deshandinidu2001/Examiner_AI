@@ -28,6 +28,11 @@
 .subscription-grid > section { border: 1px solid var(--border); border-radius: 14px; background: var(--paper); padding: 18px; overflow-wrap: anywhere; }
 .subscription-grid h2 svg, .subscription-benefits svg { display: inline-block; vertical-align: middle; }
 .subscription-benefits { padding-inline: 0; list-style: none; }
+.offline-download .secondary { width: 100%; justify-content: flex-start; gap: 7px; }
+.offline-download .secondary svg { flex: none; }
+.offline-download p { margin: 6px 0 0; }
+.account-actions .offline-account-link { display: block; padding: 6px 12px; }
+.account-actions .offline-account-link:hover { background: var(--accent-wash); }
 .skill-card { display: grid; gap: 14px; }
 .history-map { width: min(100%, 520px); display: grid; gap: 8px; }
 .history-map canvas, .skill-diagram { border-radius: 14px; display: block; width: min(100%, 520px); height: auto; }

@@ -283,8 +283,8 @@ This sequence supersedes the pending navigation plan. Commits 42 and 43 provide 
 | 4 | Mathematics method and Science diagram scoring | planned |
 | 5 | 3D History map rendering and pin placement | planned |
 | 6 | Subject drill routes and scoring feedback | planned |
-| 7 | Offline revision pack data and synchronization | planned |
-| 8 | Offline study interface | planned |
+| 7 | Offline revision pack data and synchronization | done in the subscription rollout |
+| 8 | Offline study interface | done in the subscription rollout |
 | 9 | Grade 10 and 11 term work and ICT | planned |
 | 10 | Term practice catalogue and student navigation | planned |
 | 11 | End-to-end verification | planned |
@@ -310,7 +310,8 @@ The [17-commit rollout](docs/subscriptions-and-tuition.md) incorporates the pend
 | 13 | Maths methods, Science diagrams, and 3D History map marking | done |
 | 14 | Weekly progress and student-controlled report export | done |
 | 15 | Reviewed offline packs and owner-scoped result sync | done |
-| 16–17 | Offline revision interface and release verification | planned |
+| 16 | Offline reader, downloadable lessons, and reconnect sync | done |
+| 17 | Release verification | planned |
 
 ## Decisions
 

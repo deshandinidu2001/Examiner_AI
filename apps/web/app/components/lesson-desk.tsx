@@ -1,6 +1,7 @@
 import { ConceptLab } from "./concept-lab";
 import { ChapterNotes, type ReaderPage } from "./chapter-notes";
 import { LessonFigure } from "./lesson-figure";
+import { OfflineDownload } from "./offline-download";
 import { Studio } from "./studio";
 import { Sketch } from "./choice";
 import { ArrowUpRight, BookOpen, GraduationCap, MessagesSquare } from "lucide-react";
@@ -327,6 +328,7 @@ export function LessonDesk({ subject, language, lessonId, noteVariant, go, onSou
           <Studio lesson={lesson} si={language==="si"} start={startCheck} onSource={pdf_page=>onSource({
             document_id:lesson.document_id,book:lesson.title,pdf_page,chapter:lesson.chapter,kind:"textbook",
           })} />
+          <OfflineDownload key={lesson.id} lesson={lesson.id} language={language} />
           {variant && <a className="secondary" href="#lesson-notes" onClick={event => { event.preventDefault(); document.getElementById("lesson-notes")?.scrollIntoView(); }}>{t.notes}</a>}
           <button className="primary" onClick={() => {
             const page = Number(sessionStorage.getItem(`chapter-${lesson.id}`));

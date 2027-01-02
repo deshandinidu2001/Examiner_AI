@@ -1,0 +1,14 @@
+* { box-sizing: border-box; }
+body { margin: 0; background: #f2f5ef; color: #183b33; font-family: system-ui, 'Nirmala UI', sans-serif; line-height: 1.6; }
+main { margin: 0 auto; max-width: 900px; padding: clamp(14px, 5vw, 44px); }
+header { display: flex; justify-content: space-between; align-items: center; border-bottom: 1px solid #cedbd2; padding-bottom: 12px; }
+h1 { font-size: clamp(2rem, 6vw, 3.5rem); line-height: 1.1; }
+a, button { color: #245d4a; }
+button, select { font: inherit; border: 1px solid #b5cbbb; padding: 6px 10px; background: #fff; border-radius: 6px; }
+button, summary { cursor: pointer; }
+article { padding: clamp(10px, 4vw, 29px); background: #fff; border: 1px solid #c9dbd0; border-radius: 14px; margin-block: 12px; overflow-wrap: anywhere; }
+fieldset { border: 1px solid #d4e0d6; margin: 10px 0; }
+label { display: block; padding: 4px 0; }
+summary { font-weight: 650; }
+details { margin: 9px 0; }
+:focus-visible { outline: 3px solid #8258ad; outline-offset: 3px; }

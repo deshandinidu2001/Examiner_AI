@@ -85,6 +85,9 @@ function AccountMenu({ account, language, notice, onReadiness, signOut, error }:
       <Link href="/classes" onClick={() => setOpen(false)}>{language === "si" ? "මගේ පන්ති" : "My classes"}</Link>
       <Link href="/subscription" onClick={() => setOpen(false)}>{language === "si" ? "මගේ දායකත්වය" : "My subscription"}</Link>
       <Link href="/skills" onClick={() => setOpen(false)}>{language === "si" ? "කුසලතා පුහුණුව" : "Skill practice"}</Link>
+      {/* The offline reader is a standalone static page controlled by its own service worker. */}
+      {/* eslint-disable-next-line @next/next/no-html-link-for-pages */}
+      <a className="offline-account-link" href="/revision/index.html" onClick={() => setOpen(false)}>{language === "si" ? "නොබැඳි පුනරීක්ෂණය" : "Offline revision"}</a>
       <button type="button" disabled={busy} onClick={async () => {
         setBusy(true);
         try { await signOut(); } finally { setBusy(false); }

@@ -17,7 +17,7 @@
 | 13 | Publish Mathematics method, Science diagram, and interactive 3D History map practice with scoring and a free sample. | Done |
 | 14 | Show a weekly progress report with weak topics and next actions. Give the student control over exporting it for a parent or tutor. | Done |
 | 15 | Package reviewed notes, flashcards, and quizzes for offline revision. Validate and deduplicate results on reconnect. | Done |
-| 16 | Add the offline reader, quizzes, download and deletion controls, and sync status. | Planned |
+| 16 | Add the offline reader, quizzes, download and deletion controls, and sync status. | Done |
 | 17 | Verify student, teacher, and operator journeys, including authorization, billing fixtures, mobile layouts, and offline reconnect. | Planned |
 
 ## Teacher account provisioning
@@ -45,3 +45,9 @@ Set the merchant and app credentials, the public HTTPS app URL, and the approved
 ## History map
 
 The game uses a simplified Sri Lanka coastline from public-domain [Natural Earth 1:10m](https://www.naturalearthdata.com/downloads/10m-cultural-vectors/10m-admin-0-countries/). The 3D view extrudes the coastline for visual depth. Marking uses geographic distance with a 22 km tolerance. Reference sites follow the UNESCO entries for [Anuradhapura](https://whc.unesco.org/en/list/200/), [Polonnaruwa](https://whc.unesco.org/en/list/201/), [Sigiriya](https://whc.unesco.org/en/list/202/), [Kandy](https://whc.unesco.org/en/list/450/), and [Galle](https://whc.unesco.org/en/list/451/).
+
+## Offline revision
+
+While online, open a published lesson and select **Download for offline revision**. Open the pack from the lesson or from **Account → Offline revision**. The reader downloads the reviewed notes and keyed questions available for that lesson. A lesson with notes only has no quiz. Downloads are stored on this browser and can be deleted from the reader. Sign-out removes the currently active offline account from the reader.
+
+The service worker caches the static reader files. Downloaded materials and pending results are stored by account in IndexedDB. Quiz results sync when the reader reconnects or when the student returns to the online workspace. Downloads expire at the end of paid access or after 30 days, whichever comes first. A queued result has a 14-day grace period to sync after the pack expires.

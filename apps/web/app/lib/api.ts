@@ -1,3 +1,5 @@
+import { refreshCookie, setOfflineOwner } from "../../public/revision/store.js";
+
 export type Language = "en" | "si";
 export type Account = {
   id: number;
@@ -28,9 +30,10 @@ export function storeSession(session: AccountSession | null) {
 export async function restoreSession(): Promise<AccountSession | null> {
   if (tokens) return tokens;
   if (!rotating) {
-    rotating = fetch("/api/auth/refresh", { method: "POST" })
+    rotating = refreshCookie()
       .then(async (response) => {
         tokens = response.ok ? await response.json() as AccountSession : null;
+        if (response.status === 401) setOfflineOwner(null);
         return tokens;
       })
       .finally(() => { rotating = null; });

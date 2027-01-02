@@ -25,6 +25,7 @@ import { ClassAssignments } from "./class-assignments";
 import { ClassHomework } from "./class-homework";
 import { SubscriptionDesk } from "./subscription-desk";
 import { SkillsDesk } from "./skills-desk";
+import { activeOwner, setOfflineOwner, syncResults } from "../../public/revision/store.js";
 import type { StudyModels } from "./model-picker";
 
 const PdfPane = dynamic(() => import("./pdf-pane").then(({ PdfPane }) => PdfPane), { ssr: false });
@@ -145,6 +146,7 @@ export function Workspace() {
     let active = true;
     restoreSession().then((session) => {
       if (active && session) {
+        setOfflineOwner(session.account.id);
         setAccount(session.account);
         setLanguage(session.account.preferred_language);
         setModelPreference(localStorage.getItem(`examiner.model.${session.account.id}`) ?? "");
@@ -169,6 +171,19 @@ export function Workspace() {
       .catch(() => { if (!controller.signal.aborted) setCatalogue("failed"); });
     return () => controller.abort();
   }, [account, reload]);
+
+  useEffect(() => {
+    if (!account || typeof indexedDB === "undefined") return;
+    const owner = String(account.id);
+    function flush() {
+      if (navigator.onLine && activeOwner() === owner) void syncResults(owner, (value: object) =>
+        api("/offline/sync", { method: "POST", headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(value) })).catch(() => undefined);
+    }
+    window.addEventListener("online", flush);
+    flush();
+    return () => window.removeEventListener("online", flush);
+  }, [account]);
 
   useEffect(() => {
     if (!account) return;
@@ -204,6 +219,7 @@ export function Workspace() {
         reveal(false);
         revealConfirm(false);
         storeSession(session);
+        setOfflineOwner(session.account.id);
         setAccount(session.account);
         setLanguage(session.account.preferred_language);
         setModelPreference(localStorage.getItem(`examiner.model.${session.account.id}`) ?? "");
@@ -226,6 +242,7 @@ export function Workspace() {
         return;
       }
       storeSession(null);
+      setOfflineOwner(null);
       setAccount(null);
       setSubjects([]);
       setCatalogue("loading");
